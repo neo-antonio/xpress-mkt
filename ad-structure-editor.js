@@ -1,0 +1,551 @@
+/* Xpress Marketing: Ad Structure Editor (standalone page, shares styles.css only).
+   Plan tree: Total budget > Channel > Campaign > Ad set > Ad. Everything is editable, saved in this browser,
+   and can be exported as a standalone HTML, PDF or PNG (without editing controls). */
+(function () {
+  "use strict";
+  function $(s) { return document.querySelector(s); }
+  function ls(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+
+  /* ---------- page shell: sign-in check and sidebar ---------- */
+  var P = ls("xpm_prefs", {}), rem = false, sess = false;
+  try { rem = +localStorage.getItem("xpm_rem") > Date.now(); } catch (e) {}
+  try { sess = !!sessionStorage.getItem("xpm_sess"); } catch (e) {}
+  try { if (Date.now() - (+localStorage.getItem("xpm_seen") || 0) < 1800000) sess = true; } catch (e) {}
+  if (!(P.metaUrl && P.metaToken && (rem || sess))) { location.replace("index.html"); return; }
+  document.body.classList.remove("locked");
+  function seen() { try { localStorage.setItem("xpm_seen", String(Date.now())); } catch (e) {} } seen(); setInterval(seen, 30000); addEventListener("pagehide", seen);
+  var CHN = [["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["applovin", "AppLovin"], ["apple", "Apple Ads"]], HERE = "ad-structure-editor";
+  function item(href, label, id) { return "<a class='nav" + (id === HERE ? " on" : "") + "' href='" + href + "'>" + label + "</a>"; }
+  var nv = item("index.html#home", "Home") + item("index.html#targets", "Targets") + item("content-calendar.html", "Content Calendar", "content-calendar") + "<div class='grp'>Data</div>" + item("demand-heatmap.html", "Demand Heatmap", "demand-heatmap") + "<div class='grp'>Ad Channels</div>";
+  CHN.forEach(function (c) { nv += item("index.html#ch-" + c[0], c[1]); });
+  nv += "<div class='grp'>Tools</div>" + item("ad-structure-editor.html", "Ad Structure Editor", HERE);
+  $("#nav").innerHTML = nv;
+  $("#sbf").innerHTML = item("index.html#integrations", "Integrations") + item("index.html#settings", "Settings") + "<button class='nav so' id='so' type='button'>Sign out</button>";
+  $("#so").onclick = function () {
+    P.metaToken = ""; try { localStorage.setItem("xpm_prefs", JSON.stringify(P)); ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_rem", "xpm_seen"].forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.removeItem("xpm_sess"); } catch (e) {}
+    location.href = "index.html";
+  };
+  function closeSb() { $("#sb").classList.remove("open"); $("#scrim").classList.remove("open"); }
+  function setCol(v) { document.body.classList.toggle("col", v); try { localStorage.setItem("xpm_col", v ? "1" : ""); } catch (e) {} }
+  $("#burger").onclick = function () { if (innerWidth > 860) setCol(false); else { $("#sb").classList.add("open"); $("#scrim").classList.add("open"); } };
+  $("#col").onclick = function () { if (innerWidth > 860) setCol(true); else closeSb(); };
+  $("#scrim").onclick = closeSb;
+  try { if (localStorage.getItem("xpm_col")) document.body.classList.add("col"); } catch (e) {}
+
+  /* ---------- model ---------- */
+  var KEY = "xpm_adstruct", LV = ["Total budget", "Channel", "Campaign", "Ad set", "Ad"], CHILD = ["channel", "campaign", "ad set", "ad"];
+  var PAL = ["#1f4e79", "#b45f06", "#134f5c", "#404040", "#5b2c83", "#a61c3c", "#38761d", "#7f6000"], FN = { aw: "Awareness", ac: "Acquisition" };
+  var S, IDX = new Map(), VT = 0, PICK = null;
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function uid() { return "n" + (++S.nid); }
+  function mk(name, budget, fields, kids, x) { return Object.assign({ id: uid(), name: name, budget: budget || "", fields: (fields || []).map(function (f) { return { k: f[0], v: f[1] }; }), kids: kids || [] }, x || {}); }
+  function pnum(s) {
+    var m = /^\s*[₱$]?\s*([\d,]*\.?\d+)\s*([kKmM])?\s*$/.exec(String(s == null ? "" : s).replace(/PHP/i, ""));
+    if (!m) return NaN; var v = parseFloat(m[1].replace(/,/g, "")); if (m[2]) v *= /k/i.test(m[2]) ? 1e3 : 1e6; return v;
+  }
+  function peso(n) { return "₱" + (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
+  function defaults() {
+    S = { nid: 0, title: "Campaign Structure Hierarchy – December 2026", sub: "Channel › Campaign › Ad Set › Ad. Budgets are checked against the level above.", filter: "all", refs: [{ label: "Apple Ads – App Store", url: "https://ads.apple.com/app-store" }] };
+    var ad = function (n, cr, ex) { return mk(n, "", [["Creatives", cr]].concat(ex || [])); };
+    var AW1 = function () { return ad("Manila Ad", "AW1.1–AW1.5 · 5 creatives"); }, AIR = function () { return ad("Airport Ad", "AW4B.1–AW4C.2 · 4 creatives"); },
+      AW2 = function () { return ad("Bataan Ad", "AW2.1–AW2.4 · 4 creatives"); }, AW3 = function () { return ad("Pampanga Ad", "AW3.1–AW3.4 · 4 creatives"); }, AW4 = function () { return ad("Boracay Ad", "AW4A.1–AW4A.2 · 2 creatives"); },
+      CBD = function () { return ad("CBD Ad", "AC2.1–AC2.4 · 4 creatives"); }, MNL = function () { return ad("Manila Ad", "AC1.1–AC1.5 · 5 creatives"); },
+      BAT = function () { return ad("Bataan Ad (was “Bataan AW”)", "AC6 · 1 creative", [["Offer", "Welcome100 first car ride; code WELCOME50 twice"]]); };
+    var awSets = function () { return [mk("Metro Manila", "₱25,000", [], [AW1(), AIR()]), mk("Bataan", "₱7,500", [], [AW2()]), mk("Pampanga", "₱10,000", [], [AW3()]), mk("Boracay", "₱7,500", [], [AW4()])]; };
+    var acSets = function () { return [mk("Metro Manila / CBD", "₱100,000", [], [CBD(), MNL()]), mk("Bataan", "₱50,000", [], [BAT()])]; };
+    var apple = function (n, a) { return mk(n, "₱37,500", [["Goal", "Maximize Conversions tCPA"], ["Audience", "All genders 25+ Metro Manila"]], [mk("Ad set", "", [], [a])], { f: "ac" }); };
+    var root = mk("Total Media Budget", "₱1,000,000", [], [
+      mk("Meta Ads", "₱250,000", [], [
+        mk("Awareness December", "₱50,000", [["Goal", "Maximize Reach ABO"], ["Audience", "All genders 25+"], ["Location", "Metro Manila, Bataan (Cabog-Cabog +7mi), Pampanga (Angeles–San Fernando +10mi), Boracay"], ["Interests", "Ride hailing, taxi hailing"]], awSets(), { f: "aw" }),
+        mk("App Install December (Acqui)", "₱150,000", [["Goal", "Maximize App Installs"], ["Audience", "Lookalike App Installers + Registrations 3%"], ["Location", "Metro Manila, Bataan (Cabog-Cabog +7mi)"], ["Interests", "3% lookalike + page visit/engage 14D"]], acSets(), { f: "ac" }),
+        mk("Retarget Campaign (Acqui)", "₱50,000", [["Goal", "Registrations without Booking"], ["Audience", "Signups (organic / paid) without created_booking"]], [mk("All", "₱50,000", [], [ad("Welcome vouchers", "No creative ID assigned yet")])], { f: "ac" })
+      ], { c: PAL[0] }),
+      mk("Google Ads", "₱300,000", [], [
+        mk("UAC Install December", "₱300,000", [["Phase 1 goal", "Install Volume Bid"], ["➜ Phase 2 goal", "Installers most likely to do in-app action (Sign_up) – same budget, ad sets, ads"], ["Phase 2 trigger", "Must reach 10–20 registrations/day consistently for 30D"], ["Audience", "Custom segment: interest + people who also use Grab taxi, inDrive, GreenGSM"]],
+          [mk("Metro Manila", "₱250,000", [], [CBD(), MNL()]), mk("Bataan", "₱50,000", [], [BAT()])], { f: "ac" })
+      ], { c: PAL[1] }),
+      mk("TikTok Ads", "₱50,000", [], [mk("Awareness December", "₱50,000", [["Goal", "Maximize reach"], ["Audience", "All genders 18-44 from Metro Manila, Bataan, Pampanga, Aklan"]], awSets(), { f: "aw" })], { c: PAL[2] }),
+      mk("Apple Ads", "₱150,000", [["Ref", "ads.apple.com/app-store"]], [apple("Today Tab", AW1()), apple("Search Tab", AW1()), apple("Search Results", MNL()), apple("Product Pages", AW1())], { c: PAL[3] }),
+      mk("Pokkt Ads", "₱250,000", [], [mk("Pokkt Campaign", "₱250,000", [["Details", "TBD – not yet defined"]], [], { f: "ac" })], { c: PAL[4] })
+    ]);
+    root.kids[3].kids.forEach(function (c) { c.kids[0].fields = []; });
+    root.kids[3].kids[2].kids[0].kids[0].name = "AC Manila Ad"; [0, 1, 3].forEach(function (i) { root.kids[3].kids[i].kids[0].kids[0].name = "AW Manila Ad"; });
+    S.root = root;
+  }
+  function reindex() { IDX.clear(); (function w(n, p, d) { IDX.set(n.id, { n: n, p: p, d: d }); n.kids.forEach(function (k) { w(k, n, d + 1); }); })(S.root, null, 0); }
+  function colorOf(id) { var x = IDX.get(id); while (x) { if (x.n.c) return x.n.c; x = x.p && IDX.get(x.p.id); } return null; }
+  function onColor(hex) { var m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return "#fff"; var v = parseInt(m[1], 16); return (0.299 * (v >> 16) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255)) > 150 ? "#111" : "#fff"; }
+  function vis(n, d) {
+    var ks = n.kids;
+    if (S.filter !== "all") { if (d === 1) ks = ks.filter(function (c) { return c.f === S.filter; }); else if (d === 0) ks = ks.filter(function (ch) { return ch.kids.some(function (c) { return c.f === S.filter; }); }); }
+    return ks;
+  }
+  function campaigns(n, d) { return d === 1 ? vis(n, 1) : d === 0 ? [].concat.apply([], vis(n, 0).map(function (ch) { return vis(ch, 1); })) : []; }
+  function calcHTML(n, d) {
+    var s = { aw: 0, ac: 0 }; campaigns(n, d).forEach(function (c) { var v = pnum(c.budget); if (c.f && isFinite(v)) s[c.f] += v; });
+    var parts = ["aw", "ac"].filter(function (f) { return s[f]; }).map(function (f) { return FN[f] + " " + peso(s[f]); }); if (!parts.length) return "";
+    return "<i>Split:</i> " + parts.join(d === 0 ? "<br>" : " · ") + (d === 1 && VT ? " · " + Math.round((s.aw + s.ac) / VT * 100) + "% of view" : "");
+  }
+  function viewTotal() { var t = 0; campaigns(S.root, 0).forEach(function (c) { var v = pnum(c.budget); if (c.f && isFinite(v)) t += v; }); return t; }
+
+  /* ---------- rendering ---------- */
+  var ICO = {
+    grip: "<circle cx='5' cy='4' r='1.3'/><circle cx='11' cy='4' r='1.3'/><circle cx='5' cy='8' r='1.3'/><circle cx='11' cy='8' r='1.3'/><circle cx='5' cy='12' r='1.3'/><circle cx='11' cy='12' r='1.3'/>",
+    plus: "<path d='M8 3v10M3 8h10' stroke-width='1.8' stroke-linecap='round' fill='none'/>", del: "<path d='M3.5 4.5h9M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8' stroke-width='1.4' fill='none' stroke-linejoin='round'/>",
+    up: "<path d='M4 10l4-4 4 4' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/>", down: "<path d='M4 6l4 4 4-4' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/>",
+    move: "<path d='M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8l-2.5 2.5L7 13' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/>"
+  };
+  function ib(act, id, title, extra) { return "<button type='button' class='xc-ib' data-act='" + act + "' data-id='" + id + "' title='" + title + "' aria-label='" + title + "'" + (extra || "") + "><svg viewBox='0 0 16 16' width='14' height='14' fill='currentColor' stroke='currentColor'>" + ICO[act === "add" ? "plus" : act] + "</svg></button>"; }
+  function toolbar(n, d) {
+    var h = "<div class='xc-tb'>";
+    if (d > 0) h += "<button type='button' class='xc-ib xc-grip' data-act='grip' title='Drag to move' aria-label='Drag to move'><svg viewBox='0 0 16 16' width='14' height='14' fill='currentColor'>" + ICO.grip + "</svg></button>";
+    if (d > 1) h += ib("move", n.id, "Move to another " + LV[d - 1].toLowerCase());
+    if (d > 0) h += ib("up", n.id, "Move earlier") + ib("down", n.id, "Move later");
+    if (d < 4) h += ib("add", n.id, "Add " + CHILD[d]);
+    if (d > 0) h += "<input type='color' class='xc-col' data-act='color' data-id='" + n.id + "' value='" + (colorOf(n.id) || "#444444") + "' title='Change color' aria-label='Change color'>" + ib("del", n.id, "Delete");
+    return h + "</div>";
+  }
+  function ed(k, ph) { return " contenteditable='true' spellcheck='false' data-e='" + k + "'" + (ph ? " data-ph='" + ph + "'" : ""); }
+  function linkify(v) {
+    var u = v.trim(), h = /^(https?:\/\/|mailto:)/i.test(u) ? u : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(u) ? "https://" + u : "";
+    return h ? "<a href='" + esc(h) + "' target='_blank' rel='noopener'>" + esc(v) + "</a>" : esc(v);
+  }
+  function card(n, d, ex) {
+    var h = "<div class='xc-card L" + d + "' data-id='" + n.id + "' data-d='" + d + "'>";
+    if (!ex) h += toolbar(n, d);
+    h += "<b class='xc-name'" + (ex ? "" : ed("name", "Name")) + ">" + esc(n.name) + "</b>";
+    var xx = IDX.get(n.id), sole = d >= 3 && xx && xx.p && xx.p.kids.length === 1;
+    if (!ex || n.budget) h += "<span class='xc-bud" + (sole && !ex ? " xc-auto" : "") + "'" + (ex ? "" : sole ? " title='Same as its " + LV[d - 1].toLowerCase() + ", because it is the only " + LV[d].toLowerCase() + ". Add another to set budgets separately.'" : ed("budget", "Budget")) + ">" + esc(n.budget) + "</span>";
+    if (d === 2) {
+      if (ex) { if (n.f) h += "<div class='xc-d'><i>Funnel:</i> " + FN[n.f] + "</div>"; }
+      else h += "<div class='xc-d'><i>Funnel:</i> <select class='xc-sel' data-e='f'><option value=''>Not set</option><option value='aw'" + (n.f === "aw" ? " selected" : "") + ">Awareness</option><option value='ac'" + (n.f === "ac" ? " selected" : "") + ">Acquisition</option></select></div>";
+    }
+    if (d <= 1) { var c = calcHTML(n, d); if (c || !ex) h += "<div class='xc-d' data-calc='" + n.id + "'" + (c ? "" : " hidden") + ">" + c + "</div>"; }
+    n.fields.forEach(function (f, i) {
+      if (ex) { if (!String(f.k).trim() && !String(f.v).trim()) return; h += "<div class='xc-d'><i>" + esc(f.k) + ":</i> " + linkify(f.v) + "</div>"; }
+      else h += "<div class='xc-d xc-f'><i" + ed("k:" + i, "Label") + ">" + esc(f.k) + "</i>: <span" + ed("v:" + i, "Value") + ">" + esc(f.v) + "</span><button type='button' class='xc-fx' data-act='rmf' data-id='" + n.id + "' data-i='" + i + "' title='Remove field' aria-label='Remove field'>×</button></div>";
+    });
+    if (!ex) h += "<button type='button' class='xc-addf' data-act='addf' data-id='" + n.id + "'>+ field</button><div class='xc-chk' data-chk='" + n.id + "' hidden></div>";
+    return h + "</div>";
+  }
+  function node(n, d, ex) {
+    var ks = vis(n, d), st = n.c ? " style='--c:" + n.c + ";--on:" + onColor(n.c) + "'" : "", h = "<div class='xc-n'" + st + ">" + card(n, d, ex);
+    if (ks.length) h += "<div class='xc-kids'>" + ks.map(function (k) { return "<div class='xc-kid'>" + node(k, d + 1, ex) + "</div>"; }).join("") + "</div>";
+    else if (!ex && d < 4 && !n.kids.length) h += "<div class='xc-kids'><div class='xc-kid'><button type='button' class='xc-plus' data-act='add' data-id='" + n.id + "' title='Add " + CHILD[d] + "' aria-label='Add " + CHILD[d] + "'>+</button></div></div>";
+    return h + "</div>";
+  }
+  var HDR = "<div class='xc-hdr'><div>TOTAL BUDGET</div><div>CHANNEL</div><div>CAMPAIGN</div><div>AD SET</div><div>AD</div></div>";
+  function refsExport() {
+    var rs = S.refs.filter(function (r) { return String(r.url).trim(); }); if (!rs.length) return "";
+    return "<div class='xc-refs'><b>References</b>" + rs.map(function (r) { var t = String(r.label).trim(), l = linkify(r.url); return "<div class='xc-ref'>" + (t ? esc(t) + ": " : "") + l + "</div>"; }).join("") + "</div>";
+  }
+  function sheetHTML() {
+    VT = viewTotal();
+    return "<div class='xc-sheet xc-ex'><div class='xc-title'>" + esc(S.title) + "</div>" + (S.sub ? "<div class='xc-sub'>" + esc(S.sub) + "</div>" : "") + "<div class='xc-wrap'>" + HDR + "<div class='xc-chart'>" + node(S.root, 0, true) + "</div></div>" + refsExport() + "</div>";
+  }
+
+  /* ---------- budget split checker ---------- */
+  var xcOk = false, SPL = ["Channels vs the total budget", "Campaigns vs their channel", "Ad sets vs their campaign", "Ads vs their ad set"];
+  function chk(n, d) {
+    if (!n.kids.length) return { s: "na" };
+    var vals = n.kids.map(function (k) { return pnum(k.budget); }), any = vals.some(isFinite), pb = pnum(n.budget);
+    if (!any) return d === 3 ? { s: "na" } : { s: "warn", pb: pb, sum: 0, m: "No child has a budget yet" };
+    var sum = vals.reduce(function (a, v) { return a + (isFinite(v) ? v : 0); }, 0), miss = vals.filter(function (v) { return !isFinite(v); }).length;
+    if (!isFinite(pb)) return { s: "warn", pb: pb, sum: sum, m: "Add a budget here (children total " + peso(sum) + ")" };
+    var diff = sum - pb; if (Math.abs(diff) < 0.5) return { s: "ok", pb: pb, sum: sum, diff: 0, m: "Split matches " + peso(pb) + (miss ? " (" + miss + " without budget)" : "") };
+    return { s: "bad", pb: pb, sum: sum, diff: diff, m: "Children total " + peso(sum) + " vs " + peso(pb) + " (" + peso(Math.abs(diff)) + (diff > 0 ? " over" : " short") + ")" };
+  }
+  function pathOf(id) { var out = [], x = IDX.get(id); while (x) { out.unshift(x.n.name || "Untitled"); x = x.p && IDX.get(x.p.id); } return out.join(" › "); }
+  /* An ad set that is the only one in its campaign, or an ad that is the only one in its ad set, takes its parent's budget. */
+  function syncSole() {
+    var ch = []; (function w(n, d) { if ((d === 2 || d === 3) && n.kids.length === 1 && n.kids[0].budget !== n.budget) { n.kids[0].budget = n.budget; ch.push(n.kids[0].id); } n.kids.forEach(function (k) { w(k, d + 1); }); })(S.root, 0); return ch;
+  }
+  function patchAuto(ids) { ids.forEach(function (id) { var x = IDX.get(id), el = document.querySelector(".xc-card[data-id='" + id + "'] .xc-bud"); if (x && el) el.textContent = x.n.budget; }); }
+  function scaleKids(n) {
+    var pb = pnum(n.budget), ks = n.kids, vals = ks.map(function (k) { return pnum(k.budget); }), sum = vals.reduce(function (a, v) { return a + (isFinite(v) ? v : 0); }, 0), last = -1, run = 0;
+    if (!isFinite(pb) || !sum) return false; vals.forEach(function (v, i) { if (isFinite(v)) last = i; });
+    ks.forEach(function (k, i) { if (!isFinite(vals[i])) return; var v = i === last ? Math.round((pb - run) * 100) / 100 : Math.round(vals[i] * pb / sum); run += v; k.budget = peso(v); }); return true;
+  }
+  function evenKids(n) { var ks = n.kids, pb = pnum(n.budget), share = Math.floor(pb / ks.length); ks.forEach(function (k, i) { k.budget = peso(i === ks.length - 1 ? pb - share * (ks.length - 1) : share); }); }
+  function fixAll() {
+    var q = [S.root], fixed = 0; reindex();
+    while (q.length) { var n = q.shift(), x = IDX.get(n.id), c = chk(n, x.d); if (c.s === "bad" && scaleKids(n)) { fixed++; syncSole(); } n.kids.forEach(function (k) { q.push(k); }); }
+    return fixed;
+  }
+  function tile(l, v, c) { return "<div class='xc-tile " + (c || "") + "'><span>" + l + "</span><b>" + v + "</b></div>"; }
+  function issueHTML(i) {
+    var c = i.c, ks = i.n.kids, hasPb = isFinite(c.pb), h = "<div class='xc-iss " + c.s + "'><div class='xc-ih'><b>" + esc(pathOf(i.id)) + "</b><span class='xc-lvl'>" + SPL[i.d] + "</span></div>";
+    h += "<div class='xc-nums'><span>Budget <b>" + (hasPb ? peso(c.pb) : "not set") + "</b></span><span>Children <b>" + peso(c.sum || 0) + "</b></span>" + (c.s === "bad" ? "<span class='neg'>" + peso(Math.abs(c.diff)) + (c.diff > 0 ? " over" : " short") + "</span>" : "<span class='neg'>" + esc(c.m) + "</span>") + "</div>";
+    h += "<div class='xc-kcs'>" + ks.map(function (k) { var v = pnum(k.budget); return "<span class='xc-kc" + (isFinite(v) ? "" : " none") + "'>" + esc(k.name || "Untitled") + " <b>" + (isFinite(v) ? peso(v) + (c.sum ? " · " + Math.round(v / c.sum * 100) + "%" : "") : "no budget") + "</b></span>"; }).join("") + "</div>";
+    h += "<div class='btns'><button class='btn' type='button' data-fix='go' data-id='" + i.id + "'>Show</button>";
+    if (c.sum > 0 && (c.s === "bad" || !hasPb)) h += "<button class='btn' type='button' data-fix='sum' data-id='" + i.id + "'>Set budget to " + peso(c.sum) + "</button>";
+    if (c.s === "bad" && hasPb && c.sum > 0) h += "<button class='btn' type='button' data-fix='scale' data-id='" + i.id + "' title='Keep the proportions, change the amounts'>Scale children to fit</button>";
+    if (hasPb && ks.length > 1) h += "<button class='btn' type='button' data-fix='even' data-id='" + i.id + "'>Split evenly</button>";
+    return h + "</div></div>";
+  }
+  function updateChecks() {
+    var items = []; (function w(n, d) { var c = chk(n, d); if (c.s !== "na") items.push({ id: n.id, n: n, d: d, c: c }); n.kids.forEach(function (k) { w(k, d + 1); }); })(S.root, 0);
+    document.querySelectorAll("[data-chk]").forEach(function (el) {
+      var x = IDX.get(el.dataset.chk); if (!x) return; var c = chk(x.n, x.d);
+      el.hidden = c.s === "na"; el.className = "xc-chk " + c.s; el.textContent = (c.s === "ok" ? "✓ " : "⚠ ") + (c.m || "");
+    });
+    VT = viewTotal();
+    document.querySelectorAll("[data-calc]").forEach(function (el) { var x = IDX.get(el.dataset.calc); if (!x) return; var h = calcHTML(x.n, x.d); el.innerHTML = h; el.hidden = !h; });
+    var bad = items.filter(function (i) { return i.c.s === "bad"; }), warn = items.filter(function (i) { return i.c.s === "warn"; }), oks = items.filter(function (i) { return i.c.s === "ok"; });
+    $("#xc-status").textContent = bad.length ? bad.length + " mismatch" + (bad.length > 1 ? "es" : "") : warn.length ? "OK, " + warn.length + " to review" : oks.length ? "All " + oks.length + " splits match" : "Nothing to check yet";
+    $("#xc-status").className = "chip " + (bad.length ? "bad" : warn.length ? "" : oks.length ? "good" : "");
+    $("#xc-chbtn").innerHTML = bad.length ? "<button class='btn pri' type='button' data-fix='all' title='Scale the children of every mismatched card to fit, top down'>Fix all mismatches</button>" : "";
+    var total = pnum(S.root.budget), chs = S.root.kids, alloc = 0; chs.forEach(function (c) { var v = pnum(c.budget); if (isFinite(v)) alloc += v; });
+    var gap = isFinite(total) ? total - alloc : NaN, base = Math.max(isFinite(total) ? total : 0, alloc), flat = Math.abs(gap) < 0.5;
+    var h = "<div class='xc-tiles'>" + tile("Total budget", isFinite(total) ? peso(total) : "Not set") + tile("Allocated to channels", peso(alloc) + (isFinite(total) && total ? " · " + Math.round(alloc / total * 100) + "%" : "")) +
+      tile(!isFinite(gap) || flat ? "Allocation" : gap > 0 ? "Unallocated" : "Over by", !isFinite(gap) ? "Set a total" : flat ? "Fully allocated" : peso(Math.abs(gap)), !isFinite(gap) ? "" : flat ? "good" : "bad") +
+      tile("Splits that match", oks.length + " of " + items.length, bad.length ? "bad" : items.length && oks.length === items.length ? "good" : "") + "</div>";
+    if (base > 0 && alloc > 0) {
+      h += "<div class='xc-stack' role='img' aria-label='Budget by channel'>" + chs.filter(function (c) { return isFinite(pnum(c.budget)); }).map(function (c) { return "<i style='width:" + pnum(c.budget) / base * 100 + "%;background:" + (colorOf(c.id) || "#8a96a3") + "' title='" + esc(c.name) + " " + peso(pnum(c.budget)) + "'></i>"; }).join("") + "</div>" +
+        "<div class='xc-leg'>" + chs.filter(function (c) { return isFinite(pnum(c.budget)); }).map(function (c) { return "<span><i style='background:" + (colorOf(c.id) || "#8a96a3") + "'></i>" + esc(c.name) + " <b>" + Math.round(pnum(c.budget) / base * 100) + "%</b></span>"; }).join("") + "</div>";
+    }
+    var fs = { aw: 0, ac: 0, none: 0 }, ft = 0; chs.forEach(function (ch) { ch.kids.forEach(function (c) { var v = pnum(c.budget); if (isFinite(v)) { fs[c.f || "none"] += v; ft += v; } }); });
+    if (ft > 0) h += "<p class='xc-fun'>By funnel: " + [["aw", "Awareness"], ["ac", "Acquisition"], ["none", "Not set"]].filter(function (f) { return fs[f[0]]; }).map(function (f) { return f[1] + " <b>" + peso(fs[f[0]]) + "</b> (" + Math.round(fs[f[0]] / ft * 100) + "%)"; }).join(" · ") + "</p>";
+    var open = bad.concat(warn);
+    h += open.length ? open.map(issueHTML).join("") : "<p class='note xc-allok'>" + (oks.length ? "Every level adds up to the level above it." : "Add budgets to cards and each split is checked against the level above (channels vs total, campaigns vs channel, ad sets vs campaign, ads vs ad set).") + "</p>";
+    if (oks.length) h += "<button class='btn xc-okt' type='button' data-fix='okl'>" + (xcOk ? "Hide" : "Show") + " matched splits (" + oks.length + ")</button>" +
+      (xcOk ? oks.map(function (i) { return "<div class='xc-okr'><span>✓ " + esc(pathOf(i.id)) + "</span><b>" + peso(i.c.pb) + "</b></div>"; }).join("") : "");
+    $("#xc-issues").innerHTML = h;
+  }
+
+  /* ---------- history, saving ---------- */
+  var H = [], HP = -1, HT = 0;
+  function snap() { return JSON.stringify({ title: S.title, sub: S.sub, root: S.root, refs: S.refs, nid: S.nid }); }
+  function persist(s) { try { localStorage.setItem(KEY, s || snap()); } catch (e) {} }
+  function btns() { $("#xc-undo").disabled = HP < 1; $("#xc-redo").disabled = HP >= H.length - 1; }
+  function commit() {
+    clearTimeout(HT); syncSole(); var s = snap(); if (H[HP] === s) return;
+    H = H.slice(0, HP + 1); H.push(s); if (H.length > 80) H.shift(); HP = H.length - 1; persist(s); btns();
+  }
+  function touch() { clearTimeout(HT); HT = setTimeout(commit, 500); }
+  function restore(s) { var o = JSON.parse(s); S.title = o.title; S.sub = o.sub; S.root = o.root; S.refs = o.refs; S.nid = o.nid; endPick(); render(); persist(s); btns(); }
+  function undo() { commit(); if (HP > 0) { HP--; restore(H[HP]); } }
+  function redo() { if (HP < H.length - 1) { HP++; restore(H[HP]); } }
+
+  /* ---------- page ---------- */
+  function render() {
+    reindex(); syncSole(); VT = viewTotal();
+    $("#xc-chart").innerHTML = node(S.root, 0, false);
+    $("#xc-title").textContent = S.title; $("#xc-sub").textContent = S.sub;
+    document.querySelectorAll("[data-fv]").forEach(function (b) { b.classList.toggle("on", b.dataset.fv === S.filter); });
+    refs(); updateChecks();
+  }
+  function refs() {
+    $("#xc-refs").innerHTML = "<b>References</b>" + S.refs.map(function (r, i) {
+      return "<div class='xc-refe'><input type='text' class='xc-in' data-ri='" + i + "' data-rf='label' placeholder='Label (optional)' value='" + esc(r.label) + "'><input type='text' class='xc-in wide' data-ri='" + i + "' data-rf='url' placeholder='https://…' value='" + esc(r.url) + "'><button type='button' class='xc-ib' data-act='rrm' data-i='" + i + "' title='Remove link' aria-label='Remove link'>×</button></div>";
+    }).join("") + "<button type='button' class='btn' data-act='radd'>+ Add reference link</button>";
+  }
+  function flash(id) { var el = document.querySelector(".xc-card[data-id='" + id + "']"); if (!el) return; el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); el.classList.remove("xc-flash"); void el.offsetWidth; el.classList.add("xc-flash"); }
+  function focusName(id) {
+    var el = document.querySelector(".xc-card[data-id='" + id + "'] .xc-name"); if (!el) return;
+    el.scrollIntoView({ block: "nearest", inline: "nearest" }); el.focus(); var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  function toast(msg, undoFn) {
+    var t = $("#xc-toast"); t.innerHTML = "<span>" + esc(msg) + "</span>" + (undoFn ? "<button type='button' class='btn' id='xc-tu'>Undo</button>" : ""); t.hidden = false;
+    if (undoFn) $("#xc-tu").onclick = function () { undoFn(); t.hidden = true; };
+    clearTimeout(t._t); t._t = setTimeout(function () { t.hidden = true; }, 5000);
+  }
+
+  /* ---------- structure changes ---------- */
+  function addKid(id) {
+    var x = IDX.get(id), d = x.d, kid;
+    if (d === 0) {
+      S.filter = "all"; var used = x.n.kids.map(function (c) { return c.c; }), col = PAL.filter(function (c) { return used.indexOf(c) < 0; })[0] || PAL[x.n.kids.length % PAL.length];
+      kid = mk("New channel", "", [], [], { c: col });
+    } else { kid = mk("New " + CHILD[d], "", [], [], d === 1 ? { f: S.filter !== "all" ? S.filter : "" } : {}); }
+    x.n.kids.push(kid); commit(); render(); focusName(kid.id);
+  }
+  function delNode(id) {
+    var x = IDX.get(id); if (!x || !x.p) return; var nm = x.n.name || "item", cnt = (function c(n) { return n.kids.reduce(function (a, k) { return a + 1 + c(k); }, 0); })(x.n);
+    x.p.kids.splice(x.p.kids.indexOf(x.n), 1); commit(); render(); toast("Deleted “" + nm + "”" + (cnt ? " and " + cnt + " below it" : ""), undo);
+  }
+  function shift(id, dir) {
+    var x = IDX.get(id), vs = vis(x.p, x.d - 1), t = vs[vs.indexOf(x.n) + dir]; if (!t) return;
+    var a = x.p.kids, i = a.indexOf(x.n), j = a.indexOf(t); a[i] = t; a[j] = x.n; commit(); render(); flash(id);
+  }
+  function isDesc(a, b) { var x = IDX.get(b); while (x) { if (x.n.id === a) return true; x = x.p && IDX.get(x.p.id); } return false; }
+  function moveNode(id, mode, tid) {
+    var x = IDX.get(id), t = IDX.get(tid); if (!x || !t || !x.p || isDesc(id, tid)) return;
+    var n = x.n, from = x.p; from.kids.splice(from.kids.indexOf(n), 1);
+    if (mode === "in") t.n.kids.push(n); else { var a = t.p.kids, i = a.indexOf(t.n); a.splice(mode === "after" ? i + 1 : i, 0, n); }
+    commit(); render(); flash(id); toast("Moved “" + (n.name || "item") + "”. Check the budget split if it changed a total.", undo);
+  }
+
+  /* ---------- click-to-move ---------- */
+  function startPick(id) {
+    endPick(); var x = IDX.get(id); PICK = id; var ch = $("#xc-chart"); ch.classList.add("xc-pick");
+    ch.querySelectorAll(".xc-card").forEach(function (c) { if (+c.dataset.d === x.d - 1) c.classList.add("xc-ok"); });
+    $("#xc-banner").hidden = false; $("#xc-bt").textContent = "Moving “" + (x.n.name || "item") + "”: click the " + LV[x.d - 1].toLowerCase() + " to move it into.";
+  }
+  function endPick() { PICK = null; var ch = $("#xc-chart"); ch.classList.remove("xc-pick"); ch.querySelectorAll(".xc-ok").forEach(function (c) { c.classList.remove("xc-ok"); }); $("#xc-banner").hidden = true; }
+
+  /* ---------- drag (grip, or press and hold on touch) ---------- */
+  var D = null, LP = null;
+  function clearMarks() { document.querySelectorAll(".xc-drop-in,.xc-drop-a,.xc-drop-b").forEach(function (c) { c.classList.remove("xc-drop-in", "xc-drop-a", "xc-drop-b"); }); }
+  function place(x, y) { D.ghost.style.left = x - D.ox + "px"; D.ghost.style.top = y - D.oy + "px"; D.px = x; D.py = y; }
+  function begin(c, x, y) {
+    clearTimeout(c.t); var r = c.card.getBoundingClientRect(), g = c.card.cloneNode(true);
+    g.removeAttribute("data-id"); g.classList.add("xc-ghost"); g.querySelectorAll(".xc-tb,.xc-chk,.xc-addf").forEach(function (e) { e.remove(); }); g.style.width = r.width + "px"; document.body.appendChild(g);
+    D = { id: c.id, d: +c.card.dataset.d, ghost: g, ox: x - r.left, oy: y - r.top, card: c.card, drop: null }; LP = null;
+    c.card.classList.add("xc-src"); document.body.classList.add("xc-dragging"); place(x, y);
+    D.iv = setInterval(function () {
+      var w = $("#xc-wrap").getBoundingClientRect(), dx = 0, dy = 0;
+      if (D.px < w.left + 50) dx = -14; else if (D.px > w.right - 50) dx = 14;
+      if (D.py < 70) dy = -14; else if (D.py > innerHeight - 70) dy = 14;
+      if (dx) $("#xc-wrap").scrollLeft += dx; if (dy) scrollBy(0, dy);
+    }, 30);
+    try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+  }
+  function dragMove(x, y) {
+    place(x, y); clearMarks(); D.drop = null;
+    var el = document.elementFromPoint(x, y), tc = el && el.closest(".xc-card[data-id]"); if (!tc || tc === D.card || isDesc(D.id, tc.dataset.id)) return;
+    var td = +tc.dataset.d;
+    if (td === D.d - 1) { D.drop = { mode: "in", id: tc.dataset.id }; tc.classList.add("xc-drop-in"); }
+    else if (td === D.d) { var r = tc.getBoundingClientRect(), after = y > r.top + r.height / 2; D.drop = { mode: after ? "after" : "before", id: tc.dataset.id }; tc.classList.add(after ? "xc-drop-a" : "xc-drop-b"); }
+  }
+  function endDrag(apply) {
+    if (!D) return; clearInterval(D.iv); D.ghost.remove(); D.card.classList.remove("xc-src"); document.body.classList.remove("xc-dragging"); clearMarks();
+    var d = D; D = null; if (apply && d.drop) moveNode(d.id, d.drop.mode, d.drop.id);
+  }
+
+  /* ---------- export: standalone HTML, PDF, PNG (no editing controls, no add icons, no placeholders) ---------- */
+  var LIGHT = "--bg:#f4f6f8;--card:#fff;--ink:#04233c;--mut:#5b6b7a;--blue:#0b4060;--accent:#0b4060;--red:#ec1f27;--line:#dde3e9;--soft:#edf1f4;--good:#16794c;--goodbg:#e3f4ec;--badbg:#fde8e9";
+  var DARK = "--bg:#03182a;--card:#072a45;--ink:#f1f6fa;--mut:#9db6c9;--blue:#0b4a72;--accent:#5fb0e0;--red:#ec1f27;--line:#13476a;--soft:#0b3a5c;--good:#5fd39b;--goodbg:#0b3d3a;--badbg:#4a1d2c";
+  function fname(ext) { return ((S.title || "ad-structure").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ad-structure") + "." + ext; }
+  function dl(name, blob) { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); }
+  function getCss() { var el = document.getElementById("xc-css"); return Promise.resolve(el ? el.textContent : ""); }
+  function htmlDoc(css) {
+    return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + esc(S.title) + "</title><style>:root{" + LIGHT + ";color-scheme:light}@media (prefers-color-scheme:dark){:root{" + DARK + ";color-scheme:dark}}*{box-sizing:border-box}body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:12px/1.35 Inter,Arial,Helvetica,sans-serif}a{color:var(--accent)}" + css +
+      "@page{size:landscape;margin:10mm}@media print{body{padding:0;background:#fff}.xc-sheet{border:0}}</style></head><body>" + sheetHTML() + "</body></html>";
+  }
+  function toCanvas(css) {
+    return new Promise(function (ok, no) {
+      var host = document.createElement("div"), base = LIGHT + ";background:#fff;color:#04233c;padding:24px;font:12px/1.35 Arial,Helvetica,sans-serif;box-sizing:border-box";
+      host.setAttribute("style", base + ";position:fixed;left:-99999px;top:0;width:max-content");
+      host.innerHTML = "<style>*{box-sizing:border-box}" + css + "</style>" + sheetHTML(); document.body.appendChild(host);
+      var r = host.getBoundingClientRect(), W = Math.ceil(r.width), H = Math.ceil(r.height); host.setAttribute("style", base + ";width:" + W + "px;height:" + H + "px");
+      var xml = new XMLSerializer().serializeToString(host); host.remove();
+      var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='" + W + "' height='" + H + "'><foreignObject width='100%' height='100%'>" + xml + "</foreignObject></svg>", img = new Image(), k = Math.min(2, Math.sqrt(16e6 / (W * H)));
+      img.onload = function () { var cv = document.createElement("canvas"); cv.width = Math.round(W * k); cv.height = Math.round(H * k); var x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.scale(k, k); x.drawImage(img, 0, 0); ok({ canvas: cv, w: W, h: H }); };
+      img.onerror = no; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+  }
+  function busy(b, fn) { var o = b.textContent; b.disabled = true; b.textContent = "Preparing…"; Promise.resolve().then(fn).then(null, function () { toast("Export failed in this browser. Try Chrome or Edge, or use Export HTML."); }).then(function () { b.disabled = false; b.textContent = o; }); }
+  function exportHTML() { return getCss().then(function (css) { dl(fname("html"), new Blob([htmlDoc(css)], { type: "text/html" })); }); }
+  function exportPNG() { return getCss().then(toCanvas).then(function (r) { return new Promise(function (ok) { r.canvas.toBlob(function (b) { dl(fname("png"), b); ok(); }, "image/png"); }); }); }
+  function loadPdf() {
+    if (window.jspdf) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+  function exportPDF() {
+    return getCss().then(function (css) {
+      return toCanvas(css).then(function (r) {
+        return loadPdf().then(function () {
+          var pdf = new window.jspdf.jsPDF({ orientation: r.w > r.h ? "l" : "p", unit: "px", format: [r.w, r.h], hotfixes: ["px_scaling"] });
+          pdf.addImage(r.canvas.toDataURL("image/png"), "PNG", 0, 0, r.w, r.h); pdf.save(fname("pdf"));
+        }, function () { var w = window.open("", "_blank"); if (!w) throw new Error("popup"); w.document.write(htmlDoc(css)); w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 400); toast("PDF library could not load, so the print dialog opened. Choose Save as PDF."); });
+      });
+    });
+  }
+
+  /* ---------- AI helper: instructions file with a prebaked prompt, and import of the reply ---------- */
+  function extractJSON(t) {
+    var i = t.indexOf("{"); if (i < 0) throw new Error("none");
+    for (var d = 0, q = false, esc2 = false, j = i; j < t.length; j++) {
+      var c = t[j]; if (q) { if (esc2) esc2 = false; else if (c === "\\") esc2 = true; else if (c === '"') q = false; continue; }
+      if (c === '"') q = true; else if (c === "{") d++; else if (c === "}" && --d === 0) return t.slice(i, j + 1);
+    } throw new Error("unbalanced");
+  }
+  function fromAI(o) {
+    S = { nid: 0, title: o.title || "Campaign Structure", sub: o.subtitle || "", filter: "all", refs: [] };
+    (Array.isArray(o.references) ? o.references : []).forEach(function (r) { if (r && (r.url || r.label)) S.refs.push({ label: String(r.label || ""), url: String(r.url || "") }); });
+    var bud = function (b) { if (b == null || b === "") return ""; var v = pnum(b); return isFinite(v) ? peso(v) : String(b); }, arr = function (a) { return Array.isArray(a) ? a : []; };
+    var fl = function (f) { var out = []; if (Array.isArray(f)) f.forEach(function (x) { if (x) out.push([String(x.label != null ? x.label : x.k != null ? x.k : x.key || ""), String(x.value != null ? x.value : x.v != null ? x.v : "")]); }); else if (f && typeof f === "object") Object.keys(f).forEach(function (k) { out.push([k, String(f[k])]); }); return out; };
+    var ad = function (x) { return mk(String(x.name || "Ad"), bud(x.budget), fl(x.fields), []); };
+    var aset = function (a) { return mk(String(a.name || "Ad set"), bud(a.budget), fl(a.fields), arr(a.ads).map(ad)); };
+    var camp = function (c) { return mk(String(c.name || "Campaign"), bud(c.budget), fl(c.fields), arr(c.adSets).map(aset), { f: /^aw/i.test(c.funnel || "") ? "aw" : /^ac/i.test(c.funnel || "") ? "ac" : "" }); };
+    S.root = mk("Total Media Budget", bud(o.totalBudget), [], arr(o.channels).map(function (ch, i) { return mk(String(ch.name || "Channel"), bud(ch.budget), fl(ch.fields), arr(ch.campaigns).map(camp), { c: /^#[0-9a-f]{6}$/i.test(ch.color || "") ? ch.color : PAL[i % PAL.length] }); }));
+  }
+  function importText(t, label) {
+    var o = JSON.parse(extractJSON(t)); if (!((o.root && Array.isArray(o.root.kids)) || Array.isArray(o.channels))) throw new Error("not a plan");
+    commit(); if (o.root) adopt(o); else fromAI(o); commit(); render(); toast(label + ". Undo brings the previous plan back.", undo);
+  }
+  function toAI() {
+    var f = function (n) { return n.fields.filter(function (x) { return String(x.k).trim() || String(x.v).trim(); }).map(function (x) { return { label: x.k, value: x.v }; }); };
+    return { title: S.title, subtitle: S.sub, totalBudget: S.root.budget, references: S.refs.filter(function (r) { return r.url || r.label; }).map(function (r) { return { label: r.label, url: r.url }; }),
+      channels: S.root.kids.map(function (ch) { return { name: ch.name, budget: ch.budget, color: ch.c || "", fields: f(ch), campaigns: ch.kids.map(function (c) { return { name: c.name, budget: c.budget, funnel: c.f === "aw" ? "awareness" : c.f === "ac" ? "acquisition" : "", fields: f(c), adSets: c.kids.map(function (a) { return { name: a.name, budget: a.budget, fields: f(a), ads: a.kids.map(function (x) { return { name: x.name, budget: x.budget, fields: f(x) }; }) }; }) }; }) }; }) };
+  }
+  var AI_SAMPLE = { title: "Campaign Structure – December 2026", subtitle: "", totalBudget: "₱100,000", references: [{ label: "Brief", url: "https://example.com/brief" }],
+    channels: [{ name: "Meta Ads", budget: "₱60,000", color: "#1f4e79", fields: [{ label: "Owner", value: "Paid social" }], campaigns: [{ name: "Awareness December", budget: "₱60,000", funnel: "awareness", fields: [{ label: "Goal", value: "Maximize reach" }, { label: "Audience", value: "All genders 25+" }],
+      adSets: [{ name: "Metro Manila", budget: "₱40,000", fields: [], ads: [{ name: "Manila Ad", budget: "₱40,000", fields: [{ label: "Creatives", value: "5 creatives" }] }] }, { name: "Bataan", budget: "₱20,000", fields: [], ads: [] }] }] },
+      { name: "Google Ads", budget: "₱40,000", color: "", fields: [], campaigns: [] }] };
+  function aiPrompt(withPlan) {
+    var L = ["You are helping me build an advertising campaign plan for the Ad Structure Editor, a tool that draws a plan as a tree:", "Total budget > Channel > Campaign > Ad set > Ad.", "",
+      "YOUR TASK", "Read my structure (I will send it right after this message, or it is attached: plain text, a table, a spreadsheet, a screenshot or an org chart) and convert it into the JSON below, so I can paste your reply straight into the editor.", "",
+      "RULES",
+      "1. Keep names exactly as I wrote them. Do not invent channels, campaigns, ad sets or ads.",
+      "2. Budgets are Philippine pesos (₱) unless I say otherwise. Write them as strings like \"₱50,000\". Use \"\" when I did not give one. Never guess a budget.",
+      "3. Budgets must add up: channels = total budget, campaigns = their channel, ad sets = their campaign, ads = their ad set (ads usually have no budget, which is fine).",
+      "4. If a campaign has exactly one ad set, or an ad set has exactly one ad, give that child the same budget as its parent.",
+      "5. \"funnel\" on a campaign is \"awareness\", \"acquisition\", or \"\" if unclear.",
+      "6. Put every other detail (goal, audience, location, interests, creatives, offer, dates, notes) in \"fields\" as label/value pairs on the card it belongs to.",
+      "7. Put links in \"references\".",
+      "8. Any level can be empty: a campaign with no ad sets, or an ad set with no ads, is fine. Use an empty list.",
+      "9. \"color\" on a channel is an optional hex colour such as \"#1f4e79\", or \"\".", "",
+      "OUTPUT", "Reply with ONE JSON code block in exactly this shape, containing only JSON. After the code block add a short \"Check\" list: every budget that does not add up (with the numbers), anything you assumed, and anything missing.", "",
+      "SHAPE (example)", JSON.stringify(AI_SAMPLE, null, 2), ""];
+    if (withPlan) L.push("MY CURRENT STRUCTURE (already in the editor). Apply my changes to it and return the complete updated JSON.", JSON.stringify(toAI(), null, 2));
+    else L.push("MY STRUCTURE", "I will send it now. If any part is unreadable or unclear, ask me before guessing.");
+    return L.join("\n");
+  }
+  function aiDoc(withPlan) {
+    var p = aiPrompt(withPlan).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Ad Structure Editor: AI instructions</title><style>:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--ink:#04233c;--mut:#5b6b7a;--line:#dde3e9;--acc:#ec1f27}@media(prefers-color-scheme:dark){:root{--bg:#03182a;--card:#072a45;--ink:#f1f6fa;--mut:#9db6c9;--line:#13476a}}" +
+      "body{margin:0;padding:24px;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,Arial,sans-serif}main{max-width:860px;margin:0 auto}h1{font-size:24px;margin:0 0 4px}.mut{color:var(--mut);margin:0 0 8px}ol{padding-left:20px;margin:8px 0 0}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}" +
+      "pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:560px;overflow:auto}button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 16px;background:var(--acc);color:#fff;cursor:pointer}</style></head><body><main><h1>✦ AI instructions</h1>" +
+      "<p class=\"mut\">" + (withPlan ? "Includes your current plan, so the AI can update it." : "Turns your structure into a plan you can import.") + "</p><div class=\"card\"><b>How to use</b><ol><li>Press <b>Copy prompt</b> below and paste it into your AI chatbot.</li><li>In the same chat, send your actual structure: type it, paste a table, or attach a spreadsheet or screenshot.</li><li>The AI replies with one JSON block. Copy it.</li><li>In the Ad Structure Editor, open <b>✦ AI › Paste AI result</b> and press Import. Undo brings back your previous plan.</li></ol></div>" +
+      "<div class=\"card\"><div class=\"row\"><b>Prompt</b><button id=\"c\" type=\"button\">Copy prompt</button></div><pre id=\"p\">" + p + "</pre></div></main><script>document.getElementById('c').onclick=function(){var t=document.getElementById('p').textContent,b=this;function ok(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy prompt'},1800)}function fb(){var r=document.createRange();r.selectNodeContents(document.getElementById('p'));var s=getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');ok()}catch(e){}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fb)}else fb()};<\/script></body></html>";
+  }
+
+  /* ---------- load / start ---------- */
+  function fixNode(n) { n.kids = Array.isArray(n.kids) ? n.kids : []; n.fields = Array.isArray(n.fields) ? n.fields : []; n.name = n.name == null ? "" : String(n.name); n.budget = n.budget == null ? "" : String(n.budget); n.kids.forEach(fixNode); }
+  function maxId(n) { return Math.max(+String(n.id).replace(/\D/g, "") || 0, Math.max.apply(null, [0].concat(n.kids.map(maxId)))); }
+  function adopt(o) { fixNode(o.root); S = { nid: Math.max(o.nid || 0, maxId(o.root)), title: o.title || "", sub: o.sub || "", filter: "all", refs: Array.isArray(o.refs) ? o.refs : [], root: o.root }; }
+  function fresh() { H = []; HP = -1; commit(); render(); }
+
+  /* ---------- page markup ---------- */
+  var ICO_DL = "<svg viewBox='0 0 16 16' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M8 2v8M4.5 7 8 10.5 11.5 7M3 13h10'/></svg>";
+  var ICO_GEAR = "<svg viewBox='0 0 24 24' width='17' height='17' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>";
+  function dd(id, label, tip, items) { return "<div class='ase-dd'><button type='button' class='btn ase-ic' data-dd='" + id + "' aria-haspopup='menu' aria-expanded='false' title='" + tip + "' aria-label='" + tip + "'>" + label + "</button><div class='ase-menu' role='menu' hidden>" + items + "</div></div>"; }
+  $("#main").innerHTML = "<div class='view ase'><div class='top'><div><h1>Ad Structure Editor</h1><p class='sub'>Plan channels, campaigns, ad sets and ads, check that budgets add up, then export.</p></div></div>" +
+    "<div class='card ase-tools'><div class='ase-row'><div class='tabs' style='margin:0'><button type='button' data-fv='all' class='on'>All budgets</button><button type='button' data-fv='aw'>Awareness only</button><button type='button' data-fv='ac'>Acquisition only</button></div>" +
+    "<div class='btns'><button class='btn pri' type='button' id='xc-add'>+ Add channel</button><button class='btn' type='button' id='xc-undo' disabled>Undo</button><button class='btn' type='button' id='xc-redo' disabled>Redo</button></div>" +
+    "<div class='ase-exp'>" + dd("ai", "✦ AI", "AI helper", "<button type='button' role='menuitem' data-ai='plain'>Download instructions (.html)</button><button type='button' role='menuitem' data-ai='plan'>Instructions + my current plan</button><hr><button type='button' role='menuitem' id='xc-paste'>Paste AI result…</button>") +
+    dd("exp", ICO_DL, "Export", "<button type='button' role='menuitem' data-x='html'>HTML (standalone page)</button><button type='button' role='menuitem' data-x='pdf'>PDF</button><button type='button' role='menuitem' data-x='png'>PNG image</button>") +
+    dd("set", ICO_GEAR, "Plan settings", "<button type='button' role='menuitem' id='xc-save'>Backup (.json)</button><button type='button' role='menuitem' id='xc-open'>Open backup</button><hr><button type='button' role='menuitem' id='xc-def'>Load sample</button><button type='button' role='menuitem' id='xc-blank'>Start blank</button>") + "</div></div>" +
+    "<input type='file' id='xc-file' accept='.json,application/json' hidden>" +
+    "<p class='note' style='margin:0'>Hover a card for its tools. Drag by the grip, or press and hold a card on a phone, to rearrange. Or choose Move on a card, then click where it should go. Exports leave out the + icons, tools and checker.</p></div>" +
+    "<div class='card xc-checker'><div class='xc-chh'><h2>Budget split checker <span class='chip' id='xc-status'></span></h2><div class='btns' id='xc-chbtn'></div></div><div id='xc-issues'></div></div>" +
+    "<div class='xc-sheet' id='xc-sheet'><div class='xc-title' id='xc-title' contenteditable='true' spellcheck='false' data-ph='Title'></div><div class='xc-sub' id='xc-sub' contenteditable='true' spellcheck='false' data-ph='Subtitle (optional)'></div>" +
+    "<div class='xc-wrap' id='xc-wrap'>" + HDR + "<div class='xc-chart' id='xc-chart'></div></div><div class='xc-refs' id='xc-refs'></div></div></div>" +
+    "<div class='xc-banner' id='xc-banner' hidden><span id='xc-bt'></span><button class='btn' type='button' id='xc-bc'>Cancel</button></div><div class='xc-toast' id='xc-toast' hidden role='status'></div>" +
+    "<div class='xc-modal' id='xc-modal' hidden><div class='xc-mbox' role='dialog' aria-label='Paste AI result'><h2>Paste AI result</h2><p class='note'>Paste the JSON your AI chatbot returned. Code fences and text around it are fine. Undo brings the previous plan back.</p><textarea id='xc-ptext' spellcheck='false' placeholder='{ \"channels\": [ … ] }'></textarea><p class='xc-perr' id='xc-perr'></p><div class='btns'><button class='btn pri' type='button' id='xc-pgo'>Import</button><button class='btn' type='button' id='xc-pno'>Cancel</button></div></div></div>";
+
+  /* ---------- events ---------- */
+  var chart = $("#xc-chart");
+  chart.addEventListener("click", function (e) {
+    if (!PICK) return; e.preventDefault(); e.stopPropagation();
+    if (e.target.closest("[data-act='move']")) { endPick(); return; }
+    var c = e.target.closest(".xc-card.xc-ok"); if (!c) return;
+    var id = PICK; endPick(); if (IDX.get(id).p.id === c.dataset.id) { toast("It is already there."); return; } moveNode(id, "in", c.dataset.id);
+  }, true);
+  chart.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b || b.dataset.act === "grip" || b.dataset.act === "color") return;
+    var a = b.dataset.act, id = b.dataset.id;
+    if (a === "add") addKid(id); else if (a === "del") delNode(id); else if (a === "up") shift(id, -1); else if (a === "down") shift(id, 1); else if (a === "move") startPick(id);
+    else if (a === "addf") { var n = IDX.get(id).n; n.fields.push({ k: "Field", v: "" }); commit(); render(); var el = document.querySelector(".xc-card[data-id='" + id + "'] [data-e='v:" + (n.fields.length - 1) + "']"); if (el) el.focus(); }
+    else if (a === "rmf") { IDX.get(id).n.fields.splice(+b.dataset.i, 1); commit(); render(); }
+  });
+  chart.addEventListener("input", function (e) {
+    var el = e.target;
+    if (el.dataset && el.dataset.act === "color") { IDX.get(el.dataset.id).n.c = el.value; var w = el.closest(".xc-n"); w.style.setProperty("--c", el.value); w.style.setProperty("--on", onColor(el.value)); touch(); return; }
+    var f = el.closest && el.closest("[data-e]"); if (!f || f.tagName === "SELECT") return;
+    var n = IDX.get(f.closest(".xc-card").dataset.id).n, k = f.dataset.e, t = f.textContent;
+    if (k === "name" || k === "budget") n[k] = t; else { var m = /^(k|v):(\d+)$/.exec(k); if (m && n.fields[+m[2]]) n.fields[+m[2]][m[1]] = t; }
+    if (k === "budget") patchAuto(syncSole()); touch(); if (k === "budget" || k === "name") updateChecks();
+  });
+  chart.addEventListener("focusout", function (e) {
+    var f = e.target; if (!f.dataset || !f.dataset.e || f.tagName === "SELECT") return;
+    if (f.dataset.e === "budget") { var n = IDX.get(f.closest(".xc-card").dataset.id).n, v = pnum(f.textContent); if (isFinite(v)) { n.budget = peso(v); f.textContent = n.budget; } patchAuto(syncSole()); updateChecks(); }
+    commit();
+  });
+  chart.addEventListener("change", function (e) {
+    var f = e.target; if (!f.dataset) return;
+    if (f.dataset.e === "f") { IDX.get(f.closest(".xc-card").dataset.id).n.f = f.value; commit(); render(); } else if (f.dataset.act === "color") commit();
+  });
+  chart.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.dataset && e.target.dataset.e) { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener("paste", function (e) {
+    var f = e.target.closest && e.target.closest("[data-e],#xc-title,#xc-sub"); if (!f) return;
+    e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text").replace(/\s*\n\s*/g, " "));
+  });
+  ["title", "sub"].forEach(function (k) {
+    var el = $("#xc-" + k); el.addEventListener("input", function () { S[k] = el.textContent; touch(); }); el.addEventListener("blur", commit);
+    el.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); el.blur(); } });
+  });
+  $("#xc-refs").addEventListener("input", function (e) { var el = e.target; if (el.dataset && el.dataset.ri != null) { S.refs[+el.dataset.ri][el.dataset.rf] = el.value; touch(); } });
+  $("#xc-refs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.dataset.act === "radd") { S.refs.push({ label: "", url: "" }); commit(); refs(); var ins = document.querySelectorAll("#xc-refs input[data-rf='label']"); ins[ins.length - 1].focus(); }
+    else if (b.dataset.act === "rrm") { S.refs.splice(+b.dataset.i, 1); commit(); refs(); }
+  });
+  document.querySelector(".xc-checker").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-fix]"); if (!b) return; var a = b.dataset.fix;
+    if (a === "okl") { xcOk = !xcOk; updateChecks(); return; }
+    if (a === "all") { var n = fixAll(); commit(); render(); toast(n ? "Scaled the children of " + n + " card" + (n > 1 ? "s" : "") + " to fit." : "Nothing to scale.", n ? undo : null); return; }
+    var id = b.dataset.id, x = IDX.get(id); if (!x) return;
+    if (a === "go") { if (!document.querySelector(".xc-card[data-id='" + id + "']")) { S.filter = "all"; render(); } flash(id); return; }
+    var c = chk(x.n, x.d);
+    if (a === "sum" && c.sum != null) x.n.budget = peso(c.sum); else if (a === "scale") scaleKids(x.n); else if (a === "even") evenKids(x.n);
+    commit(); render();
+  });
+  document.querySelectorAll("[data-fv]").forEach(function (b) { b.onclick = function () { S.filter = b.dataset.fv; endPick(); render(); }; });
+  $("#xc-add").onclick = function () { addKid(S.root.id); };
+  $("#xc-undo").onclick = undo; $("#xc-redo").onclick = redo; $("#xc-bc").onclick = endPick;
+  function closeMenus() { document.querySelectorAll(".ase-menu").forEach(function (m) { m.hidden = true; }); document.querySelectorAll("[data-dd]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); }); }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-dd]"); if (!t) { closeMenus(); return; }
+    var m = t.nextElementSibling, was = !m.hidden; closeMenus(); if (!was) { m.hidden = false; t.setAttribute("aria-expanded", "true"); }
+  });
+  document.querySelectorAll("[data-x]").forEach(function (b) {
+    b.onclick = function () {
+      var x = b.dataset.x; toast("Preparing " + (x === "png" ? "PNG" : x.toUpperCase()) + "…");
+      Promise.resolve().then(x === "html" ? exportHTML : x === "pdf" ? exportPDF : exportPNG).then(function () { $("#xc-toast").hidden = true; }, function () { toast("Export failed in this browser. Try Chrome or Edge, or use HTML."); });
+    };
+  });
+  $("#xc-save").onclick = function () { commit(); dl(fname("json"), new Blob([snap()], { type: "application/json" })); };
+  $("#xc-open").onclick = function () { $("#xc-file").click(); };
+  $("#xc-file").onchange = function () {
+    var f = this.files[0], inp = this; if (!f) return;
+    f.text().then(function (t) { importText(t, "Opened " + f.name); }).then(null, function () { toast("That file is not an Ad Structure Editor backup."); }).then(function () { inp.value = ""; });
+  };
+  $("#xc-def").onclick = function () { if (confirm("Replace the current plan with the sample? Undo brings it back.")) { commit(); defaults(); commit(); render(); } };
+  $("#xc-blank").onclick = function () { if (confirm("Start a blank plan? Undo brings the current one back.")) { commit(); S = { nid: 0, title: "Campaign Structure", sub: "", filter: "all", refs: [] }; S.root = mk("Total Media Budget", "", [], []); commit(); render(); } };
+  document.querySelectorAll("[data-ai]").forEach(function (b) { b.onclick = function () { dl("ad-structure-ai-instructions.html", new Blob([aiDoc(b.dataset.ai === "plan")], { type: "text/html" })); toast("Instructions downloaded. Open the file, copy the prompt, paste it into your chatbot, then send your structure."); }; });
+  $("#xc-paste").onclick = function () { $("#xc-perr").textContent = ""; $("#xc-modal").hidden = false; $("#xc-ptext").focus(); };
+  $("#xc-pno").onclick = function () { $("#xc-modal").hidden = true; };
+  $("#xc-modal").addEventListener("click", function (e) { if (e.target === this) this.hidden = true; });
+  $("#xc-pgo").onclick = function () { try { importText($("#xc-ptext").value, "Imported"); $("#xc-modal").hidden = true; $("#xc-ptext").value = ""; } catch (err) { $("#xc-perr").textContent = "That does not look like the JSON from the instructions. Ask the AI to reply with the JSON block only."; } };
+
+  /* drag: grip with the mouse, press and hold on touch screens */
+  chart.addEventListener("pointerdown", function (e) {
+    if (PICK || D || e.button > 0) return;
+    var card = e.target.closest(".xc-card"); if (!card || card.dataset.d === "0") return;
+    var grip = !!e.target.closest("[data-act='grip']"); if (!grip && e.target.closest("[data-e],button,input,select,a,.xc-tb")) return;
+    var isT = e.pointerType !== "mouse"; LP = { id: card.dataset.id, card: card, x: e.clientX, y: e.clientY, grip: grip || !isT, t: 0 };
+    if (!grip && isT) LP.t = setTimeout(function () { if (LP) begin(LP, LP.x, LP.y); }, 380);
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (D) { dragMove(e.clientX, e.clientY); return; } if (!LP) return;
+    var m = Math.hypot(e.clientX - LP.x, e.clientY - LP.y); if (LP.grip) { if (m > 4) begin(LP, e.clientX, e.clientY); } else if (m > 8) { clearTimeout(LP.t); LP = null; }
+  });
+  document.addEventListener("pointerup", function () { if (D) endDrag(true); if (LP) { clearTimeout(LP.t); LP = null; } });
+  document.addEventListener("pointercancel", function () { endDrag(false); if (LP) { clearTimeout(LP.t); LP = null; } });
+  document.addEventListener("touchmove", function (e) { if (D) e.preventDefault(); }, { passive: false });
+  chart.addEventListener("contextmenu", function (e) { if (LP || D) e.preventDefault(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { endDrag(false); endPick(); return; }
+    var ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)); if (typing || !(e.ctrlKey || e.metaKey)) return;
+    if (e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+  });
+  addEventListener("pagehide", function () { commit(); });
+
+  /* ---------- start ---------- */
+  var saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (saved && saved.root && Array.isArray(saved.root.kids)) adopt(saved); else defaults();
+  fresh();
+})();

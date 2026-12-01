@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ad Structure Editor · Xpress Marketing</title>
+<meta name="theme-color" content="#062540">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style id="xc-css">
+/* Chart drawing rules. Kept here so the HTML, PDF and PNG exports can embed them from any location. Editor controls are in styles.css. */
+.xc-sheet{--cw:228px;--xl:color-mix(in srgb,var(--mut) 55%,transparent);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;color:var(--ink);font-size:12px;line-height:1.35}
+.xc-title{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 2px;min-height:1.3em}
+.xc-sub{color:var(--mut);margin-bottom:14px;min-height:1.2em}
+.xc-ex .xc-sub:empty{display:none}
+.xc-wrap{overflow:auto;padding:16px 4px 18px}
+.xc-hdr{display:flex;margin-bottom:12px;position:sticky;left:0;width:max-content}
+.xc-hdr div{width:calc(var(--cw) + 48px);flex:none;font-size:10px;letter-spacing:.08em;font-weight:700;color:var(--mut);border-bottom:2px solid var(--xl);padding-bottom:4px}
+.xc-hdr div:last-child{width:var(--cw)}
+.xc-chart{width:max-content}
+.xc-n{display:flex;align-items:center}
+.xc-kids{display:flex;flex-direction:column;margin-left:24px;position:relative}
+.xc-kids::before{content:"";position:absolute;left:-24px;top:50%;width:24px;border-top:2px solid var(--xl)}
+.xc-kid{position:relative;padding:4px 0 4px 24px}
+.xc-kid::before{content:"";position:absolute;left:0;top:50%;width:24px;border-top:2px solid var(--xl)}
+.xc-kid::after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--xl)}
+.xc-kid:first-child::after{top:50%}.xc-kid:last-child::after{bottom:50%}.xc-kid:only-child::after{display:none}
+.xc-card{position:relative;width:var(--cw);flex:none;background:var(--card);border:1px solid var(--xl);border-left:5px solid var(--c,#555);border-radius:6px;padding:6px 8px;user-select:none;-webkit-user-select:none}
+.xc-card [data-e]{user-select:text;-webkit-user-select:text}
+.xc-name{display:block;font-size:12.5px;min-height:1.35em;overflow-wrap:anywhere}
+.xc-bud{display:inline-block;margin:2px 0;font-weight:700;color:var(--c,var(--ink));min-width:2ch}
+.xc-d{font-size:10.5px;color:var(--mut);overflow-wrap:anywhere}.xc-d i{font-style:normal;font-weight:700;color:var(--ink)}.xc-d a{color:inherit}
+.xc-card.L0{background:#111;color:#fff;border:1px solid #111;text-align:center;font-size:13px}
+.xc-card.L0 .xc-bud{color:#fff;font-size:15px}.xc-card.L0 .xc-d{color:#ccc}.xc-card.L0 .xc-d i{color:#fff}
+.xc-card.L1{background:var(--c,#444);color:var(--on,#fff);border-color:var(--c,#444)}
+.xc-card.L1 .xc-bud,.xc-card.L1 .xc-d,.xc-card.L1 .xc-d i{color:inherit}
+.xc-card.L2{background:color-mix(in srgb,var(--c,#444) 14%,var(--card))}
+.xc-refs{margin-top:14px;padding-top:12px;border-top:1px solid var(--xl)}
+.xc-refs>b{display:block;font-size:10px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin-bottom:4px}
+.xc-ref{margin:3px 0}.xc-ref a{color:var(--accent)}
+</style>
+<script>/* apply the saved theme before first paint */
+try{var t=JSON.parse(localStorage.getItem("xpm_theme"));if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body class="locked">
+
+<div id="login" role="dialog" aria-label="Sign in"></div>
+
+<div class="bar">
+  <button class="ic" id="burger" type="button" aria-label="Open menu">☰</button>
+  <span class="brand"><img class="mark" src="xpress-icon.png" alt="Xpress"><span>Marketing</span></span>
+</div>
+
+<aside class="sb" id="sb" aria-label="Main menu">
+  <div class="sbh">
+    <a class="brand" href="index.html#home"><img class="logo l" src="xpress-logo.png" alt="Xpress"><img class="logo d" src="xpress-logo-dark.png" alt="Xpress"><span>Marketing</span></a>
+    <button class="ic" id="col" type="button" aria-label="Collapse sidebar">«</button>
+  </div>
+  <nav id="nav"></nav>
+  <div class="sbf" id="sbf"></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<div class="page"><div id="main"></div></div>
+
+<script src="ad-structure-editor.js"></script>
+</body>
+</html>

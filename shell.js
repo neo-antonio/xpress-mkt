@@ -16,9 +16,8 @@
   /* ---------- sidebar contents ----------
      Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
   var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
-  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Ad Channels"]
-    .concat(CHANNELS.map(function (c) { return ["index.html#ch-" + c[0], c[1], c[0]]; }))
-    .concat(["Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"]]);
+  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"], "Ad Channels"]
+    .concat(CHANNELS.map(function (c) { return ["index.html#ch-" + c[0], c[1], ""]; })); /* no icon: labels only (the brand tiles in BRANDS are now unused) */
   var FOOT = [["index.html#integrations", "Integrations", "plug"], ["index.html#settings", "Settings", "gear"]];
 
   /* ---------- icons: one 24px grid, 2px round stroke, drawn with currentColor so they follow the theme and the active (blue) state ---------- */
@@ -149,7 +148,7 @@
   }
 
   /* ---------- sidebar ---------- */
-  function link(href, label, ic) { return "<a class='nav' href='" + href + "'>" + icon(ic) + "<span>" + label + "</span></a>"; }
+  function link(href, label, ic) { return "<a class='nav' href='" + href + "'>" + (ic ? icon(ic) : "") + "<span>" + label + "</span></a>"; }
   function activeHref() { var f = location.pathname.split("/").pop() || "index.html"; return f === "index.html" ? "index.html" + (location.hash || "#home") : f; }
   function markActive() {
     var a = activeHref();

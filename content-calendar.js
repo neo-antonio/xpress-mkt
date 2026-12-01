@@ -76,6 +76,9 @@
     ".cc-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cc-chk{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}",
     ".cc-chk input{width:16px;height:16px;margin:0;accent-color:var(--red)}",
     ".cc-err{color:var(--red);font-size:13px}.cc-hint{font-size:12px;color:var(--mut)}",
+    /* download menu (built on the shared .dd dropdown) */
+    ".cc-dl{min-width:0}.cc-dlt{display:inline-flex;align-items:center;gap:8px}.cc-dl .ddl{left:auto;right:0;min-width:250px}.cc-dl .ddb[disabled]{opacity:.6;cursor:default}",
+    ".cc-dl .ddo{display:flex;align-items:center;gap:12px;padding:9px 10px}.cc-dl .ddo .ico{color:var(--accent)}.cc-dl .ddo span{display:flex;flex-direction:column;line-height:1.3}.cc-dl .ddo small{color:var(--mut);font-size:12px;font-weight:400}",
     "@media(max-width:860px){.view.cc{min-height:calc(100dvh - 130px)}}",
     "@media(max-width:640px){.cc-week{grid-template-columns:1fr;overflow:visible}.cc-col{min-height:0}.cc-card{max-width:320px}.cc-grid{grid-auto-rows:minmax(74px,1fr)}",
     ".cc-day{padding:4px;gap:3px;flex-direction:row;flex-wrap:wrap;align-content:flex-start}.cc-n{width:auto}.cc-dow{padding:7px 2px;text-align:center;font-size:11px}.cc-chip .tm,.cc-chip .tt,.cc-chip .cc-dots{display:none}.cc-chip{width:auto;padding:2px 4px;display:inline-flex}.cc-2{grid-template-columns:1fr}}"
@@ -89,7 +92,10 @@
   var ICO = {
     image: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><circle cx='8.5' cy='9.5' r='1.6'/><path d='M3.5 16.5l4.6-4.4a1.6 1.6 0 0 1 2.2 0l3.2 3.1 2.2-2a1.6 1.6 0 0 1 2.2 0l2.6 2.5'/>",
     video: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><path d='M10 9.2v5.6a.6.6 0 0 0 .9.5l4.6-2.8a.6.6 0 0 0 0-1l-4.6-2.8a.6.6 0 0 0-.9.5z' fill='currentColor'/>",
-    carousel: "<rect x='7' y='4.5' width='10' height='15' rx='2.5'/><path d='M3.5 8.5v7M20.5 8.5v7'/>"
+    carousel: "<rect x='7' y='4.5' width='10' height='15' rx='2.5'/><path d='M3.5 8.5v7M20.5 8.5v7'/>",
+    dl: "<path d='M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14'/>",
+    code: "<path d='M8 8l-4.5 4L8 16M16 8l4.5 4L16 16M13.5 5.5l-3 13'/>",
+    doc: "<path d='M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M14 3v5h5M8.5 13h7M8.5 16.5h5'/>"
   };
   function ico(t, sz) { sz = sz || 14; return "<svg class='ico' width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + ICO[t] + "</svg>"; }
   var PLAY = "<svg width='14' height='14' viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M8 5.6v12.8a1 1 0 0 0 1.5.9l10.4-6.4a1 1 0 0 0 0-1.8L9.5 4.7A1 1 0 0 0 8 5.6z'/></svg>";
@@ -164,10 +170,11 @@
     tiktok: "<svg width='11' height='11' viewBox='0 0 24 24' fill='#fff' aria-hidden='true'><path d='M16.600 3h-3v12.300a2.700 2.700 0 1 1-2.700-2.700c.3 0 .6 0 .8.100V9.600a5.800 5.800 0 1 0 5 5.700V9.200c1.100.8 2.400 1.200 3.800 1.200V7.400c-2 0-3.900-1.700-3.900-4.400z'/></svg>"
   };
   function badges(p) { return "<span class='cc-bc'>" + (p.channels || []).map(function (c) { return "<span class='cc-bi " + c + "' title='" + CHS[c] + "'>" + BG[c] + "</span>"; }).join("") + "</span>"; }
-  function thumbHtml(p) {
+  function thumbHtml(p, emb) {
     var rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); }), ty = p.type, t = rs.length ? thumbSrc(rs[0]) : null, media = "";
     var label = !rs.length ? "No reference yet" : (platform(rs[0]) || "Preview unavailable") + (platform(rs[0]) ? " · open to view" : "");
-    if (t && t.k === "img") media = "<img class='cc-img' loading='lazy' referrerpolicy='no-referrer' src='" + esc(t.s) + "' alt='' data-ty='" + ty + "' data-lb='" + esc(platform(rs[0]) || "Preview unavailable") + "'>";
+    if (emb) { var dd = t && t.k === "img" && emb[t.s]; media = dd ? "<div class='cc-bg' style=\"background-image:url('" + dd + "')\"></div>" : phHtml(ty, rs.length ? (platform(rs[0]) ? platform(rs[0]) + " · preview unavailable" : "Preview unavailable") : "No reference yet"); }
+    else if (t && t.k === "img") media = "<img class='cc-img' loading='lazy' referrerpolicy='no-referrer' src='" + esc(t.s) + "' alt='' data-ty='" + ty + "' data-lb='" + esc(platform(rs[0]) || "Preview unavailable") + "'>";
     else if (t && t.k === "vid") media = "<video class='cc-img' src='" + esc(t.s) + "' muted playsinline preload='metadata' data-ty='" + ty + "' data-lb='Preview unavailable'></video>";
     else media = phHtml(ty, label);
     return "<div class='cc-th'>" + media +
@@ -208,27 +215,29 @@
     return "<button type='button' class='cc-chip t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><span class='ti'>" + ico(p.type, 13) + "</span>" +
       (p.time ? "<span class='tm'>" + fmtTime(p.time).replace(" ", "").toLowerCase() + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + "</button>";
   }
-  function monthHtml() {
+  function monthHtml(o) {
+    o = o || {};
     var first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = weekStart(first), last = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
-    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = ymd(new Date()), h = "<div class='cc-grid'>";
+    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-grid'>";
     for (var i = 0; i < 7; i++) h += "<div class='cc-dow'>" + DOW[(WEEK_START + i) % 7] + "</div>";
     for (var n = 0; n < weeks * 7; n++) {
       var d = addDays(start, n), s = ymd(d), ps = onDay(s), cls = "cc-day" + (d.getMonth() !== cur.getMonth() ? " out" : "") + (s === today ? " today" : "");
       h += "<div class='" + cls + "' data-act='day' data-day='" + s + "' role='button' tabindex='0' aria-label='Add a post on " + longDate(s) + "'><div class='cc-n'>" + d.getDate() + "</div>";
-      ps.slice(0, 3).forEach(function (p) { h += chip(p); });
-      if (ps.length > 3) h += "<button type='button' class='cc-more' data-act='more' data-day='" + s + "'>+" + (ps.length - 3) + " more</button>";
+      ps.slice(0, o.st ? ps.length : 3).forEach(function (p) { h += chip(p); });
+      if (ps.length > 3 && !o.st) h += "<button type='button' class='cc-more' data-act='more' data-day='" + s + "'>+" + (ps.length - 3) + " more</button>";
       h += "</div>";
     }
     return h + "</div>";
   }
-  function weekHtml() {
-    var start = weekStart(cur), today = ymd(new Date()), h = "<div class='cc-week'>";
+  function weekHtml(o) {
+    o = o || {};
+    var start = weekStart(cur), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-week'>";
     for (var i = 0; i < 7; i++) {
       var d = addDays(start, i), s = ymd(d), ps = onDay(s);
-      h += "<div class='cc-col" + (s === today ? " today" : "") + "'><div class='cc-ch'><div>" + DOW[d.getDay()] + "<span>" + MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + "</span></div><button type='button' data-act='day' data-day='" + s + "' aria-label='Add a post on " + longDate(s) + "'>+</button></div><div class='cc-cb' data-act='day' data-day='" + s + "'>";
+      h += "<div class='cc-col" + (s === today ? " today" : "") + "'><div class='cc-ch'><div>" + DOW[d.getDay()] + "<span>" + MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + "</span></div>" + (o.st ? "" : "<button type='button' data-act='day' data-day='" + s + "' aria-label='Add a post on " + longDate(s) + "'>+</button>") + "</div><div class='cc-cb'" + (o.st ? "" : " data-act='day' data-day='" + s + "'") + ">";
       if (!ps.length) h += "<div class='cc-empty'>Nothing scheduled</div>";
       ps.forEach(function (p) {
-        h += "<button type='button' class='cc-card t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><div class='cc-cm'>" + ico(p.type, 14) + "<span>" + (fmtTime(p.time) || "No time") + "</span></div>" + thumbHtml(p) + "<div class='cc-nm'>" + esc(p.title || "Untitled post") + "</div></button>";
+        h += "<button type='button' class='cc-card t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><div class='cc-cm'>" + ico(p.type, 14) + "<span>" + (fmtTime(p.time) || "No time") + "</span></div>" + thumbHtml(p, o.emb) + "<div class='cc-nm'>" + esc(o.st ? clip(p.title || "Untitled post", 56) : (p.title || "Untitled post")) + "</div></button>";
       });
       h += "</div></div>";
     }
@@ -239,11 +248,16 @@
     var a = weekStart(cur), b = addDays(a, 6);
     return MONTHS[a.getMonth()].slice(0, 3) + " " + a.getDate() + (a.getFullYear() !== b.getFullYear() ? ", " + a.getFullYear() : "") + " – " + (a.getMonth() !== b.getMonth() ? MONTHS[b.getMonth()].slice(0, 3) + " " : "") + b.getDate() + ", " + b.getFullYear();
   }
+  function dlHtml() {
+    var it = [["html", "code", "HTML", "Web page you can open or share"], ["pdf", "doc", "PDF", "Print-ready document"], ["png", "image", "PNG", "Picture of the calendar"]];
+    return "<div class='dd cc-dl' id='cc-dl'><button type='button' class='ddb' id='cc-dlb' data-act='dl' aria-haspopup='menu' aria-expanded='false'><span class='cc-dlt'>" + ico("dl", 16) + "<span id='cc-dll'>Download</span></span><i>▾</i></button><div class='ddl' role='menu'>" +
+      it.map(function (x) { return "<button type='button' class='ddo' role='menuitem' data-act='xp' data-fmt='" + x[0] + "'>" + ico(x[1], 18) + "<span><b>" + x[2] + "</b><small>" + x[3] + "</small></span></button>"; }).join("") + "</div></div>";
+  }
   function render() {
     $("#main").innerHTML = "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><p class='sub" + (statusErr ? " err" : "") + "' id='cc-st' style='margin-bottom:0'>" + esc(status) + "</p></div>" +
       "<div class='cc-tools'><div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm' class='" + (view === "month" ? "on" : "") + "'>Month</button><button type='button' data-act='vw' class='" + (view === "week" ? "on" : "") + "'>Week</button></div>" +
       "<div class='cc-nav'><button type='button' class='btn' data-act='prev' aria-label='Previous'>‹</button><button type='button' class='btn' data-act='today'>Today</button><button type='button' class='btn' data-act='next' aria-label='Next'>›</button></div>" +
-      "<button type='button' class='btn pri' data-act='new'>New post</button></div></div>" +
+      dlHtml() + "<button type='button' class='btn pri' data-act='new'>New post</button></div></div>" +
       "<div class='cc-title'>" + heading() + "</div>" + (view === "month" ? monthHtml() : weekHtml()) + "</div>";
   }
   function step(dir) { cur = view === "month" ? new Date(cur.getFullYear(), cur.getMonth() + dir, 1) : addDays(cur, 7 * dir); }
@@ -261,6 +275,8 @@
     else if (a === "day") openForm(null, el.getAttribute("data-day"));
     else if (a === "more") { cur = parse(el.getAttribute("data-day")); setView("week"); }
     else if (a === "post") openPost(el.getAttribute("data-id"));
+    else if (a === "dl") toggleDl();
+    else if (a === "xp") { closeDl(); exportAs(el.getAttribute("data-fmt")); }
   });
   $("#main").addEventListener("keydown", function (e) {
     if ((e.key === "Enter" || e.key === " ") && e.target.getAttribute && e.target.getAttribute("data-act") === "day" && e.target.tagName === "DIV") { e.preventDefault(); openForm(null, e.target.getAttribute("data-day")); }
@@ -349,6 +365,142 @@
       if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
     }
   });
+
+  /* ---------- download: HTML, PDF or PNG of the month or week on screen ----------
+     The calendar is rebuilt as a clean, light, print-friendly sheet (every post shown, no buttons) and either saved as a standalone page
+     or drawn into an off-screen frame and rasterised. PNG and PDF load html2canvas / jsPDF from cdnjs the first time they are used. */
+  var LIBS = { html2canvas: "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js", jspdf: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" };
+  var LIBOK = { html2canvas: function () { return window.html2canvas; }, jspdf: function () { return window.jspdf; } }, libP = {};
+  var exporting = false, LOGO = "xpress-logo.png", SHEET_W = 1400;
+  var FONTS = "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap\" rel=\"stylesheet\">";
+
+  function mix(a, b, t) { function h(x, i) { return parseInt(x.substr(1 + 2 * i, 2), 16); } var o = "#"; for (var i = 0; i < 3; i++) { var v = Math.round(h(a, i) * t + h(b, i) * (1 - t)); o += (v < 16 ? "0" : "") + v.toString(16); } return o; }
+  /* html2canvas can't read color-mix(), so the sheet gets the same tints as plain hex colours */
+  var TCOL = { image: "#0b4060", video: "#ec1f27", carousel: "#16794c" };
+  var XCSS = css + "\n" + [
+    "html,body{margin:0;background:#fff}",
+    ".xsheet,.xsheet *{box-sizing:border-box}",
+    ".xsheet{--bg:#fff;--card:#fff;--ink:#04233c;--mut:#5b6b7a;--blue:#0b4060;--accent:#0b4060;--red:#ec1f27;--line:#dde3e9;--soft:#edf1f4;--good:#16794c;width:" + SHEET_W + "px;padding:32px 32px 26px;background:#fff;color:var(--ink);font:400 14px/1.5 Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}",
+    ".xs-h{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px}",
+    ".xs-h h1{margin:0;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.02em}",
+    ".xs-s{margin-top:4px;font-size:15px;font-weight:500;color:var(--mut)}",
+    ".xs-logo{height:30px;width:auto;display:block}",
+    ".xs-lg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-bottom:14px}",
+    ".xs-l{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mut)}.xs-l svg{color:var(--tc)}",
+    ".xs-f{margin-top:14px;font-size:12px;color:var(--mut)}",
+    ".xsheet *{cursor:default!important}.xsheet .cc-card,.xsheet .cc-day,.xsheet .cc-chip{transition:none;transform:none!important;box-shadow:none!important}",
+    ".xsheet .cc-grid{flex:none}.xsheet .cc-week{flex:none;overflow:visible}.xsheet .cc-col{min-height:260px}",
+    ".xsheet .cc-chip{align-items:flex-start;line-height:1.35}.xsheet .cc-chip .tt,.xsheet .cc-nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.xsheet .cc-dots{margin-top:3px}.xsheet .cc-chip .ti{margin-top:1px}",
+    ".xsheet .cc-nm{line-height:1.3}.xsheet .cc-ph{background:var(--soft)}.xsheet .cc-bg{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}",
+    Object.keys(TCOL).map(function (k) { return ".xsheet .cc-card.t-" + k + "{background:" + mix(TCOL[k], "#ffffff", .11) + ";border-color:" + mix(TCOL[k], "#dde3e9", .28) + "}"; }).join(""),
+    "@media print{html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:landscape;margin:8mm}.xsheet{width:auto!important;padding:0!important}}"
+  ].join("\n");
+  var XCSS_PAGE = "@media screen{.xsheet{width:auto;max-width:" + SHEET_W + "px;margin:0 auto}.xsheet .cc-week{overflow-x:auto}}";
+
+  function clip(s, n) { s = String(s || ""); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; }
+  function rangeDays() {
+    if (view === "month") return [ymd(new Date(cur.getFullYear(), cur.getMonth(), 1)), ymd(new Date(cur.getFullYear(), cur.getMonth() + 1, 0))];
+    var a = weekStart(cur); return [ymd(a), ymd(addDays(a, 6))];
+  }
+  function rangePosts() { var r = rangeDays(); return posts.filter(function (p) { return p.date >= r[0] && p.date <= r[1]; }); }
+  function fileBase() { return "content-calendar-" + (view === "month" ? cur.getFullYear() + "-" + p2(cur.getMonth() + 1) : "week-" + ymd(weekStart(cur))); }
+  function thumbUrls() {
+    var out = []; if (view !== "week") return out;
+    rangePosts().forEach(function (p) {
+      var rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); }), t = rs.length ? thumbSrc(rs[0]) : null;
+      if (t && t.k === "img" && out.indexOf(t.s) < 0) out.push(t.s);
+    });
+    return out;
+  }
+
+  /* a picture as a data: URI, or "" when the site doesn't allow it (that post then shows the placeholder tile) */
+  function toData(src, ms) {
+    var t, job = fetch(src, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
+      if (!/^image\//.test(b.type)) throw 0;
+      return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = rej; fr.readAsDataURL(b); });
+    }).catch(function () { return ""; });
+    var to = new Promise(function (res) { t = setTimeout(function () { res(""); }, ms || 8000); });
+    return Promise.race([job, to]).then(function (v) { clearTimeout(t); return v; });
+  }
+
+  function docHtml(emb, logo, page) {
+    var n = rangePosts().length, st = { st: 1, emb: emb };
+    var body = (view === "month" ? monthHtml(st) : weekHtml(st))
+      .replace(/ data-(?:act|day|id)='[^']*'/g, "").replace(/ role='button' tabindex='0' aria-label='[^']*'/g, "")
+      .replace(/<button type='button'/g, "<div").replace(/<\/button>/g, "</div>");
+    var legend = Object.keys(TYPES).map(function (k) { return "<span class='xs-l t-" + k + "'>" + ico(k, 15) + TYPES[k][0] + "</span>"; }).join("") +
+      Object.keys(CHS).map(function (k) { return "<span class='xs-l'><span class='cc-dot " + k + "'></span>" + CHS[k] + "</span>"; }).join("");
+    var sheet = "<div class='xsheet cc'><div class='xs-h'><div><h1>Content Calendar</h1><div class='xs-s'>" + esc(heading() + ", " + n + (n === 1 ? " post" : " posts")) + "</div></div>" +
+      (logo ? "<img class='xs-logo' src='" + logo + "' alt='Xpress Marketing'>" : "") + "</div><div class='xs-lg'>" + legend + "</div>" + body +
+      "<div class='xs-f'>Exported from Xpress Marketing on " + esc(longDate(ymd(new Date()))) + "</div></div>";
+    return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + esc("Content Calendar · " + heading()) + "</title>" + FONTS +
+      "<style>" + XCSS + (page ? "\n" + XCSS_PAGE : "") + "</style></head><body>" + sheet + "</body></html>";
+  }
+
+  function lib(k) {
+    if (LIBOK[k]()) return Promise.resolve();
+    return libP[k] || (libP[k] = new Promise(function (res, rej) {
+      var s = document.createElement("script"); s.src = LIBS[k]; s.onload = res;
+      s.onerror = function () { delete libP[k]; rej(new Error("Couldn't load the " + (k === "jspdf" ? "PDF" : "image") + " library. Check your connection.")); };
+      document.head.appendChild(s);
+    }));
+  }
+  function raster(html) { /* the sheet is laid out in an off-screen frame exactly 1400px wide, so the picture never depends on the window size or theme */
+    return lib("html2canvas").then(function () {
+      return new Promise(function (res, rej) {
+        var f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+        f.style.cssText = "position:fixed;left:-20000px;top:0;width:" + SHEET_W + "px;height:1000px;border:0;opacity:0;pointer-events:none";
+        function done(fn, v) { if (f.parentNode) f.parentNode.removeChild(f); fn(v); }
+        f.onload = function () {
+          var d = f.contentDocument, w = f.contentWindow;
+          (d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve()).then(function () { return new Promise(function (r) { setTimeout(r, 150); }); }).then(function () {
+            var sheet = d.querySelector(".xsheet");
+            [].forEach.call(d.querySelectorAll("svg"), function (s) { s.style.color = w.getComputedStyle(s).color; }); /* currentColor does not survive being drawn as an image */
+            var H = Math.ceil(sheet.getBoundingClientRect().height); f.style.height = H + "px";
+            return window.html2canvas(sheet, { scale: Math.min(2, Math.sqrt(16e6 / (SHEET_W * H))), backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: SHEET_W, windowHeight: H });
+          }).then(function (c) { done(res, c); }, function (e) { done(rej, e); });
+        };
+        f.srcdoc = html; document.body.appendChild(f);
+      });
+    });
+  }
+  function save(blob, name) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  function toPdf(canvas, name) { /* one page: A4 landscape wide, growing taller when the sheet needs it, so no post is ever cut across two pages */
+    return lib("jspdf").then(function () {
+      var W = 297, h = W * canvas.height / canvas.width, ph = Math.max(210, h);
+      var pdf = new window.jspdf.jsPDF({ orientation: W >= ph ? "l" : "p", unit: "mm", format: [W, ph], compress: true });
+      pdf.setProperties({ title: "Content Calendar · " + heading() });
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, W, h);
+      pdf.save(name + ".pdf");
+    });
+  }
+  function setBusy(t) { var b = $("#cc-dlb"), l = $("#cc-dll"); if (b) b.disabled = !!t; if (l) l.textContent = t || "Download"; }
+  function exportAs(fmt) {
+    if (exporting || ["html", "pdf", "png"].indexOf(fmt) < 0) return;
+    exporting = true; var v0 = view, c0 = cur, name = fileBase(), up = fmt.toUpperCase(), urls = thumbUrls();
+    setBusy("Preparing " + up + "…");
+    Promise.all(urls.map(function (u) { return toData(u); })).then(function (arr) {
+      var emb = {}; urls.forEach(function (u, i) { if (arr[i]) emb[u] = arr[i]; });
+      return toData(LOGO, 4000).then(function (logo) {
+        var sv = view, sc = cur; view = v0; cur = c0; /* build the sheet for the view that was on screen when Download was clicked */
+        try { return docHtml(emb, logo, fmt === "html"); } finally { view = sv; cur = sc; }
+      });
+    }).then(function (html) {
+      if (fmt === "html") { save(new Blob([html], { type: "text/html;charset=utf-8" }), name + ".html"); return; }
+      return raster(html).then(function (canvas) {
+        if (fmt === "pdf") return toPdf(canvas, name);
+        return new Promise(function (res, rej) { canvas.toBlob(function (b) { b ? res(b) : rej(new Error("The image was too large to create.")); }, "image/png"); }).then(function (b) { save(b, name + ".png"); });
+      });
+    }).then(function () { setStatus("Saved " + name + "." + fmt); }, function (e) { setStatus("Couldn't export " + up + " (" + (e && e.message || "unknown error") + ").", true); })
+      .then(function () { exporting = false; setBusy(""); });
+  }
+  function toggleDl() { var d = $("#cc-dl"); if (!d || exporting) return; var on = d.classList.toggle("open"); $("#cc-dlb").setAttribute("aria-expanded", on ? "true" : "false"); }
+  function closeDl() { var d = $("#cc-dl"); if (d) { d.classList.remove("open"); $("#cc-dlb").setAttribute("aria-expanded", "false"); } }
+  addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".cc-dl")) closeDl(); });
+  addEventListener("keydown", function (e) { if (e.key === "Escape") closeDl(); });
 
   /* ---------- start ---------- */
   XPM.reentrant = true;

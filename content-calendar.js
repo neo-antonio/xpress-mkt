@@ -28,6 +28,22 @@
     ".ico{flex:none;display:inline-block;vertical-align:-2px}",
     ".cc-dots{flex:none;display:inline-flex;gap:3px;margin-left:auto}.cc-dot{width:8px;height:8px;border-radius:50%}.cc-dot.facebook{background:var(--c-fb)}.cc-dot.instagram{background:var(--c-ig)}.cc-dot.tiktok{background:var(--ink)}",
     ".cc-more{border:0;background:none;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;text-align:left;padding:1px 4px}",
+    /* events, holidays and the Show toggles */
+    ".cc-show{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:10px;padding:3px}.cc-show>span{font-size:12px;font-weight:600;color:var(--mut);padding:0 6px 0 8px}",
+    ".cc-tg{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;color:var(--mut);transition:background .2s,color .2s}",
+    ".cc-tg i{width:9px;height:9px;border-radius:3px;border:1.5px solid currentColor;flex:none}.cc-tg.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}.cc-tg.on i{background:var(--k);border-color:var(--k)}",
+    ".cc-tg[data-k=posts]{--k:var(--accent)}.cc-tg[data-k=events]{--k:#7c3aed}.cc-tg[data-k=holidays]{--k:var(--red)}",
+    ".e-launch{--ec:#7c3aed;--eo:#fff}.e-anniversary{--ec:#e0a526;--eo:#2d2000}.e-campaign{--ec:#0e8a8a;--eo:#fff}.e-other{--ec:#5b6b7a;--eo:#fff}",
+    ".cc-dh{display:flex;align-items:center;gap:4px;min-width:0}",
+    ".cc-hol{flex:1;min-width:0;border:0;background:none;padding:0 2px;cursor:pointer;font-size:11px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--red)}.cc-hol+.cc-hol{flex:none;max-width:40%}",
+    ".cc-hol.h-special{color:#d07a12}.cc-hol.h-working{color:var(--mut)}.cc-hol:hover span{text-decoration:underline}",
+    ".cc-day.hd{background:rgba(236,31,39,.05)}.cc-day.hd:hover{background:rgba(236,31,39,.09)}",
+    ".cc-ev{display:flex;align-items:center;gap:5px;width:100%;border:0;border-radius:5px;padding:3px 6px;cursor:pointer;text-align:left;font-size:12px;line-height:1.3;font-weight:600;min-width:0;background:var(--ec);color:var(--eo)}",
+    ".cc-ev .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-ev:hover{box-shadow:0 1px 6px rgba(4,35,60,.25)}",
+    ".cc-evs{display:flex;flex-direction:column;gap:5px}.cc-evs .cc-hol{flex:none;max-width:none;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;background:rgba(236,31,39,.08);font-size:12px;white-space:normal}",
+    ".cc-evs .cc-hol.h-special{background:rgba(242,166,90,.16)}.cc-evs .cc-hol.h-working{background:var(--soft)}",
+    ".cc-badge.ev{background:var(--ec);color:var(--eo)}.cc-badge.h-regular{background:rgba(236,31,39,.12);color:var(--red)}.cc-badge.h-special{background:rgba(242,166,90,.2);color:#c06d0c}.cc-badge.h-working{color:var(--mut)}",
+    ".cc-hl{display:flex;flex-direction:column;gap:12px}.cc-hl>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px}.cc-hl b{display:block;font-size:15px;margin:6px 0 2px}",
     /* week */
     ".cc-week{flex:1;display:grid;grid-template-columns:repeat(7,minmax(168px,1fr));grid-template-rows:1fr;gap:10px;overflow-x:auto;padding-bottom:4px}",
     ".cc-col{border:1px solid var(--line);border-radius:12px;background:var(--card);display:flex;flex-direction:column;min-width:0;min-height:420px}",
@@ -83,7 +99,7 @@
     ".cc-dl .ddo{display:flex;align-items:center;gap:12px;padding:9px 10px}.cc-dl .ddo .ico{color:var(--accent)}.cc-dl .ddo span{display:flex;flex-direction:column;line-height:1.3}.cc-dl .ddo small{color:var(--mut);font-size:12px;font-weight:400}",
     "@media(max-width:860px){.view.cc{min-height:calc(100dvh - 130px)}}",
     "@media(max-width:640px){.cc-week{grid-template-columns:1fr;overflow:visible}.cc-col{min-height:0}.cc-card{max-width:320px}.cc-grid{grid-auto-rows:minmax(74px,1fr)}",
-    ".cc-day{padding:4px;gap:3px;flex-direction:row;flex-wrap:wrap;align-content:flex-start}.cc-n{width:auto}.cc-dow{padding:7px 2px;text-align:center;font-size:11px}.cc-chip .tm,.cc-chip .tt,.cc-chip .cc-dots{display:none}.cc-chip{width:auto;padding:2px 4px;display:inline-flex}.cc-2{grid-template-columns:1fr}}"
+    ".cc-day{padding:4px;gap:3px;flex-direction:row;flex-wrap:wrap;align-content:flex-start}.cc-dh{width:100%}.cc-month .cc-hol span{display:none}.cc-month .cc-hol::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}.cc-month .cc-ev .tt{display:none}.cc-ev{width:auto;padding:3px 4px}.cc-show>span{display:none}.cc-n{width:auto}.cc-dow{padding:7px 2px;text-align:center;font-size:11px}.cc-chip .tm,.cc-chip .tt,.cc-chip .cc-dots{display:none}.cc-chip{width:auto;padding:2px 4px;display:inline-flex}.cc-2{grid-template-columns:1fr}}"
   ].join("\n");
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
@@ -97,13 +113,22 @@
     carousel: "<rect x='7' y='4.5' width='10' height='15' rx='2.5'/><path d='M3.5 8.5v7M20.5 8.5v7'/>",
     dl: "<path d='M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14'/>",
     code: "<path d='M8 8l-4.5 4L8 16M16 8l4.5 4L16 16M13.5 5.5l-3 13'/>",
-    doc: "<path d='M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M14 3v5h5M8.5 13h7M8.5 16.5h5'/>"
+    doc: "<path d='M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M14 3v5h5M8.5 13h7M8.5 16.5h5'/>",
+    launch: "<path d='M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z'/>",
+    anniversary: "<path d='M4 20h16M5 20v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M5 16c2 1.2 3.5 1.2 5 0s3-1.2 5 0 3 1.2 4 0M12 12V8.5M12 5.2v.01'/>",
+    campaign: "<path d='M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1zM17 9a4 4 0 0 1 0 6'/>",
+    other: "<circle cx='12' cy='12' r='4.5'/>",
+    flag: "<path d='M5 21V4M5 4h11l-2 4 2 4H5'/>"
   };
   function ico(t, sz) { sz = sz || 14; return "<svg class='ico' width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + ICO[t] + "</svg>"; }
   var PLAY = "<svg width='14' height='14' viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M8 5.6v12.8a1 1 0 0 0 1.5.9l10.4-6.4a1 1 0 0 0 0-1.8L9.5 4.7A1 1 0 0 0 8 5.6z'/></svg>";
   var WEEK_START = 1; /* 1 = Monday, 0 = Sunday */
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  /* events that are not posts (synced to the "Events" tab) and the Philippine holiday preset */
+  var ETYPES = { launch: "Product launch", anniversary: "Anniversary", campaign: "Campaign", other: "Other" };
+  var HKIND = { regular: "Regular holiday", special: "Special non-working day", working: "Special working day" };
+  var events = ls("xpm_cc_events", []), evSync = true, show = Object.assign({ posts: 1, events: 1, holidays: 1 }, ls("xpm_cc_show", {})), editingEv = null;
   var posts = ls("xpm_cc_posts", []), TH = ls("xpm_cc_th", {}), tried = {}, view = ls("xpm_cc_view", "month"), cur = new Date(), status = "", statusErr = false, editing = null;
   if (view !== "week") view = "month";
   cur.setHours(0, 0, 0, 0);
@@ -118,9 +143,55 @@
   function longDate(s) { var d = parse(s); return d ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear() : ""; }
   function newId() { return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function byId(id) { for (var i = 0; i < posts.length; i++) if (posts[i].id === id) return posts[i]; return null; }
-  function onDay(s) { return posts.filter(function (p) { return p.date === s; }).sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); }); }
+  function onDay(s) { return !show.posts ? [] : posts.filter(function (p) { return p.date === s; }).sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); }); }
   function dots(p) { return "<span class='cc-dots'>" + (p.channels || []).map(function (c) { return "<span class='cc-dot " + c + "' title='" + CHS[c] + "'></span>"; }).join("") + "</span>"; }
   function refsOf(s) { return String(s || "").split(/\s+/).filter(Boolean); } /* one link per slide for carousels: separate with a new line or space */
+
+  /* ---------- Philippine holidays ----------
+     2026 and 2027 follow the official proclamations (Proc. 1006 s.2025 with the Eid'l Fitr and Eid'l Adha (Proc. 1264) declarations, and Proc. 1427 s.2026).
+     Any other year is worked out from the usual rules and marked "expected" until its proclamation is out; Eid dates are only shown once proclaimed. */
+  var PH = {
+    2026: "01-01 r New Year's Day|02-17 s Chinese New Year|02-25 w EDSA People Power Revolution Anniversary|03-20 r Eid'l Fitr|04-02 r Maundy Thursday|04-03 r Good Friday|04-04 s Black Saturday|04-09 r Araw ng Kagitingan|05-01 r Labor Day|05-27 r Eid'l Adha|06-12 r Independence Day|08-21 s Ninoy Aquino Day|08-31 r National Heroes Day|11-01 s All Saints' Day|11-02 s All Souls' Day|11-30 r Bonifacio Day|12-08 s Feast of the Immaculate Conception|12-24 s Christmas Eve|12-25 r Christmas Day|12-30 r Rizal Day|12-31 s Last Day of the Year",
+    2027: "01-01 r New Year's Day|02-06 s Chinese New Year|02-25 w EDSA People Power Revolution Anniversary|03-25 r Maundy Thursday|03-26 r Good Friday|03-27 s Black Saturday|04-09 r Araw ng Kagitingan|05-01 r Labor Day|06-12 r Independence Day|08-21 s Ninoy Aquino Day|08-30 r National Heroes Day|11-01 s All Saints' Day|11-02 s All Souls' Day|11-30 r Bonifacio Day|12-08 s Feast of the Immaculate Conception|12-24 s Christmas Eve|12-25 r Christmas Day|12-30 r Rizal Day|12-31 s Last Day of the Year"
+  };
+  var CNY = { 2024: "02-10", 2025: "01-29", 2028: "01-26", 2029: "02-13", 2030: "02-03", 2031: "01-23", 2032: "02-11" };
+  var holCache = {};
+  function easter(y) { var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31); return new Date(y, mo - 1, ((h + l - 7 * m + 114) % 31) + 1); }
+  function holidays(y) {
+    if (holCache[y]) return holCache[y];
+    var out = {}, K = { r: "regular", s: "special", w: "working" };
+    function put(d, k, n, exp) { (out[d] = out[d] || []).push({ name: n, kind: k, expected: !!exp }); }
+    if (PH[y]) PH[y].split("|").forEach(function (x) { var m = /^(\d\d-\d\d) (\w) (.+)$/.exec(x); put(y + "-" + m[1], K[m[2]], m[3]); });
+    else {
+      var E = easter(y), lastMon = new Date(y, 8, 0); lastMon = addDays(lastMon, -((lastMon.getDay() + 6) % 7));
+      [["01-01", "r", "New Year's Day"], ["04-09", "r", "Araw ng Kagitingan"], ["05-01", "r", "Labor Day"], ["06-12", "r", "Independence Day"], ["11-30", "r", "Bonifacio Day"], ["12-25", "r", "Christmas Day"], ["12-30", "r", "Rizal Day"],
+        ["08-21", "s", "Ninoy Aquino Day"], ["11-01", "s", "All Saints' Day"], ["11-02", "s", "All Souls' Day"], ["12-08", "s", "Feast of the Immaculate Conception"], ["12-24", "s", "Christmas Eve"], ["12-31", "s", "Last Day of the Year"]]
+        .forEach(function (x) { put(y + "-" + x[0], K[x[1]], x[2], 1); });
+      put(ymd(addDays(E, -3)), "regular", "Maundy Thursday", 1); put(ymd(addDays(E, -2)), "regular", "Good Friday", 1); put(ymd(addDays(E, -1)), "special", "Black Saturday", 1);
+      put(ymd(lastMon), "regular", "National Heroes Day", 1);
+      if (CNY[y]) put(y + "-" + CNY[y], "special", "Chinese New Year", 1);
+    }
+    return (holCache[y] = out);
+  }
+  function holsOn(s) { return show.holidays ? (holidays(+s.slice(0, 4))[s] || []) : []; }
+
+  /* an event's dates: one day, a range (End date), and/or every year from its first date */
+  function span(e) { var a = parse(e.date), b = parse(e.end); return b && b > a ? Math.round((b - a) / 864e5) : 0; }
+  function occ(e, s) { /* the start date of the occurrence that covers day s, or "" */
+    var d = parse(s), n = span(e), a = parse(e.date); if (!a || !d) return "";
+    if (!e.yearly) return d >= a && d <= addDays(a, n) ? e.date : "";
+    for (var y = d.getFullYear() - 1; y <= d.getFullYear(); y++) {
+      if (y < a.getFullYear()) continue;
+      var st = new Date(y, a.getMonth(), a.getDate()); if (d >= st && d <= addDays(st, n)) return ymd(st);
+    }
+    return "";
+  }
+  function evsOn(s) { return show.events ? events.filter(function (e) { return occ(e, s); }).sort(function (a, b) { return a.title.localeCompare(b.title); }) : []; }
+  function ordinal(n) { var v = n % 100, x = ["th", "st", "nd", "rd"]; return n + (x[(v - 20) % 10] || x[v] || x[0]); }
+  function evLabel(e, s) { var t = e.title || "Untitled event", o = s ? occ(e, s) : ""; if (e.yearly && e.type === "anniversary" && o) { var k = +o.slice(0, 4) - +e.date.slice(0, 4); if (k > 0) t += " · " + ordinal(k); } return t; }
+  function evById(id) { for (var i = 0; i < events.length; i++) if (events[i].id === id) return events[i]; return null; }
+  function holChip(h, s) { return "<button type='button' class='cc-hol h-" + h.kind + "' data-act='hol' data-day='" + s + "' title='" + esc(h.name + " · " + HKIND[h.kind] + (h.expected ? " (expected)" : "")) + "'>" + ico("flag", 12) + "<span>" + esc(h.name) + "</span></button>"; }
+  function evChip(e, s) { return "<button type='button' class='cc-ev e-" + e.type + "' data-act='ev' data-id='" + esc(e.id) + "' data-day='" + s + "' title='" + esc(evLabel(e, s) + " · " + ETYPES[e.type]) + "'>" + ico(e.type, 13) + "<span class='tt'>" + esc(evLabel(e, s)) + "</span></button>"; }
 
   /* ---------- Google Sheet ---------- */
   function apiGet() { return fetch(XPM.feed("source=calendar")).then(function (r) { return r.json(); }); }
@@ -128,13 +199,14 @@
     body.token = XPM.token();
     return fetch(XPM.url(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
-  function count() { return posts.length + (posts.length === 1 ? " post" : " posts"); }
+  function count() { return posts.length + (posts.length === 1 ? " post" : " posts") + (events.length ? ", " + events.length + (events.length === 1 ? " event" : " events") : ""); }
   function load() {
     setStatus("Syncing with Google Sheet…");
     apiGet().then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       posts = r.posts || []; lset("xpm_cc_posts", posts);
-      setStatus(count() + " · synced with the Calendar tab");
+      evSync = Array.isArray(r.events); if (evSync) { events = r.events; lset("xpm_cc_events", events); }
+      setStatus(count() + " · synced with the Calendar tab" + (evSync ? "" : ". Events need Code.gs redeployed as a new version."), !evSync);
       render();
     }).catch(function (e) {
       setStatus("Couldn't load the Calendar tab (" + e.message + "). Showing the last saved copy. Redeploy Code.gs as a new version if you haven't yet.", true);
@@ -242,11 +314,12 @@
   function monthHtml(o) {
     o = o || {};
     var first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = weekStart(first), last = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
-    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-grid'>";
+    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-grid cc-month'>";
     for (var i = 0; i < 7; i++) h += "<div class='cc-dow'>" + DOW[(WEEK_START + i) % 7] + "</div>";
     for (var n = 0; n < weeks * 7; n++) {
-      var d = addDays(start, n), s = ymd(d), ps = onDay(s), cls = "cc-day" + (d.getMonth() !== cur.getMonth() ? " out" : "") + (s === today ? " today" : "");
-      h += "<div class='" + cls + "' data-act='day' data-day='" + s + "' role='button' tabindex='0' aria-label='Add a post on " + longDate(s) + "'><div class='cc-n'>" + d.getDate() + "</div>";
+      var d = addDays(start, n), s = ymd(d), ps = onDay(s), hs = holsOn(s), es = evsOn(s), cls = "cc-day" + (d.getMonth() !== cur.getMonth() ? " out" : "") + (s === today ? " today" : "") + (hs.some(function (x) { return x.kind !== "working"; }) ? " hd" : "");
+      h += "<div class='" + cls + "' data-act='day' data-day='" + s + "' role='button' tabindex='0' aria-label='Add a post on " + longDate(s) + "'><div class='cc-dh'><div class='cc-n'>" + d.getDate() + "</div>" + hs.map(function (x) { return holChip(x, s); }).join("") + "</div>";
+      es.forEach(function (e) { h += evChip(e, s); });
       ps.slice(0, o.st ? ps.length : 3).forEach(function (p) { h += chip(p); });
       if (ps.length > 3 && !o.st) h += "<button type='button' class='cc-more' data-act='more' data-day='" + s + "'>+" + (ps.length - 3) + " more</button>";
       h += "</div>";
@@ -257,9 +330,10 @@
     o = o || {};
     var start = weekStart(cur), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-week'>";
     for (var i = 0; i < 7; i++) {
-      var d = addDays(start, i), s = ymd(d), ps = onDay(s);
+      var d = addDays(start, i), s = ymd(d), ps = onDay(s), hs = holsOn(s), es = evsOn(s);
       h += "<div class='cc-col" + (s === today ? " today" : "") + "'><div class='cc-ch'><div>" + DOW[d.getDay()] + "<span>" + MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + "</span></div>" + (o.st ? "" : "<button type='button' data-act='day' data-day='" + s + "' aria-label='Add a post on " + longDate(s) + "'>+</button>") + "</div><div class='cc-cb'" + (o.st ? "" : " data-act='day' data-day='" + s + "'") + ">";
-      if (!ps.length) h += "<div class='cc-empty'>Nothing scheduled</div>";
+      if (hs.length || es.length) h += "<div class='cc-evs'>" + hs.map(function (x) { return holChip(x, s); }).join("") + es.map(function (e) { return evChip(e, s); }).join("") + "</div>";
+      if (!ps.length && !hs.length && !es.length) h += "<div class='cc-empty'>Nothing scheduled</div>";
       ps.forEach(function (p) {
         h += "<button type='button' class='cc-card t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><div class='cc-cm'>" + ico(p.type, 14) + "<span>" + (fmtTime(p.time) || "No time") + "</span></div>" + thumbHtml(p, o.emb) + "<div class='cc-nm'>" + esc(o.st ? clip(p.title || "Untitled post", 56) : (p.title || "Untitled post")) + "</div></button>";
       });
@@ -281,7 +355,8 @@
     $("#main").innerHTML = "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><p class='sub" + (statusErr ? " err" : "") + "' id='cc-st' style='margin-bottom:0'>" + esc(status) + "</p></div>" +
       "<div class='cc-tools'><div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm' class='" + (view === "month" ? "on" : "") + "'>Month</button><button type='button' data-act='vw' class='" + (view === "week" ? "on" : "") + "'>Week</button></div>" +
       "<div class='cc-nav'><button type='button' class='btn' data-act='prev' aria-label='Previous'>‹</button><button type='button' class='btn' data-act='today'>Today</button><button type='button' class='btn' data-act='next' aria-label='Next'>›</button></div>" +
-      dlHtml() + "<button type='button' class='btn pri' data-act='new'>New post</button></div></div>" +
+      "<div class='cc-show' role='group' aria-label='Show on the calendar'><span>Show</span>" + [["posts", "Posts"], ["events", "Events"], ["holidays", "PH holidays"]].map(function (x) { return "<button type='button' class='cc-tg" + (show[x[0]] ? " on" : "") + "' data-act='show' data-k='" + x[0] + "' aria-pressed='" + !!show[x[0]] + "'><i></i>" + x[1] + "</button>"; }).join("") + "</div>" +
+      dlHtml() + "<button type='button' class='btn' data-act='newev'>New event</button><button type='button' class='btn pri' data-act='new'>New post</button></div></div>" +
       "<div class='cc-title'>" + heading() + "</div>" + (view === "month" ? monthHtml() : weekHtml()) + "</div>";
     fitFb();
   }
@@ -300,6 +375,10 @@
     else if (a === "day") openForm(null, el.getAttribute("data-day"));
     else if (a === "more") { cur = parse(el.getAttribute("data-day")); setView("week"); }
     else if (a === "post") openPost(el.getAttribute("data-id"));
+    else if (a === "ev") openEvent(el.getAttribute("data-id"));
+    else if (a === "hol") openHoliday(el.getAttribute("data-day"));
+    else if (a === "newev") openEventForm(null, ymd(view === "week" ? weekStart(cur) : new Date()));
+    else if (a === "show") { var k = el.getAttribute("data-k"); show[k] = show[k] ? 0 : 1; lset("xpm_cc_show", show); render(); }
     else if (a === "dl") toggleDl();
     else if (a === "xp") { closeDl(); exportAs(el.getAttribute("data-fmt")); }
   });
@@ -310,7 +389,7 @@
   /* ---------- post dialog ---------- */
   var modal = document.createElement("div"); modal.id = "cc-modal"; document.body.appendChild(modal);
   function openModal(html) { modal.innerHTML = "<div class='cc-back' data-m='close'></div><div class='cc-dlg' role='dialog' aria-modal='true'>" + html + "</div>"; modal.className = "on"; document.body.style.overflow = "hidden"; var f = modal.querySelector("input[type=text],.cc-x"); if (f) f.focus(); }
-  function closeModal() { modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; }
+  function closeModal() { modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; editingEv = null; }
   addEventListener("keydown", function (e) { if (e.key === "Escape" && modal.className === "on") closeModal(); });
 
   function openPost(id) {
@@ -360,6 +439,74 @@
     el.innerHTML = t && t.k === "img" ? "<img src='" + esc(t.s) + "' alt='Cover preview' referrerpolicy='no-referrer'>" : "";
   }
   modal.addEventListener("input", function (e) { var id = e.target && e.target.id; if (id === "f-ref" || id === "f-cover") { fbVis(); if (id === "f-cover") covPv(); } });
+
+  /* ---------- events and holidays ---------- */
+  function evWhen(e) {
+    var a = longDate(e.date), n = span(e);
+    return (n ? a + " to " + longDate(e.end) + " (" + (n + 1) + " days)" : a) + (e.yearly ? " · repeats every year" : "");
+  }
+  function openEvent(id) {
+    var e = evById(id); if (!e) return;
+    editingEv = e;
+    var h = "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ev e-" + e.type + "'>" + ico(e.type, 14) + " " + ETYPES[e.type] + "</span></div><h2>" + esc(e.title || "Untitled event") + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      "<div class='cc-f'><span class='lb'>When</span><div class='v'>" + esc(evWhen(e)) + "</div></div>" +
+      "<div class='cc-f'><span class='lb'>Notes</span>" + (e.notes ? "<div class='v'>" + esc(e.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No notes</div>") + "</div>" +
+      "<p class='cc-hint' style='margin:0'>Events are dates to plan around. They are not posts, so they are not published anywhere.</p>" +
+      "</div><div class='cc-mf'><button type='button' class='btn dng sp' data-m='ev-del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='ev-edit'>Edit event</button></div>";
+    openModal(h);
+  }
+  function openEventForm(e, date) {
+    editingEv = e;
+    var v = e || { date: date || ymd(new Date()), end: "", title: "", type: "launch", yearly: false, notes: "" };
+    var opts = Object.keys(ETYPES).map(function (k) { return "<option value='" + k + "'" + (v.type === k ? " selected" : "") + ">" + ETYPES[k] + "</option>"; }).join("");
+    var h = "<div class='cc-mh'><h2>" + (e ? "Edit event" : "New event") + "</h2><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      "<div class='cc-f'><label for='e-title'>Title</label><input type='text' id='e-title' value='" + esc(v.title) + "' placeholder='e.g. Xpress app 2.0 launch, Company anniversary'></div>" +
+      "<div class='cc-f'><label for='e-type'>Type</label><select id='e-type'>" + opts + "</select></div>" +
+      "<div class='cc-2'><div class='cc-f'><label for='e-date'>Date</label><input type='date' id='e-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='e-end'>End date (optional)</label><input type='date' id='e-end' value='" + esc(v.end || "") + "'></div></div>" +
+      "<div class='cc-row'><label class='cc-chk'><input type='checkbox' id='e-yearly'" + (v.yearly ? " checked" : "") + "> Repeats every year</label></div>" +
+      "<div class='cc-f'><label for='e-notes'>Notes</label><textarea id='e-notes' placeholder='What it is, who owns it, content to prepare…'>" + esc(v.notes) + "</textarea></div>" +
+      "<div class='cc-err' id='e-err' role='alert'></div></div>" +
+      "<div class='cc-mf'>" + (e ? "<button type='button' class='btn dng sp' data-m='ev-del'>Delete</button>" : "") + "<button type='button' class='btn' data-m='" + (e ? "ev-back" : "close") + "'>Cancel</button><button type='button' class='btn pri' data-m='ev-save'>Save event</button></div>";
+    openModal(h);
+  }
+  modal.addEventListener("change", function (ev) { /* anniversaries come back every year */
+    if (ev.target && ev.target.id === "e-type" && ev.target.value === "anniversary") { var y = modal.querySelector("#e-yearly"); if (y) y.checked = true; }
+  });
+  function evFail(m) { return /unknown action/i.test(m) ? "The Apps Script doesn't know about events yet. Redeploy Code.gs as a new version." : m; }
+  function saveEvent(btn) {
+    var err = modal.querySelector("#e-err"), date = val("#e-date"), end = val("#e-end");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = "Pick the date of the event."; return; }
+    if (end && end < date) { err.textContent = "The end date is before the start date."; return; }
+    var e = { id: editingEv ? editingEv.id : "e" + newId().slice(1), date: date, end: end > date ? end : "", title: val("#e-title").trim() || "Untitled event", type: val("#e-type"), yearly: modal.querySelector("#e-yearly").checked, notes: val("#e-notes") };
+    err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
+    apiPost({ action: "event_save", event: e }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      var i = events.indexOf(evById(e.id)); if (i > -1) events[i] = e; else events.push(e);
+      lset("xpm_cc_events", events); cur = parse(e.date) || cur;
+      if (!show.events) { show.events = 1; lset("xpm_cc_show", show); }
+      setStatus(count() + " · saved to the Events tab");
+      closeModal(); render();
+    }).catch(function (x) { err.textContent = "Couldn't save to the Google Sheet: " + evFail(x.message); btn.disabled = false; btn.textContent = "Save event"; });
+  }
+  function delEvent(btn) {
+    if (!editingEv || !confirm("Delete the event \"" + (editingEv.title || "Untitled event") + "\"? This removes its row from the Events tab.")) return;
+    var id = editingEv.id; btn.disabled = true; btn.textContent = "Deleting…";
+    apiPost({ action: "event_delete", id: id }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      events = events.filter(function (e) { return e.id !== id; }); lset("xpm_cc_events", events);
+      setStatus(count() + " · deleted from the Events tab");
+      closeModal(); render();
+    }).catch(function (x) { btn.disabled = false; btn.textContent = "Delete"; alert("Couldn't delete: " + evFail(x.message)); });
+  }
+  function openHoliday(s) {
+    var hs = holidays(+s.slice(0, 4))[s] || []; if (!hs.length) return;
+    var exp = hs.some(function (x) { return x.expected; });
+    var h = "<div class='cc-mh'><div><h2>" + esc(longDate(s)) + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'><div class='cc-hl'>" +
+      hs.map(function (x) { return "<div><span class='cc-badge h-" + x.kind + "'>" + ico("flag", 13) + " " + HKIND[x.kind] + "</span><b>" + esc(x.name) + "</b><span class='cc-hint'>" + (x.kind === "working" ? "Commemorated, but a normal working day." : x.kind === "regular" ? "Nationwide regular holiday. Expect lower office-hour traffic and holiday travel." : "Nationwide special non-working day.") + "</span></div>"; }).join("") +
+      "</div><p class='cc-hint' style='margin:0'>" + (exp ? "Expected date, worked out from the usual rules. Check it against the official proclamation for " + s.slice(0, 4) + ", which can move or add days. Eid'l Fitr and Eid'l Adha are added once proclaimed." : "From the official Malacañang proclamation for " + s.slice(0, 4) + ". Local holidays and Eid dates proclaimed later may not be listed.") + "</p></div>" +
+      "<div class='cc-mf'><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='hol-post' data-day='" + s + "'>Plan a post</button></div>";
+    openModal(h);
+  }
 
   /* ---------- image upload to the Drive folder (through Apps Script) ---------- */
   var uploading = 0;
@@ -453,6 +600,11 @@
     else if (a === "back") openPost(editing.id);
     else if (a === "up-ref" || a === "up-cover") { var fi = modal.querySelector("#f-file-" + a.slice(3)); if (fi) fi.click(); }
     else if (a === "save") save(el);
+    else if (a === "ev-save") saveEvent(el);
+    else if (a === "ev-del") delEvent(el);
+    else if (a === "ev-edit") openEventForm(editingEv);
+    else if (a === "ev-back") openEvent(editingEv.id);
+    else if (a === "hol-post") openForm(null, el.getAttribute("data-day"));
     else if (a === "del") del(el);
     else if (a === "copy") {
       var t = editing && editing.caption || "", done = function () { el.textContent = "Copied"; setTimeout(function () { el.textContent = "Copy caption"; }, 1500); };
@@ -485,6 +637,7 @@
     ".xsheet *{cursor:default!important}.xsheet .cc-card,.xsheet .cc-day,.xsheet .cc-chip{transition:none;transform:none!important;box-shadow:none!important}",
     ".xsheet .cc-grid{flex:none}.xsheet .cc-week{flex:none;overflow:visible}.xsheet .cc-col{min-height:260px}",
     ".xsheet .cc-chip{align-items:flex-start;line-height:1.35}.xsheet .cc-chip .tt,.xsheet .cc-nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.xsheet .cc-dots{margin-top:3px}.xsheet .cc-chip .ti{margin-top:1px}",
+    ".xsheet .cc-hol,.xsheet .cc-ev .tt{white-space:normal;overflow:visible}.xsheet .cc-hol{display:flex;gap:4px;align-items:flex-start}.xsheet .cc-dh{align-items:flex-start}",
     ".xsheet .cc-nm{line-height:1.3}.xsheet .cc-ph{background:var(--soft)}.xsheet .cc-bg{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}",
     Object.keys(TCOL).map(function (k) { return ".xsheet .cc-card.t-" + k + "{background:" + mix(TCOL[k], "#ffffff", .11) + ";border-color:" + mix(TCOL[k], "#dde3e9", .28) + "}"; }).join(""),
     "@media print{html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:landscape;margin:8mm}.xsheet{width:auto!important;padding:0!important}}"
@@ -496,10 +649,10 @@
     if (view === "month") return [ymd(new Date(cur.getFullYear(), cur.getMonth(), 1)), ymd(new Date(cur.getFullYear(), cur.getMonth() + 1, 0))];
     var a = weekStart(cur); return [ymd(a), ymd(addDays(a, 6))];
   }
-  function rangePosts() { var r = rangeDays(); return posts.filter(function (p) { return p.date >= r[0] && p.date <= r[1]; }); }
+  function rangePosts() { var r = rangeDays(); return !show.posts ? [] : posts.filter(function (p) { return p.date >= r[0] && p.date <= r[1]; }); }
   function fileBase() { return "content-calendar-" + (view === "month" ? cur.getFullYear() + "-" + p2(cur.getMonth() + 1) : "week-" + ymd(weekStart(cur))); }
   function thumbUrls() {
-    var out = []; if (view !== "week") return out;
+    var out = []; if (view !== "week" || !show.posts) return out;
     rangePosts().forEach(function (p) {
       var t = thumbOf(p);
       if (t && t.k === "img" && out.indexOf(t.s) < 0) out.push(t.s);
@@ -522,9 +675,12 @@
     var body = (view === "month" ? monthHtml(st) : weekHtml(st))
       .replace(/ data-(?:act|day|id)='[^']*'/g, "").replace(/ role='button' tabindex='0' aria-label='[^']*'/g, "")
       .replace(/<button type='button'/g, "<div").replace(/<\/button>/g, "</div>");
-    var legend = Object.keys(TYPES).map(function (k) { return "<span class='xs-l t-" + k + "'>" + ico(k, 15) + TYPES[k][0] + "</span>"; }).join("") +
-      Object.keys(CHS).map(function (k) { return "<span class='xs-l'><span class='cc-dot " + k + "'></span>" + CHS[k] + "</span>"; }).join("");
-    var sheet = "<div class='xsheet cc'><div class='xs-h'><div><h1>Content Calendar</h1><div class='xs-s'>" + esc(heading() + ", " + n + (n === 1 ? " post" : " posts")) + "</div></div>" +
+    var legend = (show.posts ? Object.keys(TYPES).map(function (k) { return "<span class='xs-l t-" + k + "'>" + ico(k, 15) + TYPES[k][0] + "</span>"; }).join("") +
+      Object.keys(CHS).map(function (k) { return "<span class='xs-l'><span class='cc-dot " + k + "'></span>" + CHS[k] + "</span>"; }).join("") : "") +
+      (show.events ? Object.keys(ETYPES).map(function (k) { return "<span class='xs-l e-" + k + "' style='color:var(--ec)'>" + ico(k, 15) + "<span style='color:var(--mut)'>" + ETYPES[k] + "</span></span>"; }).join("") : "") +
+      (show.holidays ? "<span class='xs-l' style='color:var(--red)'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Regular holiday</span></span><span class='xs-l' style='color:#d07a12'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Special non-working day</span></span>" : "");
+    var r0 = rangeDays(), ne = 0; if (show.events) for (var dd = parse(r0[0]); ymd(dd) <= r0[1]; dd = addDays(dd, 1)) ne += evsOn(ymd(dd)).filter(function (e) { return occ(e, ymd(dd)) === ymd(dd); }).length;
+    var sheet = "<div class='xsheet cc'><div class='xs-h'><div><h1>Content Calendar</h1><div class='xs-s'>" + esc(heading() + ", " + n + (n === 1 ? " post" : " posts") + (ne ? ", " + ne + (ne === 1 ? " event" : " events") : "")) + "</div></div>" +
       (logo ? "<img class='xs-logo' src='" + logo + "' alt='Xpress Marketing'>" : "") + "</div><div class='xs-lg'>" + legend + "</div>" + body +
       "<div class='xs-f'>Exported from Xpress Marketing on " + esc(longDate(ymd(new Date()))) + "</div></div>";
     return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + esc("Content Calendar · " + heading()) + "</title>" + FONTS +
@@ -598,6 +754,7 @@
 
   /* ---------- start ---------- */
   XPM.reentrant = true;
-  XPM.onLock(function () { posts = []; closeModal(); $("#main").innerHTML = ""; });
-  XPM.ready(function () { posts = ls("xpm_cc_posts", []); render(); load(); });
+  XPM.wipeOnSignOut(["xpm_cc_events"]);
+  XPM.onLock(function () { posts = []; events = []; closeModal(); $("#main").innerHTML = ""; });
+  XPM.ready(function () { posts = ls("xpm_cc_posts", []); events = ls("xpm_cc_events", []); render(); load(); });
 })();

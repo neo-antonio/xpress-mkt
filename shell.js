@@ -71,7 +71,7 @@
   try { var th = JSON.parse(localStorage.getItem("xpm_theme")); if (th === "light" || th === "dark") document.documentElement.setAttribute("data-theme", th); } catch (e) {}
 
   /* ---------- public API ---------- */
-  var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th"], booted = false;
+  var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th", "xpm_cc_events"], booted = false;
   var XPM = window.XPM = {
     locked: true,
     reentrant: false,

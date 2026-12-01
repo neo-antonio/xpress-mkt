@@ -63,6 +63,7 @@
     ".cc-f{display:flex;flex-direction:column;gap:6px}.cc-f>label,.cc-f>.lb{font-size:12px;font-weight:600;color:var(--mut)}",
     ".cc-f .v{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}",
     ".cc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
+    ".cc-fbf{position:absolute;left:0;top:0;width:500px;height:560px;border:0;transform-origin:0 0;pointer-events:none;background:#fff}",
     ".cc-emb{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}",
     ".cc-emb iframe,.cc-emb video{display:block;width:100%;border:0}.cc-emb img{display:block;max-width:100%;max-height:440px;margin:0 auto}",
     ".cc-emb.fb{max-width:500px}.cc-emb.fb iframe{height:560px}.cc-emb.tall{max-width:340px}.cc-emb.tall iframe{height:600px}.cc-emb.wide iframe{aspect-ratio:16/9}",
@@ -75,6 +76,7 @@
     "#cc-modal input:focus,#cc-modal select:focus,#cc-modal textarea:focus{border-color:var(--red);outline:0;box-shadow:0 0 0 3px rgba(236,31,39,.2)}",
     ".cc-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cc-chk{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}",
     ".cc-chk input{width:16px;height:16px;margin:0;accent-color:var(--red)}",
+    ".cc-pv img{display:block;max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-top:2px}",
     ".cc-err{color:var(--red);font-size:13px}.cc-hint{font-size:12px;color:var(--mut)}",
     /* download menu (built on the shared .dd dropdown) */
     ".cc-dl{min-width:0}.cc-dlt{display:inline-flex;align-items:center;gap:8px}.cc-dl .ddl{left:auto;right:0;min-width:250px}.cc-dl .ddb[disabled]{opacity:.6;cursor:default}",
@@ -152,6 +154,8 @@
     if ((m = u.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) return { k: "img", s: "https://img.youtube.com/vi/" + m[1] + "/hqdefault.jpg" };
     if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]+)/))) return { k: "img", s: "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w640" };
     if ((m = u.match(/vimeo\.com\/(?:[^?#]*\/)?(\d+)/))) return { k: "img", s: "https://vumbnail.com/" + m[1] + ".jpg" };
+    if (/facebook\.com/i.test(u) && !/\/(?:reels?|videos?|watch)\b/i.test(u) && (m = u.match(/[?&]fbid=(\d+)|\/photos?\/(?:[^?#]*\/)?(\d{6,})/))) return { k: "img", s: "https://graph.facebook.com/" + (m[1] || m[2]) + "/picture?type=normal", fb: 1 };
+    if (/facebook\.com|fb\.watch/i.test(u)) return { k: "fb" };
     if (/tiktok\.com/i.test(u)) { /* TikTok's public oEmbed hands out a cover picture; asked once per link and remembered */
       if (TH[u]) return { k: "img", s: TH[u] };
       if (!tried[u] && TH[u] === undefined) {
@@ -163,6 +167,13 @@
     }
     return null;
   }
+  /* Facebook gives out no cover pictures, so the thumbnail is the post itself in a small, non-clickable frame, scaled down to fit the tile */
+  function fbThumb(u) {
+    var vid = /fb\.watch|facebook\.com\/(?:[^?#]*\/)?(?:reels?|videos?|watch)\b|\/share\/[rv]\//i.test(u);
+    return "<iframe class='cc-fbf' tabindex='-1' scrolling='no' aria-hidden='true' loading='lazy' src='" + esc("https://www.facebook.com/plugins/" + (vid ? "video" : "post") + ".php?show_text=false&width=500&href=" + encodeURIComponent(u)) + "'></iframe>";
+  }
+  function fitFb() { [].forEach.call(document.querySelectorAll(".cc-fbf"), function (f) { var w = f.parentNode.clientWidth || 150; f.style.transform = "scale(" + (w / 500) + ")"; }); }
+  addEventListener("resize", fitFb);
   function phHtml(ty, label) { return "<div class='cc-ph'>" + ico(ty, 30) + "<span>" + esc(label) + "</span></div>"; }
   var BG = {
     facebook: "<svg width='12' height='12' viewBox='0 0 24 24' fill='#fff' aria-hidden='true'><path d='M13.6 21v-7.3h2.5l.4-3h-2.9V8.9c0-.8.3-1.4 1.500-1.400h1.500V4.800c-.3 0-1.200-.1-2.200-.1-2.200 0-3.700 1.300-3.700 3.800v2.200H8.200v3h2.500V21z'/></svg>",
@@ -170,11 +181,16 @@
     tiktok: "<svg width='11' height='11' viewBox='0 0 24 24' fill='#fff' aria-hidden='true'><path d='M16.600 3h-3v12.300a2.700 2.700 0 1 1-2.700-2.700c.3 0 .6 0 .8.100V9.600a5.800 5.800 0 1 0 5 5.700V9.200c1.100.8 2.400 1.200 3.800 1.200V7.400c-2 0-3.900-1.700-3.900-4.400z'/></svg>"
   };
   function badges(p) { return "<span class='cc-bc'>" + (p.channels || []).map(function (c) { return "<span class='cc-bi " + c + "' title='" + CHS[c] + "'>" + BG[c] + "</span>"; }).join("") + "</span>"; }
+  function thumbOf(p) { /* a cover image, when the post has one, is the thumbnail; otherwise the first reference */
+    var cv = /^https?:\/\//i.test(p.cover || "") ? p.cover : "", rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); });
+    return cv ? (thumbSrc(cv) || { k: "img", s: cv }) : rs.length ? thumbSrc(rs[0]) : null;
+  }
   function thumbHtml(p, emb) {
-    var rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); }), ty = p.type, t = rs.length ? thumbSrc(rs[0]) : null, media = "";
+    var rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); }), ty = p.type, t = thumbOf(p), media = "";
     var label = !rs.length ? "No reference yet" : (platform(rs[0]) || "Preview unavailable") + (platform(rs[0]) ? " · open to view" : "");
     if (emb) { var dd = t && t.k === "img" && emb[t.s]; media = dd ? "<div class='cc-bg' style=\"background-image:url('" + dd + "')\"></div>" : phHtml(ty, rs.length ? (platform(rs[0]) ? platform(rs[0]) + " · preview unavailable" : "Preview unavailable") : "No reference yet"); }
-    else if (t && t.k === "img") media = "<img class='cc-img' loading='lazy' referrerpolicy='no-referrer' src='" + esc(t.s) + "' alt='' data-ty='" + ty + "' data-lb='" + esc(platform(rs[0]) || "Preview unavailable") + "'>";
+    else if (t && t.k === "fb") media = fbThumb(rs[0]);
+    else if (t && t.k === "img") media = "<img class='cc-img' loading='lazy' referrerpolicy='no-referrer' src='" + esc(t.s) + "' alt='' " + (t.fb ? "data-fb='" + esc(rs[0]) + "' " : "") + "data-ty='" + ty + "' data-lb='" + esc(platform(rs[0]) || "Preview unavailable") + "'>";
     else if (t && t.k === "vid") media = "<video class='cc-img' src='" + esc(t.s) + "' muted playsinline preload='metadata' data-ty='" + ty + "' data-lb='Preview unavailable'></video>";
     else media = phHtml(ty, label);
     return "<div class='cc-th'>" + media +
@@ -183,7 +199,7 @@
   }
   addEventListener("error", function (e) { /* a preview that fails to load falls back to the placeholder tile */
     var t = e.target;
-    if (t && t.classList && t.classList.contains("cc-img")) { var th = t.parentNode, ty = t.getAttribute("data-ty") || "image", lb = t.getAttribute("data-lb") || "Preview unavailable"; t.outerHTML = phHtml(ty, lb); th.classList.remove("stack"); }
+    if (t && t.classList && t.classList.contains("cc-img")) { var th = t.parentNode; if (t.getAttribute("data-fb")) { t.outerHTML = fbThumb(t.getAttribute("data-fb")); fitFb(); return; } var ty = t.getAttribute("data-ty") || "image", lb = t.getAttribute("data-lb") || "Preview unavailable"; t.outerHTML = phHtml(ty, lb); th.classList.remove("stack"); }
   }, true);
 
   /* ---------- embeds (full size, in the post dialog) ---------- */
@@ -205,6 +221,7 @@
     else if ((m = url.match(/tiktok\.com\/[^?#]*video\/(\d+)/))) h = frame("https://www.tiktok.com/embed/v2/" + m[1], "tall");
     else if ((m = url.match(/instagram\.com\/(p|reel|reels|tv)\/([\w-]+)/))) h = frame("https://www.instagram.com/" + (m[1] === "reels" ? "reel" : m[1]) + "/" + m[2] + "/embed", "tall");
     else if (/facebook\.com|fb\.watch/i.test(url)) h = fbEmbed(url);
+    else if (/drive\.google\.com\/uc\?(?:[^#]*&)?export=view/i.test(url) && (m = url.match(/[?&]id=([\w-]+)/))) h = "<div class='cc-emb'><img src='" + esc("https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1600") + "' alt='Uploaded image' referrerpolicy='no-referrer'></div>";
     else if ((m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]+)/))) h = frame("https://drive.google.com/file/d/" + m[1] + "/preview", "wide");
     else if (/\.(jpe?g|png|gif|webp|avif|svg)(\?|#|$)/i.test(url)) h = "<div class='cc-emb'><img src='" + esc(url) + "' alt='Reference image'></div>";
     else if (/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url)) h = "<div class='cc-emb'><video src='" + esc(url) + "' controls playsinline preload='metadata'></video></div>";
@@ -266,6 +283,7 @@
       "<div class='cc-nav'><button type='button' class='btn' data-act='prev' aria-label='Previous'>‹</button><button type='button' class='btn' data-act='today'>Today</button><button type='button' class='btn' data-act='next' aria-label='Next'>›</button></div>" +
       dlHtml() + "<button type='button' class='btn pri' data-act='new'>New post</button></div></div>" +
       "<div class='cc-title'>" + heading() + "</div>" + (view === "month" ? monthHtml() : weekHtml()) + "</div>";
+    fitFb();
   }
   function step(dir) { cur = view === "month" ? new Date(cur.getFullYear(), cur.getMonth() + dir, 1) : addDays(cur, 7 * dir); }
   function setView(v) { view = v; lset("xpm_cc_view", v); render(); }
@@ -305,6 +323,7 @@
       "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chs + "</div></div>" +
       "<div class='cc-f'><span class='lb'>Reference " + (p.type === "video" ? "video" : p.type === "carousel" ? "slides" : "image") + "</span>" +
       (hasRef ? embedAll(p) : "<div class='cc-none'>No reference yet. Follow the instructions below.</div>") + "</div>" +
+      (/^https?:\/\//i.test(p.cover || "") ? "<div class='cc-f'><span class='lb'>Cover image</span>" + embed(p.cover) + "</div>" : "") +
       "<div class='cc-f'><span class='lb'>Caption</span>" + (p.caption ? "<div class='v'>" + esc(p.caption) + "</div><div><button type='button' class='btn' data-m='copy'>Copy caption</button></div>" : "<div class='cc-empty' style='padding:0'>No caption yet</div>") + "</div>" +
       (p.notes || !hasRef ? "<div class='cc-f cc-ins'><span class='lb'>" + (hasRef ? "Notes" : "Instructions") + "</span>" + (p.notes ? "<div class='v'>" + esc(p.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No instructions added yet. Edit the post to add them.</div>") + "</div>" : "") +
       "</div><div class='cc-mf'><button type='button' class='btn dng sp' data-m='del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='edit'>Edit post</button></div>";
@@ -313,7 +332,7 @@
 
   function openForm(p, date) {
     editing = p;
-    var v = p || { date: date || ymd(new Date()), time: "09:00", title: "", type: "image", channels: ["facebook"], ref: "", caption: "", notes: "" };
+    var v = p || { date: date || ymd(new Date()), time: "09:00", title: "", type: "image", channels: ["facebook"], ref: "", cover: "", caption: "", notes: "" };
     var opts = Object.keys(TYPES).map(function (k) { return "<option value='" + k + "'" + (v.type === k ? " selected" : "") + ">" + TYPES[k][0] + "</option>"; }).join("");
     var chk = Object.keys(CHS).map(function (k) { return "<label class='cc-chk'><input type='checkbox' name='ch' value='" + k + "'" + ((v.channels || []).indexOf(k) > -1 ? " checked" : "") + "> " + CHS[k] + "</label>"; }).join("");
     var h = "<div class='cc-mh'><h2>" + (p ? "Edit post" : "New post") + "</h2><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
@@ -321,23 +340,90 @@
       "<div class='cc-2'><div class='cc-f'><label for='f-date'>Date to post</label><input type='date' id='f-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='f-time'>Time to post</label><input type='time' id='f-time' value='" + esc(v.time) + "'></div></div>" +
       "<div class='cc-f'><label for='f-type'>Type</label><select id='f-type'>" + opts + "</select></div>" +
       "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chk + "</div></div>" +
-      "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook (photo, post, video or reel), Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><span class='cc-hint'>For a carousel, put one link per slide on its own line.</span></div>" +
+      "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook (photo, post, video or reel), Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><div class='cc-row'><button type='button' class='btn' data-m='up-ref'>Upload image</button><span class='cc-hint' id='f-up-ref'>Saved to the shared Drive folder. Pick several for a carousel.</span></div><input type='file' id='f-file-ref' class='cc-file' accept='image/*' multiple hidden><span class='cc-hint'>For a carousel, put one link per slide on its own line.</span></div>" +
+      "<div class='cc-f' id='f-covw' style='display:none'><label for='f-cover'>Cover image (optional)</label><input type='text' id='f-cover' value='" + esc(v.cover) + "' placeholder='Image link, or upload one'><div class='cc-row'><button type='button' class='btn' data-m='up-cover'>Upload cover</button><span class='cc-hint' id='f-up-cover'>Used as the thumbnail for this post in the calendar.</span></div><input type='file' id='f-file-cover' class='cc-file' accept='image/*' hidden><div class='cc-pv' id='f-cov-pv'></div></div>" +
       "<div class='cc-f'><label for='f-cap'>Caption</label><textarea id='f-cap'>" + esc(v.caption) + "</textarea></div>" +
       "<div class='cc-f'><label for='f-notes'>Notes or instructions</label><textarea id='f-notes' placeholder='Shot list, look and feel, what to avoid…'>" + esc(v.notes) + "</textarea></div>" +
       "<div class='cc-err' id='f-err' role='alert'></div></div>" +
       "<div class='cc-mf'>" + (p ? "<button type='button' class='btn dng sp' data-m='del'>Delete</button>" : "") + "<button type='button' class='btn' data-m='" + (p ? "back" : "close") + "'>Cancel</button><button type='button' class='btn pri' data-m='save'>Save post</button></div>";
-    openModal(h);
+    openModal(h); fbVis(); covPv();
   }
+
+  /* Facebook links get an optional cover image: shown for Facebook references, or when a cover is already set */
+  function fbVis() {
+    var w = modal.querySelector("#f-covw"), r = modal.querySelector("#f-ref"), c = modal.querySelector("#f-cover"); if (!w || !r) return;
+    w.style.display = /facebook\.com|fb\.watch/i.test(r.value) || (c && c.value.trim()) ? "" : "none";
+  }
+  function covPv() {
+    var c = modal.querySelector("#f-cover"), el = modal.querySelector("#f-cov-pv"); if (!c || !el) return;
+    var u = c.value.trim(), t = /^https?:\/\//i.test(u) ? (thumbSrc(u) || { k: "img", s: u }) : null;
+    el.innerHTML = t && t.k === "img" ? "<img src='" + esc(t.s) + "' alt='Cover preview' referrerpolicy='no-referrer'>" : "";
+  }
+  modal.addEventListener("input", function (e) { var id = e.target && e.target.id; if (id === "f-ref" || id === "f-cover") { fbVis(); if (id === "f-cover") covPv(); } });
+
+  /* ---------- image upload to the Drive folder (through Apps Script) ---------- */
+  var uploading = 0;
+  function fileToUpload(file) { /* big photos are shrunk to 2000px JPEG first, so the upload stays small and quick; GIFs go up as they are */
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onerror = function () { rej(new Error("Couldn't read " + file.name)); };
+      fr.onload = function () {
+        var src = String(fr.result);
+        if (file.type === "image/gif") { res({ name: file.name, mime: "image/gif", data: src.split(",")[1] }); return; }
+        var im = new Image();
+        im.onerror = function () { rej(new Error(file.name + " can't be read as an image (use JPG, PNG or WebP)")); };
+        im.onload = function () {
+          var k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"), x;
+          c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+          x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+          res({ name: file.name.replace(/\.[^.]+$/, "") + ".jpg", mime: "image/jpeg", data: c.toDataURL("image/jpeg", 0.88).split(",")[1] });
+        };
+        im.src = src;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function uploadFiles(files, kind) {
+    var n = 0, fails = 0, lastErr = "", chain = Promise.resolve(), sel = kind === "cover" ? "#f-cover" : "#f-ref";
+    function msg(t, bad) { var el = modal.querySelector("#f-up-" + kind); if (el) { el.textContent = t; el.style.color = bad ? "var(--red)" : ""; } }
+    uploading++;
+    files.forEach(function (f, i) {
+      chain = chain.then(function () {
+        if (!/^image\//.test(f.type)) throw new Error(f.name + " isn't an image");
+        if (f.size > 25e6) throw new Error(f.name + " is too large");
+        msg("Uploading " + (i + 1) + " of " + files.length + "…");
+        return fileToUpload(f).then(function (u) { return apiPost({ action: "calendar_upload", name: u.name, mime: u.mime, data: u.data }); }).then(function (r) {
+          if (!r.ok) throw new Error(r.error || "Unknown error");
+          var el = modal.querySelector(sel); if (!el) return;
+          el.value = kind === "cover" ? r.url : (el.value.trim() ? el.value.trim() + "\n" : "") + r.url;
+          n++; if (r.warn) lastErr = r.warn;
+          if (kind === "cover") covPv(); fbVis();
+        });
+      }).catch(function (e) { fails++; lastErr = e && e.message || "unknown error"; });
+    });
+    chain.then(function () {
+      uploading--;
+      msg(n ? "Uploaded " + n + (n === 1 ? " image" : " images") + (fails ? ", " + fails + " failed (" + lastErr + ")" : lastErr ? ". " + lastErr : ". Save the post to keep it.") : "Upload failed: " + lastErr, fails > 0 || (!n));
+    });
+  }
+  modal.addEventListener("change", function (e) {
+    var t = e.target; if (!t || !t.classList || !t.classList.contains("cc-file")) return;
+    var files = [].slice.call(t.files || []), kind = t.id.replace("f-file-", ""); t.value = "";
+    if (files.length) uploadFiles(files, kind);
+  });
 
   function val(id) { return modal.querySelector(id).value; }
   function save(btn) {
     var err = modal.querySelector("#f-err"), date = val("#f-date");
+    if (uploading) { err.textContent = "An image is still uploading. Save once it finishes."; return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = "Pick the date this post goes live."; return; }
     var rs = refsOf(val("#f-ref"));
     if (rs.some(function (u) { return !/^https?:\/\//i.test(u); })) { err.textContent = "Reference links must start with http:// or https://"; return; }
+    var cv = val("#f-cover").trim();
+    if (cv && !/^https?:\/\//i.test(cv)) { err.textContent = "The cover image link must start with http:// or https://"; return; }
     var chs = [].slice.call(modal.querySelectorAll("input[name=ch]:checked")).map(function (i) { return i.value; });
     if (!chs.length) { err.textContent = "Choose at least one channel: Facebook, Instagram or TikTok."; return; }
-    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), caption: val("#f-cap"), notes: val("#f-notes") };
+    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), cover: cv, caption: val("#f-cap"), notes: val("#f-notes") };
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     apiPost({ action: "calendar_save", post: p }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
@@ -365,6 +451,7 @@
     if (a === "close") closeModal();
     else if (a === "edit") openForm(editing);
     else if (a === "back") openPost(editing.id);
+    else if (a === "up-ref" || a === "up-cover") { var fi = modal.querySelector("#f-file-" + a.slice(3)); if (fi) fi.click(); }
     else if (a === "save") save(el);
     else if (a === "del") del(el);
     else if (a === "copy") {
@@ -414,7 +501,7 @@
   function thumbUrls() {
     var out = []; if (view !== "week") return out;
     rangePosts().forEach(function (p) {
-      var rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); }), t = rs.length ? thumbSrc(rs[0]) : null;
+      var t = thumbOf(p);
       if (t && t.k === "img" && out.indexOf(t.s) < 0) out.push(t.s);
     });
     return out;

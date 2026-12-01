@@ -65,7 +65,7 @@
     ".cc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
     ".cc-emb{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}",
     ".cc-emb iframe,.cc-emb video{display:block;width:100%;border:0}.cc-emb img{display:block;max-width:100%;max-height:440px;margin:0 auto}",
-    ".cc-emb.tall{max-width:340px}.cc-emb.tall iframe{height:600px}.cc-emb.wide iframe{aspect-ratio:16/9}",
+    ".cc-emb.fb{max-width:500px}.cc-emb.fb iframe{height:560px}.cc-emb.tall{max-width:340px}.cc-emb.tall iframe{height:600px}.cc-emb.wide iframe{aspect-ratio:16/9}",
     ".cc-slides{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.cc-slide{flex:0 0 min(88%,360px);scroll-snap-align:start}.cc-sn{font-size:12px;color:var(--mut);margin-bottom:4px;font-weight:600}",
     ".cc-lnk{font-size:12px;margin-top:3px}.cc-lnk a{color:var(--accent);font-weight:600;overflow-wrap:anywhere}",
     ".cc-none{border:1px dashed var(--line);border-radius:10px;padding:14px;font-size:13px;color:var(--mut);background:var(--soft)}",
@@ -188,6 +188,13 @@
 
   /* ---------- embeds (full size, in the post dialog) ---------- */
   function frame(src, cls) { return "<div class='cc-emb " + cls + "'><iframe src='" + esc(src) + "' loading='lazy' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture; clipboard-write' referrerpolicy='strict-origin-when-cross-origin'></iframe></div>"; }
+  /* Facebook: reels play in a tall video frame, videos in a wide one, and photos / posts / share links go through the post plugin (works for public content only) */
+  function fbEmbed(url) {
+    var u = encodeURIComponent(url);
+    if (/facebook\.com\/(?:[^?#]*\/)?reels?\/|facebook\.com\/share\/r\//i.test(url)) return frame("https://www.facebook.com/plugins/video.php?show_text=false&width=340&height=600&href=" + u, "tall");
+    if (/fb\.watch|facebook\.com\/(?:[^?#]*\/)?videos?\/|facebook\.com\/watch|facebook\.com\/share\/v\//i.test(url)) return frame("https://www.facebook.com/plugins/video.php?show_text=false&href=" + u, "wide");
+    return frame("https://www.facebook.com/plugins/post.php?show_text=true&width=500&href=" + u, "fb");
+  }
   function embed(url) {
     url = (url || "").trim();
     if (!url) return "";
@@ -197,7 +204,7 @@
     else if ((m = url.match(/vimeo\.com\/(?:[^?#]*\/)?(\d+)/))) h = frame("https://player.vimeo.com/video/" + m[1], "wide");
     else if ((m = url.match(/tiktok\.com\/[^?#]*video\/(\d+)/))) h = frame("https://www.tiktok.com/embed/v2/" + m[1], "tall");
     else if ((m = url.match(/instagram\.com\/(p|reel|reels|tv)\/([\w-]+)/))) h = frame("https://www.instagram.com/" + (m[1] === "reels" ? "reel" : m[1]) + "/" + m[2] + "/embed", "tall");
-    else if (/facebook\.com|fb\.watch/i.test(url)) h = frame("https://www.facebook.com/plugins/video.php?show_text=false&href=" + encodeURIComponent(url), "wide");
+    else if (/facebook\.com|fb\.watch/i.test(url)) h = fbEmbed(url);
     else if ((m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]+)/))) h = frame("https://drive.google.com/file/d/" + m[1] + "/preview", "wide");
     else if (/\.(jpe?g|png|gif|webp|avif|svg)(\?|#|$)/i.test(url)) h = "<div class='cc-emb'><img src='" + esc(url) + "' alt='Reference image'></div>";
     else if (/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url)) h = "<div class='cc-emb'><video src='" + esc(url) + "' controls playsinline preload='metadata'></video></div>";
@@ -314,7 +321,7 @@
       "<div class='cc-2'><div class='cc-f'><label for='f-date'>Date to post</label><input type='date' id='f-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='f-time'>Time to post</label><input type='time' id='f-time' value='" + esc(v.time) + "'></div></div>" +
       "<div class='cc-f'><label for='f-type'>Type</label><select id='f-type'>" + opts + "</select></div>" +
       "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chk + "</div></div>" +
-      "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook, Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><span class='cc-hint'>For a carousel, put one link per slide on its own line.</span></div>" +
+      "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook (photo, post, video or reel), Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><span class='cc-hint'>For a carousel, put one link per slide on its own line.</span></div>" +
       "<div class='cc-f'><label for='f-cap'>Caption</label><textarea id='f-cap'>" + esc(v.caption) + "</textarea></div>" +
       "<div class='cc-f'><label for='f-notes'>Notes or instructions</label><textarea id='f-notes' placeholder='Shot list, look and feel, what to avoid…'>" + esc(v.notes) + "</textarea></div>" +
       "<div class='cc-err' id='f-err' role='alert'></div></div>" +
@@ -464,7 +471,7 @@
       });
     });
   }
-  function save(blob, name) {
+  function saveFile(blob, name) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
@@ -489,10 +496,10 @@
         try { return docHtml(emb, logo, fmt === "html"); } finally { view = sv; cur = sc; }
       });
     }).then(function (html) {
-      if (fmt === "html") { save(new Blob([html], { type: "text/html;charset=utf-8" }), name + ".html"); return; }
+      if (fmt === "html") { saveFile(new Blob([html], { type: "text/html;charset=utf-8" }), name + ".html"); return; }
       return raster(html).then(function (canvas) {
         if (fmt === "pdf") return toPdf(canvas, name);
-        return new Promise(function (res, rej) { canvas.toBlob(function (b) { b ? res(b) : rej(new Error("The image was too large to create.")); }, "image/png"); }).then(function (b) { save(b, name + ".png"); });
+        return new Promise(function (res, rej) { canvas.toBlob(function (b) { b ? res(b) : rej(new Error("The image was too large to create.")); }, "image/png"); }).then(function (b) { saveFile(b, name + ".png"); });
       });
     }).then(function () { setStatus("Saved " + name + "." + fmt); }, function (e) { setStatus("Couldn't export " + up + " (" + (e && e.message || "unknown error") + ").", true); })
       .then(function () { exporting = false; setBusy(""); });

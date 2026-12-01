@@ -1,35 +1,357 @@
-/* Xpress Marketing: Content Calendar (standalone page, shares styles.css only). Blank for now. */
+/* Xpress Marketing: Content Calendar (standalone page; sign-in and sidebar come from shell.js, calendar-only rules are injected below).
+   Reads and writes the "Calendar" tab of the Google Sheet through the same Apps Script web app as the ad feeds. */
 (function () {
   "use strict";
   function $(s) { return document.querySelector(s); }
   function ls(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function lset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  /* ---------- page shell: sign-in check and sidebar ---------- */
-  var P = ls("xpm_prefs", {}), rem = false, sess = false;
-  try { rem = +localStorage.getItem("xpm_rem") > Date.now(); } catch (e) {}
-  try { sess = !!sessionStorage.getItem("xpm_sess"); } catch (e) {}
-  try { if (Date.now() - (+localStorage.getItem("xpm_seen") || 0) < 1800000) sess = true; } catch (e) {}
-  if (!(P.metaUrl && P.metaToken && (rem || sess))) { location.replace("index.html"); return; }
-  document.body.classList.remove("locked");
-  function seen() { try { localStorage.setItem("xpm_seen", String(Date.now())); } catch (e) {} } seen(); setInterval(seen, 30000); addEventListener("pagehide", seen);
-  var CHN = [["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["applovin", "AppLovin"], ["apple", "Apple Ads"]], HERE = "content-calendar";
-  function item(href, label, id) { return "<a class='nav" + (id === HERE ? " on" : "") + "' href='" + href + "'>" + label + "</a>"; }
-  var nv = item("index.html#home", "Home") + item("index.html#targets", "Targets") + item("content-calendar.html", "Content Calendar", "content-calendar") + "<div class='grp'>Data</div>" + item("demand-heatmap.html", "Demand Heatmap", "demand-heatmap") + "<div class='grp'>Ad Channels</div>";
-  CHN.forEach(function (c) { nv += item("index.html#ch-" + c[0], c[1]); });
-  nv += "<div class='grp'>Tools</div>" + item("ad-structure-editor.html", "Ad Structure Editor", "ad-structure-editor");
-  $("#nav").innerHTML = nv;
-  $("#sbf").innerHTML = item("index.html#integrations", "Integrations") + item("index.html#settings", "Settings") + "<button class='nav so' id='so' type='button'>Sign out</button>";
-  $("#so").onclick = function () {
-    P.metaToken = ""; try { localStorage.setItem("xpm_prefs", JSON.stringify(P)); ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_rem", "xpm_seen"].forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.removeItem("xpm_sess"); } catch (e) {}
-    location.href = "index.html";
+  /* ---------- styles: built on the tool's own variables (--card, --ink, --mut, --line, --soft, --accent, --red, --good) ---------- */
+  var css = [
+    ".cc,#cc-modal{--c-fb:#1877f2;--c-ig:#d62976}",
+    ".t-image{--tc:var(--accent)}.t-video{--tc:var(--red)}.t-carousel{--tc:var(--good)}",
+    ".view.cc{display:flex;flex-direction:column;min-height:calc(100dvh - 90px)}",
+    ".cc .tabs{margin-bottom:0}.cc-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}",
+    ".cc-nav{display:inline-flex;gap:6px}.cc-nav .btn{padding:8px 12px}",
+    ".cc .sub.err{color:var(--red)}",
+    ".cc-title{font-size:18px;font-weight:700;margin:20px 0 12px;letter-spacing:-.01em}",
+    /* month */
+    ".cc-grid{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(118px,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}",
+    ".cc-dow{padding:9px 10px;font-size:12px;font-weight:600;color:var(--mut);background:var(--soft);border-bottom:1px solid var(--line)}",
+    ".cc-day{padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:4px;min-width:0;transition:background .2s}",
+    ".cc-day:nth-child(7n){border-right:0}.cc-day:hover{background:var(--soft)}.cc-day.out{opacity:.55}.cc-day.today{background:var(--soft);opacity:1}",
+    ".cc-n{font-size:12px;font-weight:600;color:var(--mut);align-self:flex-start;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;padding:0 4px}",
+    ".cc-day.today .cc-n{background:var(--red);color:#fff;font-weight:700}",
+    ".cc-chip{color:var(--ink);display:flex;align-items:center;gap:5px;width:100%;border:0;border-left:3px solid var(--tc);background:var(--soft);border-radius:5px;padding:3px 6px;cursor:pointer;text-align:left;font-size:12px;line-height:1.3;min-width:0}",
+    ".cc-day.today .cc-chip,.cc-day.out .cc-chip{background:var(--card)}.cc-chip:hover{box-shadow:0 1px 6px rgba(4,35,60,.2)}",
+    ".cc-chip .ti{flex:none;display:inline-flex;color:var(--tc)}.cc-chip .tm{flex:none;color:var(--mut);font-variant-numeric:tabular-nums}.cc-chip .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}",
+    ".ico{flex:none;display:inline-block;vertical-align:-2px}",
+    ".cc-dots{flex:none;display:inline-flex;gap:3px;margin-left:auto}.cc-dot{width:8px;height:8px;border-radius:50%}.cc-dot.facebook{background:var(--c-fb)}.cc-dot.instagram{background:var(--c-ig)}.cc-dot.tiktok{background:var(--ink)}",
+    ".cc-more{border:0;background:none;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;text-align:left;padding:1px 4px}",
+    /* week */
+    ".cc-week{flex:1;display:grid;grid-template-columns:repeat(7,minmax(168px,1fr));grid-template-rows:1fr;gap:10px;overflow-x:auto;padding-bottom:4px}",
+    ".cc-col{border:1px solid var(--line);border-radius:12px;background:var(--card);display:flex;flex-direction:column;min-width:0;min-height:420px}",
+    ".cc-col.today{border-color:var(--red)}",
+    ".cc-ch{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px}",
+    ".cc-ch span{color:var(--mut);font-weight:500;margin-left:6px}.cc-col.today .cc-ch span{color:var(--red);font-weight:700}",
+    ".cc-ch button{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:var(--mut);padding:0 6px;border-radius:6px}.cc-ch button:hover{background:var(--soft);color:var(--ink)}",
+    ".cc-cb{padding:8px;display:flex;flex-direction:column;gap:10px;flex:1;cursor:pointer}",
+    ".cc-card{color:var(--ink);border:1px solid color-mix(in srgb,var(--tc) 28%,var(--line));border-radius:10px;cursor:pointer;background:color-mix(in srgb,var(--tc) 11%,var(--card));text-align:left;width:100%;aspect-ratio:1;display:flex;flex-direction:column;gap:6px;overflow:hidden;padding:8px;transition:box-shadow .2s,transform .15s}",
+    ".cc-card:hover{box-shadow:0 2px 10px rgba(4,35,60,.2);transform:translateY(-1px)}",
+    ".cc-cm{flex:none;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--tc)}.cc-cm .ico{margin-top:1px}",
+    ".cc-nm{flex:none;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".cc-th{position:relative;flex:1;min-height:0;border-radius:6px;overflow:hidden;background:var(--soft)}",
+    ".cc-th img,.cc-th video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}",
+    ".cc-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--mut);font-size:11px;font-weight:600;text-align:center;padding:8px;background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(127,147,165,.08) 10px 20px)}",
+    ".cc-ph .ico{color:var(--tc)}",
+    ".cc-bc{position:absolute;right:5px;bottom:5px;display:flex;gap:4px}",
+    ".cc-bi{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff}.cc-bi.facebook{background:var(--c-fb)}.cc-bi.instagram{background:linear-gradient(45deg,#f9a03c,#e1306c 55%,#8a3ab9)}.cc-bi.tiktok{background:#000}",
+    ".cc-pl{position:absolute;left:5px;bottom:5px;width:24px;height:24px;border-radius:50%;background:rgba(4,35,60,.78);color:#fff;display:flex;align-items:center;justify-content:center}",
+    ".cc-ct{position:absolute;right:5px;top:5px;background:rgba(4,35,60,.78);color:#fff;border-radius:20px;padding:2px 7px;font-size:11px;font-weight:700}",
+    ".cc-empty{font-size:12px;color:var(--mut);padding:6px 4px}",
+    /* dialog */
+    "#cc-modal{display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;padding:16px}#cc-modal.on{display:flex}",
+    ".cc-back{position:absolute;inset:0;background:rgba(3,24,38,.6);animation:fade .2s}",
+    ".cc-dlg{position:relative;background:var(--card);color:var(--ink);width:min(660px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:14px;box-shadow:0 16px 48px rgba(0,0,0,.4);animation:pop .28s cubic-bezier(.2,.7,.2,1)}",
+    ".cc-mh{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:20px 22px 12px}.cc-mh h2{margin:0;font-size:19px;line-height:1.3;overflow-wrap:anywhere}",
+    ".cc-x{border:0;background:none;cursor:pointer;font-size:24px;line-height:1;color:var(--mut);padding:0 4px;border-radius:6px}.cc-x:hover{color:var(--ink)}",
+    ".cc-mb{padding:0 22px 8px;display:flex;flex-direction:column;gap:16px}",
+    ".cc-mf{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px 18px;border-top:1px solid var(--line);margin-top:10px;position:sticky;bottom:0;background:var(--card)}.cc-mf .sp{margin-right:auto}",
+    ".btn.dng{color:var(--red)}.btn[disabled]{opacity:.6;cursor:default;transform:none;box-shadow:none}",
+    ".cc-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:20px;padding:3px 11px;background:var(--soft);color:var(--ink)}",
+    ".cc-badge.ty{color:var(--tc)}",
+    ".cc-f{display:flex;flex-direction:column;gap:6px}.cc-f>label,.cc-f>.lb{font-size:12px;font-weight:600;color:var(--mut)}",
+    ".cc-f .v{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}",
+    ".cc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
+    ".cc-emb{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}",
+    ".cc-emb iframe,.cc-emb video{display:block;width:100%;border:0}.cc-emb img{display:block;max-width:100%;max-height:440px;margin:0 auto}",
+    ".cc-emb.tall{max-width:340px}.cc-emb.tall iframe{height:600px}.cc-emb.wide iframe{aspect-ratio:16/9}",
+    ".cc-slides{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.cc-slide{flex:0 0 min(88%,360px);scroll-snap-align:start}.cc-sn{font-size:12px;color:var(--mut);margin-bottom:4px;font-weight:600}",
+    ".cc-lnk{font-size:12px;margin-top:3px}.cc-lnk a{color:var(--accent);font-weight:600;overflow-wrap:anywhere}",
+    ".cc-none{border:1px dashed var(--line);border-radius:10px;padding:14px;font-size:13px;color:var(--mut);background:var(--soft)}",
+    ".cc-ins{border-left:3px solid var(--red);background:var(--soft);border-radius:0 10px 10px 0;padding:12px 14px}",
+    "#cc-modal input[type=text],#cc-modal input[type=url],#cc-modal input[type=date],#cc-modal input[type=time],#cc-modal select,#cc-modal textarea{width:100%;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;transition:border-color .2s,box-shadow .2s}",
+    "#cc-modal textarea{min-height:92px;resize:vertical;line-height:1.5}#cc-modal textarea.sm{min-height:60px}",
+    "#cc-modal input:focus,#cc-modal select:focus,#cc-modal textarea:focus{border-color:var(--red);outline:0;box-shadow:0 0 0 3px rgba(236,31,39,.2)}",
+    ".cc-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cc-chk{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}",
+    ".cc-chk input{width:16px;height:16px;margin:0;accent-color:var(--red)}",
+    ".cc-err{color:var(--red);font-size:13px}.cc-hint{font-size:12px;color:var(--mut)}",
+    "@media(max-width:860px){.view.cc{min-height:calc(100dvh - 130px)}}",
+    "@media(max-width:640px){.cc-week{grid-template-columns:1fr;overflow:visible}.cc-col{min-height:0}.cc-card{max-width:320px}.cc-grid{grid-auto-rows:minmax(74px,1fr)}",
+    ".cc-day{padding:4px;gap:3px;flex-direction:row;flex-wrap:wrap;align-content:flex-start}.cc-n{width:auto}.cc-dow{padding:7px 2px;text-align:center;font-size:11px}.cc-chip .tm,.cc-chip .tt,.cc-chip .cc-dots{display:none}.cc-chip{width:auto;padding:2px 4px;display:inline-flex}.cc-2{grid-template-columns:1fr}}"
+  ].join("\n");
+  var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+
+  /* ---------- data ---------- */
+  var TYPES = { image: ["Image"], video: ["Video"], carousel: ["Carousel"] };
+  var CHS = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" };
+  /* custom icons: 24px grid, drawn with currentColor so they follow the theme */
+  var ICO = {
+    image: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><circle cx='8.5' cy='9.5' r='1.6'/><path d='M3.5 16.5l4.6-4.4a1.6 1.6 0 0 1 2.2 0l3.2 3.1 2.2-2a1.6 1.6 0 0 1 2.2 0l2.6 2.5'/>",
+    video: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><path d='M10 9.2v5.6a.6.6 0 0 0 .9.5l4.6-2.8a.6.6 0 0 0 0-1l-4.6-2.8a.6.6 0 0 0-.9.5z' fill='currentColor'/>",
+    carousel: "<rect x='7' y='4.5' width='10' height='15' rx='2.5'/><path d='M3.5 8.5v7M20.5 8.5v7'/>"
   };
-  function closeSb() { $("#sb").classList.remove("open"); $("#scrim").classList.remove("open"); }
-  function setCol(v) { document.body.classList.toggle("col", v); try { localStorage.setItem("xpm_col", v ? "1" : ""); } catch (e) {} }
-  $("#burger").onclick = function () { if (innerWidth > 860) setCol(false); else { $("#sb").classList.add("open"); $("#scrim").classList.add("open"); } };
-  $("#col").onclick = function () { if (innerWidth > 860) setCol(true); else closeSb(); };
-  $("#scrim").onclick = closeSb;
-  try { if (localStorage.getItem("xpm_col")) document.body.classList.add("col"); } catch (e) {}
+  function ico(t, sz) { sz = sz || 14; return "<svg class='ico' width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + ICO[t] + "</svg>"; }
+  var PLAY = "<svg width='14' height='14' viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M8 5.6v12.8a1 1 0 0 0 1.5.9l10.4-6.4a1 1 0 0 0 0-1.8L9.5 4.7A1 1 0 0 0 8 5.6z'/></svg>";
+  var WEEK_START = 1; /* 1 = Monday, 0 = Sunday */
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var posts = ls("xpm_cc_posts", []), TH = ls("xpm_cc_th", {}), tried = {}, view = ls("xpm_cc_view", "month"), cur = new Date(), status = "", statusErr = false, editing = null;
+  if (view !== "week") view = "month";
+  cur.setHours(0, 0, 0, 0);
 
-  /* ---------- page ---------- */
-  $("#main").innerHTML = "<div class='view'><div class='top'><div><h1>Content Calendar</h1></div></div></div>";
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  function parse(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function weekStart(d) { return addDays(d, -((d.getDay() - WEEK_START + 7) % 7)); }
+  function fmtTime(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); if (!m) return ""; var h = +m[1]; return (h % 12 || 12) + ":" + m[2] + " " + (h < 12 ? "AM" : "PM"); }
+  function longDate(s) { var d = parse(s); return d ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear() : ""; }
+  function newId() { return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function byId(id) { for (var i = 0; i < posts.length; i++) if (posts[i].id === id) return posts[i]; return null; }
+  function onDay(s) { return posts.filter(function (p) { return p.date === s; }).sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); }); }
+  function dots(p) { return "<span class='cc-dots'>" + (p.channels || []).map(function (c) { return "<span class='cc-dot " + c + "' title='" + CHS[c] + "'></span>"; }).join("") + "</span>"; }
+  function refsOf(s) { return String(s || "").split(/\s+/).filter(Boolean); } /* one link per slide for carousels: separate with a new line or space */
+
+  /* ---------- Google Sheet ---------- */
+  function apiGet() { return fetch(XPM.feed("source=calendar")).then(function (r) { return r.json(); }); }
+  function apiPost(body) { /* text/plain keeps this a simple request, so the browser skips the CORS preflight Apps Script cannot answer */
+    body.token = XPM.token();
+    return fetch(XPM.url(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  function count() { return posts.length + (posts.length === 1 ? " post" : " posts"); }
+  function load() {
+    setStatus("Syncing with Google Sheet…");
+    apiGet().then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      posts = r.posts || []; lset("xpm_cc_posts", posts);
+      setStatus(count() + " · synced with the Calendar tab");
+      render();
+    }).catch(function (e) {
+      setStatus("Couldn't load the Calendar tab (" + e.message + "). Showing the last saved copy. Redeploy Code.gs as a new version if you haven't yet.", true);
+    });
+  }
+  function setStatus(t, err) { status = t; statusErr = !!err; var el = $("#cc-st"); if (el) { el.textContent = t; el.className = "sub" + (err ? " err" : ""); } }
+
+  /* ---------- previews ---------- */
+  function platform(u) {
+    return /tiktok\.com/i.test(u) ? "TikTok" : /instagram\.com/i.test(u) ? "Instagram" : /facebook\.com|fb\.watch/i.test(u) ? "Facebook" : /youtube\.com|youtu\.be/i.test(u) ? "YouTube" : /vimeo\.com/i.test(u) ? "Vimeo" : /drive\.google\.com/i.test(u) ? "Google Drive" : "";
+  }
+  /* A picture the browser can load straight from the link, or "" when the platform doesn't give one out. */
+  function thumbSrc(u) {
+    var m;
+    if (/\.(jpe?g|png|gif|webp|avif|svg)(\?|#|$)/i.test(u)) return { k: "img", s: u };
+    if (/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u)) return { k: "vid", s: u + (u.indexOf("#") > -1 ? "" : "#t=0.5") };
+    if ((m = u.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) return { k: "img", s: "https://img.youtube.com/vi/" + m[1] + "/hqdefault.jpg" };
+    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]+)/))) return { k: "img", s: "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w640" };
+    if ((m = u.match(/vimeo\.com\/(?:[^?#]*\/)?(\d+)/))) return { k: "img", s: "https://vumbnail.com/" + m[1] + ".jpg" };
+    if (/tiktok\.com/i.test(u)) { /* TikTok's public oEmbed hands out a cover picture; asked once per link and remembered */
+      if (TH[u]) return { k: "img", s: TH[u] };
+      if (!tried[u] && TH[u] === undefined) {
+        tried[u] = 1;
+        fetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent(u)).then(function (r) { return r.json(); }).then(function (j) {
+          TH[u] = j && j.thumbnail_url ? j.thumbnail_url : ""; lset("xpm_cc_th", TH); if (TH[u] && view === "week") render();
+        }).catch(function () { TH[u] = ""; lset("xpm_cc_th", TH); });
+      }
+    }
+    return null;
+  }
+  function phHtml(ty, label) { return "<div class='cc-ph'>" + ico(ty, 30) + "<span>" + esc(label) + "</span></div>"; }
+  var BG = {
+    facebook: "<svg width='12' height='12' viewBox='0 0 24 24' fill='#fff' aria-hidden='true'><path d='M13.6 21v-7.3h2.5l.4-3h-2.9V8.9c0-.8.3-1.4 1.500-1.400h1.500V4.800c-.3 0-1.200-.1-2.200-.1-2.200 0-3.700 1.300-3.700 3.800v2.200H8.200v3h2.500V21z'/></svg>",
+    instagram: "<svg width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='#fff' stroke-width='2' aria-hidden='true'><rect x='4.500' y='4.500' width='15' height='15' rx='4.500'/><circle cx='12' cy='12' r='3.400'/><circle cx='16.600' cy='7.400' r='.6' fill='#fff'/></svg>",
+    tiktok: "<svg width='11' height='11' viewBox='0 0 24 24' fill='#fff' aria-hidden='true'><path d='M16.600 3h-3v12.300a2.700 2.700 0 1 1-2.700-2.700c.3 0 .6 0 .8.100V9.600a5.800 5.800 0 1 0 5 5.700V9.200c1.100.8 2.400 1.200 3.800 1.200V7.400c-2 0-3.900-1.700-3.900-4.400z'/></svg>"
+  };
+  function badges(p) { return "<span class='cc-bc'>" + (p.channels || []).map(function (c) { return "<span class='cc-bi " + c + "' title='" + CHS[c] + "'>" + BG[c] + "</span>"; }).join("") + "</span>"; }
+  function thumbHtml(p) {
+    var rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); }), ty = p.type, t = rs.length ? thumbSrc(rs[0]) : null, media = "";
+    var label = !rs.length ? "No reference yet" : (platform(rs[0]) || "Preview unavailable") + (platform(rs[0]) ? " · open to view" : "");
+    if (t && t.k === "img") media = "<img class='cc-img' loading='lazy' referrerpolicy='no-referrer' src='" + esc(t.s) + "' alt='' data-ty='" + ty + "' data-lb='" + esc(platform(rs[0]) || "Preview unavailable") + "'>";
+    else if (t && t.k === "vid") media = "<video class='cc-img' src='" + esc(t.s) + "' muted playsinline preload='metadata' data-ty='" + ty + "' data-lb='Preview unavailable'></video>";
+    else media = phHtml(ty, label);
+    return "<div class='cc-th'>" + media +
+      (ty === "carousel" && rs.length > 1 ? "<span class='cc-ct'>1/" + rs.length + "</span>" : "") +
+      (ty === "video" && media.indexOf("cc-ph") < 0 ? "<span class='cc-pl'>" + PLAY + "</span>" : "") + badges(p) + "</div>";
+  }
+  addEventListener("error", function (e) { /* a preview that fails to load falls back to the placeholder tile */
+    var t = e.target;
+    if (t && t.classList && t.classList.contains("cc-img")) { var th = t.parentNode, ty = t.getAttribute("data-ty") || "image", lb = t.getAttribute("data-lb") || "Preview unavailable"; t.outerHTML = phHtml(ty, lb); th.classList.remove("stack"); }
+  }, true);
+
+  /* ---------- embeds (full size, in the post dialog) ---------- */
+  function frame(src, cls) { return "<div class='cc-emb " + cls + "'><iframe src='" + esc(src) + "' loading='lazy' allowfullscreen allow='autoplay; encrypted-media; picture-in-picture; clipboard-write' referrerpolicy='strict-origin-when-cross-origin'></iframe></div>"; }
+  function embed(url) {
+    url = (url || "").trim();
+    if (!url) return "";
+    if (!/^https?:\/\//i.test(url)) return "<div class='cc-none'>" + esc(url) + "</div>";
+    var m, h = "";
+    if ((m = url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) h = frame("https://www.youtube.com/embed/" + m[1], /shorts/.test(url) ? "tall" : "wide");
+    else if ((m = url.match(/vimeo\.com\/(?:[^?#]*\/)?(\d+)/))) h = frame("https://player.vimeo.com/video/" + m[1], "wide");
+    else if ((m = url.match(/tiktok\.com\/[^?#]*video\/(\d+)/))) h = frame("https://www.tiktok.com/embed/v2/" + m[1], "tall");
+    else if ((m = url.match(/instagram\.com\/(p|reel|reels|tv)\/([\w-]+)/))) h = frame("https://www.instagram.com/" + (m[1] === "reels" ? "reel" : m[1]) + "/" + m[2] + "/embed", "tall");
+    else if (/facebook\.com|fb\.watch/i.test(url)) h = frame("https://www.facebook.com/plugins/video.php?show_text=false&href=" + encodeURIComponent(url), "wide");
+    else if ((m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]+)/))) h = frame("https://drive.google.com/file/d/" + m[1] + "/preview", "wide");
+    else if (/\.(jpe?g|png|gif|webp|avif|svg)(\?|#|$)/i.test(url)) h = "<div class='cc-emb'><img src='" + esc(url) + "' alt='Reference image'></div>";
+    else if (/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url)) h = "<div class='cc-emb'><video src='" + esc(url) + "' controls playsinline preload='metadata'></video></div>";
+    else h = "<div class='cc-none'>This link can't be previewed here. Use the link below to open it.</div>";
+    return h + "<div class='cc-lnk'><a href='" + esc(url) + "' target='_blank' rel='noopener noreferrer'>Open original ↗</a></div>";
+  }
+  function embedAll(p) {
+    var rs = refsOf(p.ref);
+    if (rs.length < 2) return embed(rs[0]);
+    return "<div class='cc-slides'>" + rs.map(function (u, i) { return "<div class='cc-slide'><div class='cc-sn'>" + (p.type === "carousel" ? "Slide " : "Reference ") + (i + 1) + " of " + rs.length + "</div>" + embed(u) + "</div>"; }).join("") + "</div>";
+  }
+
+  /* ---------- calendar views ---------- */
+  function chip(p) {
+    return "<button type='button' class='cc-chip t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><span class='ti'>" + ico(p.type, 13) + "</span>" +
+      (p.time ? "<span class='tm'>" + fmtTime(p.time).replace(" ", "").toLowerCase() + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + "</button>";
+  }
+  function monthHtml() {
+    var first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = weekStart(first), last = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
+    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = ymd(new Date()), h = "<div class='cc-grid'>";
+    for (var i = 0; i < 7; i++) h += "<div class='cc-dow'>" + DOW[(WEEK_START + i) % 7] + "</div>";
+    for (var n = 0; n < weeks * 7; n++) {
+      var d = addDays(start, n), s = ymd(d), ps = onDay(s), cls = "cc-day" + (d.getMonth() !== cur.getMonth() ? " out" : "") + (s === today ? " today" : "");
+      h += "<div class='" + cls + "' data-act='day' data-day='" + s + "' role='button' tabindex='0' aria-label='Add a post on " + longDate(s) + "'><div class='cc-n'>" + d.getDate() + "</div>";
+      ps.slice(0, 3).forEach(function (p) { h += chip(p); });
+      if (ps.length > 3) h += "<button type='button' class='cc-more' data-act='more' data-day='" + s + "'>+" + (ps.length - 3) + " more</button>";
+      h += "</div>";
+    }
+    return h + "</div>";
+  }
+  function weekHtml() {
+    var start = weekStart(cur), today = ymd(new Date()), h = "<div class='cc-week'>";
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(start, i), s = ymd(d), ps = onDay(s);
+      h += "<div class='cc-col" + (s === today ? " today" : "") + "'><div class='cc-ch'><div>" + DOW[d.getDay()] + "<span>" + MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + "</span></div><button type='button' data-act='day' data-day='" + s + "' aria-label='Add a post on " + longDate(s) + "'>+</button></div><div class='cc-cb' data-act='day' data-day='" + s + "'>";
+      if (!ps.length) h += "<div class='cc-empty'>Nothing scheduled</div>";
+      ps.forEach(function (p) {
+        h += "<button type='button' class='cc-card t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><div class='cc-cm'>" + ico(p.type, 14) + "<span>" + (fmtTime(p.time) || "No time") + "</span></div>" + thumbHtml(p) + "<div class='cc-nm'>" + esc(p.title || "Untitled post") + "</div></button>";
+      });
+      h += "</div></div>";
+    }
+    return h + "</div>";
+  }
+  function heading() {
+    if (view === "month") return MONTHS[cur.getMonth()] + " " + cur.getFullYear();
+    var a = weekStart(cur), b = addDays(a, 6);
+    return MONTHS[a.getMonth()].slice(0, 3) + " " + a.getDate() + (a.getFullYear() !== b.getFullYear() ? ", " + a.getFullYear() : "") + " – " + (a.getMonth() !== b.getMonth() ? MONTHS[b.getMonth()].slice(0, 3) + " " : "") + b.getDate() + ", " + b.getFullYear();
+  }
+  function render() {
+    $("#main").innerHTML = "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><p class='sub" + (statusErr ? " err" : "") + "' id='cc-st' style='margin-bottom:0'>" + esc(status) + "</p></div>" +
+      "<div class='cc-tools'><div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm' class='" + (view === "month" ? "on" : "") + "'>Month</button><button type='button' data-act='vw' class='" + (view === "week" ? "on" : "") + "'>Week</button></div>" +
+      "<div class='cc-nav'><button type='button' class='btn' data-act='prev' aria-label='Previous'>‹</button><button type='button' class='btn' data-act='today'>Today</button><button type='button' class='btn' data-act='next' aria-label='Next'>›</button></div>" +
+      "<button type='button' class='btn pri' data-act='new'>New post</button></div></div>" +
+      "<div class='cc-title'>" + heading() + "</div>" + (view === "month" ? monthHtml() : weekHtml()) + "</div>";
+  }
+  function step(dir) { cur = view === "month" ? new Date(cur.getFullYear(), cur.getMonth() + dir, 1) : addDays(cur, 7 * dir); }
+  function setView(v) { view = v; lset("xpm_cc_view", v); render(); }
+
+  $("#main").addEventListener("click", function (e) {
+    var el = e.target.closest("[data-act]"); if (!el) return;
+    var a = el.getAttribute("data-act");
+    if (a === "prev") { step(-1); render(); }
+    else if (a === "next") { step(1); render(); }
+    else if (a === "today") { cur = new Date(); cur.setHours(0, 0, 0, 0); render(); }
+    else if (a === "vm") setView("month");
+    else if (a === "vw") setView("week");
+    else if (a === "new") openForm(null, ymd(view === "week" ? weekStart(cur) : new Date()));
+    else if (a === "day") openForm(null, el.getAttribute("data-day"));
+    else if (a === "more") { cur = parse(el.getAttribute("data-day")); setView("week"); }
+    else if (a === "post") openPost(el.getAttribute("data-id"));
+  });
+  $("#main").addEventListener("keydown", function (e) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.getAttribute && e.target.getAttribute("data-act") === "day" && e.target.tagName === "DIV") { e.preventDefault(); openForm(null, e.target.getAttribute("data-day")); }
+  });
+
+  /* ---------- post dialog ---------- */
+  var modal = document.createElement("div"); modal.id = "cc-modal"; document.body.appendChild(modal);
+  function openModal(html) { modal.innerHTML = "<div class='cc-back' data-m='close'></div><div class='cc-dlg' role='dialog' aria-modal='true'>" + html + "</div>"; modal.className = "on"; document.body.style.overflow = "hidden"; var f = modal.querySelector("input[type=text],.cc-x"); if (f) f.focus(); }
+  function closeModal() { modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; }
+  addEventListener("keydown", function (e) { if (e.key === "Escape" && modal.className === "on") closeModal(); });
+
+  function openPost(id) {
+    var p = byId(id); if (!p) return;
+    editing = p;
+    var ty = TYPES[p.type], when = longDate(p.date) + (p.time ? " at " + fmtTime(p.time) : ""), hasRef = refsOf(p.ref).length > 0;
+    var chs = (p.channels || []).map(function (c) { return "<span class='cc-badge'><span class='cc-dot " + c + "'></span>" + CHS[c] + "</span>"; }).join("") || "<span class='cc-badge'>No channel set</span>";
+    var h = "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ty t-" + p.type + "'>" + ico(p.type, 14) + " " + ty[0] + "</span></div><h2>" + esc(p.title || "Untitled post") + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      "<div class='cc-f'><span class='lb'>Scheduled to post</span><div class='v'>" + esc(when) + (p.time ? "" : " (no time set)") + "</div></div>" +
+      "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chs + "</div></div>" +
+      "<div class='cc-f'><span class='lb'>Reference " + (p.type === "video" ? "video" : p.type === "carousel" ? "slides" : "image") + "</span>" +
+      (hasRef ? embedAll(p) : "<div class='cc-none'>No reference yet. Follow the instructions below.</div>") + "</div>" +
+      "<div class='cc-f'><span class='lb'>Caption</span>" + (p.caption ? "<div class='v'>" + esc(p.caption) + "</div><div><button type='button' class='btn' data-m='copy'>Copy caption</button></div>" : "<div class='cc-empty' style='padding:0'>No caption yet</div>") + "</div>" +
+      (p.notes || !hasRef ? "<div class='cc-f cc-ins'><span class='lb'>" + (hasRef ? "Notes" : "Instructions") + "</span>" + (p.notes ? "<div class='v'>" + esc(p.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No instructions added yet. Edit the post to add them.</div>") + "</div>" : "") +
+      "</div><div class='cc-mf'><button type='button' class='btn dng sp' data-m='del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='edit'>Edit post</button></div>";
+    openModal(h);
+  }
+
+  function openForm(p, date) {
+    editing = p;
+    var v = p || { date: date || ymd(new Date()), time: "09:00", title: "", type: "image", channels: ["facebook"], ref: "", caption: "", notes: "" };
+    var opts = Object.keys(TYPES).map(function (k) { return "<option value='" + k + "'" + (v.type === k ? " selected" : "") + ">" + TYPES[k][0] + "</option>"; }).join("");
+    var chk = Object.keys(CHS).map(function (k) { return "<label class='cc-chk'><input type='checkbox' name='ch' value='" + k + "'" + ((v.channels || []).indexOf(k) > -1 ? " checked" : "") + "> " + CHS[k] + "</label>"; }).join("");
+    var h = "<div class='cc-mh'><h2>" + (p ? "Edit post" : "New post") + "</h2><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      "<div class='cc-f'><label for='f-title'>Title</label><input type='text' id='f-title' value='" + esc(v.title) + "' placeholder='What is this post about?'></div>" +
+      "<div class='cc-2'><div class='cc-f'><label for='f-date'>Date to post</label><input type='date' id='f-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='f-time'>Time to post</label><input type='time' id='f-time' value='" + esc(v.time) + "'></div></div>" +
+      "<div class='cc-f'><label for='f-type'>Type</label><select id='f-type'>" + opts + "</select></div>" +
+      "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chk + "</div></div>" +
+      "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook, Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><span class='cc-hint'>For a carousel, put one link per slide on its own line.</span></div>" +
+      "<div class='cc-f'><label for='f-cap'>Caption</label><textarea id='f-cap'>" + esc(v.caption) + "</textarea></div>" +
+      "<div class='cc-f'><label for='f-notes'>Notes or instructions</label><textarea id='f-notes' placeholder='Shot list, look and feel, what to avoid…'>" + esc(v.notes) + "</textarea></div>" +
+      "<div class='cc-err' id='f-err' role='alert'></div></div>" +
+      "<div class='cc-mf'>" + (p ? "<button type='button' class='btn dng sp' data-m='del'>Delete</button>" : "") + "<button type='button' class='btn' data-m='" + (p ? "back" : "close") + "'>Cancel</button><button type='button' class='btn pri' data-m='save'>Save post</button></div>";
+    openModal(h);
+  }
+
+  function val(id) { return modal.querySelector(id).value; }
+  function save(btn) {
+    var err = modal.querySelector("#f-err"), date = val("#f-date");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = "Pick the date this post goes live."; return; }
+    var rs = refsOf(val("#f-ref"));
+    if (rs.some(function (u) { return !/^https?:\/\//i.test(u); })) { err.textContent = "Reference links must start with http:// or https://"; return; }
+    var chs = [].slice.call(modal.querySelectorAll("input[name=ch]:checked")).map(function (i) { return i.value; });
+    if (!chs.length) { err.textContent = "Choose at least one channel: Facebook, Instagram or TikTok."; return; }
+    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), caption: val("#f-cap"), notes: val("#f-notes") };
+    err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
+    apiPost({ action: "calendar_save", post: p }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      var i = posts.indexOf(byId(p.id)); if (i > -1) posts[i] = p; else posts.push(p);
+      lset("xpm_cc_posts", posts); cur = parse(p.date) || cur;
+      setStatus(count() + " · saved to the Calendar tab");
+      closeModal(); render();
+    }).catch(function (e) {
+      err.textContent = "Couldn't save to the Google Sheet: " + e.message; btn.disabled = false; btn.textContent = "Save post";
+    });
+  }
+  function del(btn) {
+    if (!editing || !confirm("Delete \"" + (editing.title || "Untitled post") + "\"? This removes its row from the Calendar tab.")) return;
+    var id = editing.id; btn.disabled = true; btn.textContent = "Deleting…";
+    apiPost({ action: "calendar_delete", id: id }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      posts = posts.filter(function (p) { return p.id !== id; }); lset("xpm_cc_posts", posts);
+      setStatus(count() + " · deleted from the Calendar tab");
+      closeModal(); render();
+    }).catch(function (e) { btn.disabled = false; btn.textContent = "Delete"; alert("Couldn't delete: " + e.message); });
+  }
+  modal.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-m]"); if (!el) return;
+    var a = el.getAttribute("data-m");
+    if (a === "close") closeModal();
+    else if (a === "edit") openForm(editing);
+    else if (a === "back") openPost(editing.id);
+    else if (a === "save") save(el);
+    else if (a === "del") del(el);
+    else if (a === "copy") {
+      var t = editing && editing.caption || "", done = function () { el.textContent = "Copied"; setTimeout(function () { el.textContent = "Copy caption"; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
+    }
+  });
+
+  /* ---------- start ---------- */
+  XPM.reentrant = true;
+  XPM.onLock(function () { posts = []; closeModal(); $("#main").innerHTML = ""; });
+  XPM.ready(function () { posts = ls("xpm_cc_posts", []); render(); load(); });
 })();

@@ -410,24 +410,9 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") document.querySelectorAll(".dd.open").forEach(function (d) { d.classList.remove("open"); }); });
 function setDates() { on("[data-f]", function (i) { i.value = S[i.dataset.f] || ""; }); }
 
-/* ---------- sidebar ---------- */
+/* ---------- sidebar: built by shell.js ---------- */
 var route = "home", tab = "acct", tsc = "all", sk = "d", sd = -1;
-function nav() {
-  var h = "<button class='nav' data-r='home'>Home</button><button class='nav' data-r='targets'>Targets</button><button class='nav' data-p='content-calendar.html'>Content Calendar</button>";
-  h += "<div class='grp'>Data</div><button class='nav' data-p='demand-heatmap.html'>Demand Heatmap</button>";
-  h += "<div class='grp'>Ad Channels</div>";
-  CH.forEach(function (c) { h += "<button class='nav' data-r='ch-" + c[0] + "'>" + c[1] + "</button>"; });
-  h += "<div class='grp'>Tools</div><button class='nav' data-p='ad-structure-editor.html'>Ad Structure Editor</button>";
-  $("#nav").innerHTML = h;
-  $("#sbf").innerHTML = "<button class='nav' data-r='integrations'>Integrations</button><button class='nav' data-r='settings'>Settings</button><button class='nav so' id='so'>Sign out</button>";
-  on(".nav", function (b) { if (b.id === "so") { b.onclick = signOut; return; } if (b.dataset.p) { b.onclick = function () { location.href = b.dataset.p; }; return; } b.classList.toggle("on", b.dataset.r === route); b.onclick = function () { location.hash = b.dataset.r; if (innerWidth <= 860) closeSb(); }; });
-}
-function closeSb() { $("#sb").classList.remove("open"); $("#scrim").classList.remove("open"); }
-function setCol(v) { document.body.classList.toggle("col", v); try { localStorage.setItem("xpm_col", v ? "1" : ""); } catch (e) {} }
-$("#burger").onclick = function () { if (innerWidth > 860) setCol(false); else { $("#sb").classList.add("open"); $("#scrim").classList.add("open"); } };
-$("#col").onclick = function () { if (innerWidth > 860) setCol(true); else closeSb(); };
-$("#scrim").onclick = closeSb;
-try { if (localStorage.getItem("xpm_col")) document.body.classList.add("col"); } catch (e) {}
+function nav() { XPM.nav(); }
 
 /* ---------- pages ---------- */
 function tools(ch) {
@@ -669,74 +654,21 @@ function sync(ch) {
 function setSy(ch) { afSy(); var s = $("#sy-" + ch); if (s) { s.textContent = syText(ch); if (s.classList.contains("sub")) s.classList.toggle("err", !!sy(ch).err); var fn = $("#fxn"); if (fn) fn.textContent = fxText(); var c = s.closest(".sync"); if (c) c.classList.toggle("err", !!sy(ch).err); } }
 
 /* ---------- start ---------- */
-/* ---------- login gate ----------
-   The app stays hidden until the Apps Script accepts the token (action=ping). Signing out clears the token
-   and the data cached in this browser. This guards the data feed, not the page source itself. */
-var locked = true, fails = 0, lockUntil = 0;
-function verify(url, token) {
-  var u = url + (url.indexOf("?") > -1 ? "&" : "?") + "action=ping&source=meta&t=" + Date.now() + "&token=" + encodeURIComponent(token);
-  return fetch(u).then(function (r) { return r.json(); }).then(function (j) {
-    if (!j || !j.ok) throw new Error(j && /token/i.test(j.error || "") ? "Incorrect token." : ((j && j.error) || "The script returned an error."));
-  }, function () { throw new Error("Could not reach the server. Check the web app URL and your connection."); });
-}
-/* Remember me: a ticked box keeps the session for 7 days. Unticked, the sign-in lasts until the tab or browser is closed. */
-var REM = 7 * DAYMS;
-function remOk() { try { return +localStorage.getItem("xpm_rem") > Date.now(); } catch (e) { return false; } }
-/* A sign-in also counts for 30 minutes after the app was last seen, so moving between pages or switching apps on a phone (which can clear the tab session) does not ask for the token again. */
-function seenOk() { try { return Date.now() - (+localStorage.getItem("xpm_seen") || 0) < 1800000; } catch (e) { return false; } }
-function touchSeen() { try { localStorage.setItem("xpm_seen", String(Date.now())); } catch (e) {} }
-function sessOk() { try { return !!sessionStorage.getItem("xpm_sess"); } catch (e) { return false; } }
-function setRem(on) { try { if (on) localStorage.setItem("xpm_rem", String(Date.now() + REM)); else localStorage.removeItem("xpm_rem"); sessionStorage.setItem("xpm_sess", "1"); } catch (e) {} }
-function unlock() {
-  locked = false; touchSeen(); document.body.classList.remove("locked"); $("#login").innerHTML = "";
-  render();
-  if (S.metaUrl && S.autoSync !== false) syncAll();
-}
-function signOut() {
-  S.metaToken = ""; rows = []; AFROWS = []; SY = {};
-  try { localStorage.removeItem("xpm_rows"); localStorage.removeItem("xpm_afrows"); localStorage.removeItem("xpm_sync"); } catch (e) {}
-  try { localStorage.removeItem("xpm_amp"); } catch (e) {}
-  try { localStorage.removeItem("xpm_rem"); localStorage.removeItem("xpm_seen"); sessionStorage.removeItem("xpm_sess"); } catch (e) {}
-  sv(); killCharts(); locked = true; $("#main").innerHTML = ""; $("#modal").innerHTML = "";
-  document.body.classList.add("locked"); showLogin("");
-}
-function showLogin(msg, busy) {
-  var needUrl = !S.metaUrl;
-  $("#login").innerHTML = "<form class='lg' id='lgf' autocomplete='off'><img class='logo l' src='xpress-logo.png' alt='Xpress'><img class='logo d' src='xpress-logo-dark.png' alt='Xpress'><h1>Xpress Marketing</h1><p>" + (busy ? "Checking access…" : "Enter your access token to continue.") + "</p>" +
-    (needUrl ? "<label>Apps Script web app URL<input type='text' id='lgu' placeholder='https://script.google.com/macros/s/.../exec' autocapitalize='off' spellcheck='false'></label>" : "") +
-    "<label>Access token<span class='pw'><input type='password' id='lgt' autocapitalize='off' spellcheck='false'" + (busy ? " disabled" : "") + "><button type='button' id='lgs'>Show</button></span></label>" +
-    "<label class='rm'><input type='checkbox' id='lgr'" + (S.remember === false ? "" : " checked") + (busy ? " disabled" : "") + "> Remember me for 7 days</label>" +
-    "<div class='err' id='lge' role='alert'>" + esc(msg || "") + "</div><button class='btn pri' type='submit' id='lgb'" + (busy ? " disabled" : "") + ">" + (busy ? "Checking…" : "Sign in") + "</button>" +
-    (needUrl ? "<p class='fine'>Saved on this device after you sign in.</p>" : "") + "</form>";
-  var t = $("#lgt"); if (t && !busy) t.focus();
-  $("#lgs").onclick = function () { var show = t.type === "password"; t.type = show ? "text" : "password"; this.textContent = show ? "Hide" : "Show"; };
-  $("#lgf").onsubmit = function (e) {
-    e.preventDefault();
-    var wait = Math.ceil((lockUntil - Date.now()) / 1000), url = needUrl ? $("#lgu").value.trim() : S.metaUrl, tok = t.value.trim(), er = $("#lge"), btn = $("#lgb");
-    if (wait > 0) { er.textContent = "Too many attempts. Try again in " + wait + "s."; return; }
-    if (needUrl && !/^https:\/\//.test(url)) { er.textContent = "Enter the https:// web app URL from Apps Script."; return; }
-    if (!tok) { er.textContent = "Enter the access token."; return; }
-    btn.disabled = true; btn.textContent = "Checking…"; er.textContent = "";
-    verify(url, tok).then(function () {
-      fails = 0; var rm = $("#lgr").checked; S.remember = rm; S.metaUrl = url; S.metaToken = tok; setRem(rm); sv(); unlock();
-    }, function (err) {
-      if (err.message === "Incorrect token." && ++fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; err = new Error("Too many attempts. Try again in 30s."); }
-      btn.disabled = false; btn.textContent = "Sign in"; er.textContent = err.message; t.value = ""; t.focus();
-    });
-  };
-}
+/* ---------- sign-in: handled by shell.js ----------
+   The shell shows the login, keeps the session and draws the sidebar. This page only starts when the shell says the person is signed in,
+   and clears its own data when they sign out. */
+var locked = true;
+XPM.reentrant = true;
+XPM.onLock(function (o) {
+  locked = true; S.metaToken = "";
+  if (o && o.wipe) { rows = []; AFROWS = []; SY = {}; }
+  sv(); killCharts(); $("#main").innerHTML = ""; $("#modal").innerHTML = "";
+});
 addEventListener("hashchange", function () { if (!locked) { render(); scrollTo(0, 0); } });
 applyTheme();
-if (S.metaUrl && S.metaToken && S.remember === undefined) setRem(true); /* logins saved before Remember me existed carry over for 7 days */
-if (S.metaUrl && S.metaToken && !remOk() && !sessOk() && !seenOk()) { S.metaToken = ""; sv(); showLogin(""); }
-else if (S.metaUrl && S.metaToken) {
-  /* open straight away; the token is re-checked quietly and only a rejected token returns to sign-in */
-  unlock();
-  verify(S.metaUrl, S.metaToken).then(null, function (err) {
-    if (err.message !== "Incorrect token.") return;
-    S.metaToken = ""; sv(); killCharts(); locked = true; $("#main").innerHTML = ""; $("#modal").innerHTML = ""; document.body.classList.add("locked"); showLogin(err.message);
-  });
-  setInterval(function () { if (!locked) touchSeen(); }, 30000); addEventListener("pagehide", touchSeen);
-} else showLogin("");
-if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
+XPM.ready(function () {
+  locked = false; S.metaUrl = XPM.url(); S.metaToken = XPM.token(); S.remember = XPM.remember();
+  render();
+  if (S.metaUrl && S.autoSync !== false) syncAll();
+});
 })();

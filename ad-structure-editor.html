@@ -44,27 +44,9 @@
 .xc-refs>b{display:block;font-size:10px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin-bottom:4px}
 .xc-ref{margin:3px 0}.xc-ref a{color:var(--accent)}
 </style>
-<script>/* apply the saved theme before first paint */
-try{var t=JSON.parse(localStorage.getItem("xpm_theme"));if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body class="locked">
-
-<div id="login" role="dialog" aria-label="Sign in"></div>
-
-<div class="bar">
-  <button class="ic" id="burger" type="button" aria-label="Open menu">☰</button>
-  <span class="brand"><img class="mark" src="xpress-icon.png" alt="Xpress"><span>Marketing</span></span>
-</div>
-
-<aside class="sb" id="sb" aria-label="Main menu">
-  <div class="sbh">
-    <a class="brand" href="index.html#home"><img class="logo l" src="xpress-logo.png" alt="Xpress"><img class="logo d" src="xpress-logo-dark.png" alt="Xpress"><span>Marketing</span></a>
-    <button class="ic" id="col" type="button" aria-label="Collapse sidebar">«</button>
-  </div>
-  <nav id="nav"></nav>
-  <div class="sbf" id="sbf"></div>
-</aside>
-<div class="scrim" id="scrim"></div>
+<script src="shell.js"></script>
 
 <div class="page"><div id="main"></div></div>
 

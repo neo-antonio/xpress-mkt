@@ -1,0 +1,194 @@
+/* Xpress Marketing: shared shell. One file for the sign-in gate, the sidebar and the saved theme, used by every page.
+   Load it first thing inside <body>, before the page's own script:  <script src="shell.js"></script>
+   A page needs only <div class="page"><div id="main"></div></div> and then talks to the shell through window.XPM:
+     XPM.ready(fn)       run fn once the person is signed in (straight away if they already are, again after a later sign-in)
+     XPM.onLock(fn)      run fn when the person signs out or the token is rejected; fn({wipe: true|false})
+     XPM.reentrant       set true when the page can run its ready callback again after signing back in (otherwise the page reloads)
+     XPM.url() / XPM.token() / XPM.feed("source=calendar")   the saved Apps Script connection
+     XPM.nav()           re-mark the active sidebar item (the shell also does this on every hash change)
+     XPM.wipeOnSignOut(["key"])   localStorage keys to clear when signing out
+     XPM.signOut()
+   To change the menu, edit CHANNELS and NAV below. That is the only place the sidebar is defined. */
+(function () {
+  "use strict";
+  var DAYMS = 864e5, REM = 7 * DAYMS, IDLE = 30 * 60 * 1000;
+
+  /* ---------- sidebar contents ----------
+     Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
+  var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
+  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Ad Channels"]
+    .concat(CHANNELS.map(function (c) { return ["index.html#ch-" + c[0], c[1], c[0]]; }))
+    .concat(["Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"]]);
+  var FOOT = [["index.html#integrations", "Integrations", "plug"], ["index.html#settings", "Settings", "gear"]];
+
+  /* ---------- icons: one 24px grid, 2px round stroke, drawn with currentColor so they follow the theme and the active (blue) state ---------- */
+  var ICONS = {
+    home: "<path d='M5.217 20.017v-7.4H2.75L12 3.983l9.25 8.633h-2.467v7.4H13.85v-5.55H10.15v5.55z'/>",
+    targets: "<path d='M5 21V3.90002C5 3.90002 5.875 3 8.5 3C11.125 3 12.875 4.8 15.5 4.8C18.125 4.8 19 3.9 19 3.9V14.7C19 14.7 18.125 15.6 15.5 15.6C12.875 15.6 11.125 13.8 8.5 13.8C5.875 13.8 5 14.7 5 14.7'/>",
+    /* ad channels are drawn from BRANDS below (rounded-square brand tiles) */
+    calendar: "<rect x='3.500' y='4.500' width='17' height='16' rx='3'/><path d='M3.500 9.500h17M8 2.500v4M16 2.500v4'/>",
+    structure: "<rect x='9' y='3' width='6' height='5' rx='1.500'/><rect x='3' y='16' width='6' height='5' rx='1.500'/><rect x='15' y='16' width='6' height='5' rx='1.500'/><path d='M12 8v4M6 16v-2.500a1.500 1.500 0 0 1 1.500-1.500h9a1.500 1.500 0 0 1 1.500 1.500V16'/>",
+    heatmap: "<path d='M5.7 15C4.03377 15.6353 3 16.5205 3 17.4997C3 19.4329 7.02944 21 12 21C16.9706 21 21 19.4329 21 17.4997C21 16.5205 19.9662 15.6353 18.3 15M12 9H12.01M18 9C18 13.0637 13.5 15 12 18C10.5 15 6 13.0637 6 9C6 5.68629 8.68629 3 12 3C15.3137 3 18 5.68629 18 9ZM13 9C13 9.55228 12.5523 10 12 10C11.4477 10 11 9.55228 11 9C11 8.44772 11.4477 8 12 8C12.5523 8 13 8.44772 13 9Z'/>",
+    plug: "<path d='M9 3v4M15 3v4'/><path d='M6 7h12v3.500a6 6 0 0 1-12 0z'/><path d='M12 16.500V21'/>",
+    gear: "<circle cx='12' cy='12' r='3'/><path d='M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z'/>",
+    signout: "<path d='M9.500 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h2.500'/><path d='M15 8l4 4-4 4M19 12H9.500'/>",
+    menu: "<path d='M4 7h16M4 12h16M4 17h10'/>",
+    collapse: "<rect x='3.500' y='4.500' width='17' height='15' rx='3'/><path d='M9.500 4.500v15M16 9.500l-2.500 2.500 2.500 2.500'/>"
+  };
+  /* ---------- ad channel icons: single-colour glyphs (black in light mode, white in dark mode and when active) on a rounded square: light gray in light mode, dark gray in dark mode, translucent white when active.
+     Meta, TikTok and Apple use the Simple Icons glyphs (simpleicons.org, CC0); Google Ads and AppLovin are your supplied SVGs; Pokkt is redrawn as a vector;
+     AppsFlyer uses appsflyer-light.png / appsflyer-dark.png next to this file, turned black or white with a CSS filter. ---------- */
+  var BRANDS = {
+    appsflyer: { g: "<image class='xi l' href='appsflyer-light.png' x='2' y='2' width='20' height='20' preserveAspectRatio='xMidYMid meet'/><image class='xi d' href='appsflyer-dark.png' x='2' y='2' width='20' height='20' preserveAspectRatio='xMidYMid meet'/>" },
+    google: { g: "<g transform='translate(2.500 3.500) scale(.0745)'><defs><mask id='xgm' maskUnits='userSpaceOnUse' x='-20' y='-20' width='300' height='300'><rect x='-20' y='-20' width='300' height='300' fill='#fff'/><path fill='#000' stroke='#000' stroke-width='16' d='M250.084224,166.401789 L165.092224,20.9055131 C153.210293,1.13172 127.619121,-6.05393517 106.600638,5.62496138 C85.582155,17.3038579 79.182155,42.4624786 91.0640861,63.1190303 L176.056086,208.632961 C187.938017,228.397927 213.52919,235.583582 234.547672,223.904686 C254.648086,212.225789 261.966155,186.175582 250.084224,166.419444 L250.084224,166.401789 Z'/></mask></defs><g mask='url(#xgm)'><path fill='currentColor' d='M5.888,166.405103 L90.88,20.9 C101.676138,27.2558621 156.115862,57.3844138 164.908138,63.1135172 L79.9161379,208.627448 C70.6206897,220.906621 -5.888,185.040138 5.888,166.396276 L5.888,166.405103 Z'/><ellipse fill='currentColor' cx='42.6637241' cy='187.924414' rx='42.6637241' ry='41.6044138'/></g><path fill='currentColor' d='M250.084224,166.401789 L165.092224,20.9055131 C153.210293,1.13172 127.619121,-6.05393517 106.600638,5.62496138 C85.582155,17.3038579 79.182155,42.4624786 91.0640861,63.1190303 L176.056086,208.632961 C187.938017,228.397927 213.52919,235.583582 234.547672,223.904686 C254.648086,212.225789 261.966155,186.175582 250.084224,166.419444 L250.084224,166.401789 Z'/></g>" },
+    meta: { s: 0.88, d: "M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z" },
+    tiktok: { s: 0.8, d: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" },
+    pokkt: { g: "<path d='M3 12.500v-2.500a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v.5M21 11.500V14a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-.5' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'/><path d='M10 9.300v5.400l4.600-2.700z' fill='currentColor'/>" },
+    apple: { s: 0.82, d: "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" },
+    applovin: { g: "<path fill='currentColor' fill-rule='evenodd' transform='scale(.046875)' d='M256 82.3C282.648 82.3 304.25 103.902 304.25 130.55C304.25 143.46 299.169 155.176 290.911 163.835L389.055 334.632C392.8 333.7 396.717 333.2 400.75 333.2C427.398 333.2 449 354.802 449 381.45C449 408.098 427.398 429.7 400.75 429.7C374.102 429.7 352.5 408.098 352.5 381.45C352.5 376.224 353.338 371.194 354.875 366.48C350.856 365.206 345.876 363.761 339.948 362.32C321.155 357.75 292.826 353.08 255.538 353.08C218.253 353.08 189.929 357.75 171.138 362.32C165.608 363.665 160.902 365.013 157.031 366.221C158.623 371.009 159.5 376.127 159.5 381.45C159.5 408.098 137.898 429.7 111.25 429.7C84.6022 429.7 63 408.098 63 381.45C63 354.802 84.6022 333.2 111.25 333.2C114.97 333.2 118.59 333.633 122.068 334.43L220.797 163.533C212.71 154.905 207.75 143.31 207.75 130.55C207.75 103.902 229.352 82.3 256 82.3ZM111.25 362.15C100.591 362.15 91.95 370.791 91.95 381.45C91.95 392.109 100.591 400.75 111.25 400.75C121.909 400.75 130.55 392.109 130.55 381.45C130.55 370.791 121.909 362.15 111.25 362.15ZM400.75 362.15C390.091 362.15 381.45 370.791 381.45 381.45C381.45 392.109 390.091 400.75 400.75 400.75C411.409 400.75 420.05 392.109 420.05 381.45C420.05 370.791 411.409 362.15 400.75 362.15ZM154.086 336.875C157.179 335.994 160.585 335.093 164.297 334.189C185.192 329.109 215.812 324.13 255.538 324.13C295.266 324.13 325.893 329.109 346.789 334.189C350.477 335.086 353.861 335.985 356.939 336.861L265.565 177.848C262.473 178.47 259.275 178.8 256 178.8C252.577 178.8 249.238 178.436 246.016 177.758L154.086 336.875ZM256 111.25C245.341 111.25 236.7 119.891 236.7 130.55C236.7 141.209 245.341 149.85 256 149.85C266.659 149.85 275.3 141.209 275.3 130.55C275.3 119.891 266.659 111.25 256 111.25Z'/>" }
+  };
+  var css = document.createElement("style");
+  css.textContent = ".nav svg.xb{width:22px;height:22px;margin:-3px}.xt{fill:#e3e5e9}:root[data-theme=dark] .xt{fill:#2b2e35}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .xt{fill:#2b2e35}}.nav.on .xt{fill:rgba(255,255,255,.22)!important}.xi{filter:brightness(0)}:root[data-theme=dark] .xi{filter:brightness(0) invert(1)}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .xi{filter:brightness(0) invert(1)}}.nav.on .xi{filter:brightness(0) invert(1)!important}.xi.d{display:none}:root[data-theme=dark] .xi.l{display:none}:root[data-theme=dark] .xi.d{display:inline}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .xi.l{display:none}:root:not([data-theme=light]) .xi.d{display:inline}}";
+  document.head.appendChild(css);
+  function brandIcon(b, sz, center) {
+    var inner = b.g || "<path fill='currentColor' transform='translate(" + (12 - 12 * b.s).toFixed(2) + " " + (12 - 12 * b.s).toFixed(2) + ") scale(" + b.s + ")' d='" + b.d + "'/>";
+    return "<svg class='xb'" + (center ? " style='display:block;margin:auto'" : "") + " width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' aria-hidden='true' focusable='false'><rect class='xt' x='.5' y='.5' width='23' height='23' rx='6'/><g transform='translate(12 12) scale(.74) translate(-12 -12)'>" + inner + "</g></svg>";
+  }
+  function icon(k, sz, center) {
+    sz = sz || 18;
+    if (BRANDS[k]) return brandIcon(BRANDS[k], sz, center);
+    return "<svg" + (center ? " style='display:block;margin:auto'" : "") + " width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'>" + (ICONS[k] || "") + "</svg>"; }
+
+  /* ---------- helpers ---------- */
+  function $(s) { return document.querySelector(s); }
+  function ls(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+  function prefs() { return ls("xpm_prefs", {}); }
+  function setPrefs(o) { var p = prefs(); Object.keys(o).forEach(function (k) { p[k] = o[k]; }); try { localStorage.setItem("xpm_prefs", JSON.stringify(p)); } catch (e) {} }
+  function url() { return prefs().metaUrl || ""; }
+  function token() { return prefs().metaToken || ""; }
+
+  /* the saved theme, before the first paint ("system" leaves the attribute off) */
+  try { var th = JSON.parse(localStorage.getItem("xpm_theme")); if (th === "light" || th === "dark") document.documentElement.setAttribute("data-theme", th); } catch (e) {}
+
+  /* ---------- public API ---------- */
+  var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th"], booted = false;
+  var XPM = window.XPM = {
+    locked: true,
+    reentrant: false,
+    url: url,
+    token: token,
+    remember: function () { return prefs().remember; },
+    feed: function (q) { var u = url(), t = token(); return u + (u.indexOf("?") > -1 ? "&" : "?") + q + (t ? "&token=" + encodeURIComponent(t) : ""); },
+    ready: function (fn) { readyFns.push(fn); if (!XPM.locked) fn(); },
+    onLock: function (fn) { lockFns.push(fn); },
+    wipeOnSignOut: function (keys) { wipeKeys = wipeKeys.concat(keys || []); },
+    nav: markActive,
+    signOut: signOut
+  };
+
+  /* ---------- session: Remember me keeps a sign-in for 7 days, otherwise it lasts until the tab closes.
+     A sign-in also counts for 30 minutes after the tool was last seen, so moving between pages or apps on a phone does not ask again. ---------- */
+  function remOk() { try { return +localStorage.getItem("xpm_rem") > Date.now(); } catch (e) { return false; } }
+  function seenOk() { try { return Date.now() - (+localStorage.getItem("xpm_seen") || 0) < IDLE; } catch (e) { return false; } }
+  function touchSeen() { try { localStorage.setItem("xpm_seen", String(Date.now())); } catch (e) {} }
+  function sessOk() { try { return !!sessionStorage.getItem("xpm_sess"); } catch (e) { return false; } }
+  function setRem(on) { try { if (on) localStorage.setItem("xpm_rem", String(Date.now() + REM)); else localStorage.removeItem("xpm_rem"); sessionStorage.setItem("xpm_sess", "1"); } catch (e) {} }
+
+  function verify(u, t) {
+    var q = u + (u.indexOf("?") > -1 ? "&" : "?") + "action=ping&source=meta&t=" + Date.now() + "&token=" + encodeURIComponent(t);
+    return fetch(q).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) throw new Error(j && /token/i.test(j.error || "") ? "Incorrect token." : ((j && j.error) || "The script returned an error."));
+    }, function () { throw new Error("Could not reach the server. Check the web app URL and your connection."); });
+  }
+
+  function unlock() {
+    XPM.locked = false; touchSeen(); document.body.classList.remove("locked"); $("#login").innerHTML = ""; markActive();
+    if (booted && !XPM.reentrant) { location.reload(); return; } /* a page that can't restart itself starts fresh after a later sign-in */
+    booted = true;
+    readyFns.slice().forEach(function (fn) { fn(); });
+  }
+  function lock(msg, wipe) {
+    XPM.locked = true;
+    lockFns.forEach(function (fn) { try { fn({ wipe: !!wipe }); } catch (e) {} });
+    var m = $("#main"), md = $("#modal"); if (m) m.innerHTML = ""; if (md) md.innerHTML = "";
+    document.body.classList.add("locked"); showLogin(msg || "");
+  }
+  function signOut() {
+    setPrefs({ metaToken: "" });
+    try { wipeKeys.concat(["xpm_rem", "xpm_seen"]).forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.removeItem("xpm_sess"); } catch (e) {}
+    lock("", true);
+  }
+
+  /* ---------- sign-in screen ---------- */
+  var fails = 0, lockUntil = 0;
+  function showLogin(msg, busy) {
+    var p = prefs(), needUrl = !p.metaUrl;
+    $("#login").innerHTML = "<form class='lg' id='lgf' autocomplete='off'><img class='logo l' src='xpress-logo.png' alt='Xpress'><img class='logo d' src='xpress-logo-dark.png' alt='Xpress'><h1>Xpress Marketing</h1><p>" + (busy ? "Checking access…" : "Enter your access token to continue.") + "</p>" +
+      (needUrl ? "<label>Apps Script web app URL<input type='text' id='lgu' placeholder='https://script.google.com/macros/s/.../exec' autocapitalize='off' spellcheck='false'></label>" : "") +
+      "<label>Access token<span class='pw'><input type='password' id='lgt' autocapitalize='off' spellcheck='false'" + (busy ? " disabled" : "") + "><button type='button' id='lgs'>Show</button></span></label>" +
+      "<label class='rm'><input type='checkbox' id='lgr'" + (p.remember === false ? "" : " checked") + (busy ? " disabled" : "") + "> Remember me for 7 days</label>" +
+      "<div class='err' id='lge' role='alert'>" + esc(msg || "") + "</div><button class='btn pri' type='submit' id='lgb'" + (busy ? " disabled" : "") + ">" + (busy ? "Checking…" : "Sign in") + "</button>" +
+      (needUrl ? "<p class='fine'>Saved on this device after you sign in.</p>" : "") + "</form>";
+    var t = $("#lgt"); if (t && !busy) t.focus();
+    $("#lgs").onclick = function () { var show = t.type === "password"; t.type = show ? "text" : "password"; this.textContent = show ? "Hide" : "Show"; };
+    $("#lgf").onsubmit = function (e) {
+      e.preventDefault();
+      var wait = Math.ceil((lockUntil - Date.now()) / 1000), u = needUrl ? $("#lgu").value.trim() : p.metaUrl, tok = t.value.trim(), er = $("#lge"), btn = $("#lgb");
+      if (wait > 0) { er.textContent = "Too many attempts. Try again in " + wait + "s."; return; }
+      if (needUrl && !/^https:\/\//.test(u)) { er.textContent = "Enter the https:// web app URL from Apps Script."; return; }
+      if (!tok) { er.textContent = "Enter the access token."; return; }
+      btn.disabled = true; btn.textContent = "Checking…"; er.textContent = "";
+      verify(u, tok).then(function () {
+        fails = 0; var rm = $("#lgr").checked; setPrefs({ remember: rm, metaUrl: u, metaToken: tok }); setRem(rm); unlock();
+      }, function (err) {
+        if (err.message === "Incorrect token." && ++fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; err = new Error("Too many attempts. Try again in 30s."); }
+        btn.disabled = false; btn.textContent = "Sign in"; er.textContent = err.message; t.value = ""; t.focus();
+      });
+    };
+  }
+
+  /* ---------- sidebar ---------- */
+  function link(href, label, ic) { return "<a class='nav' href='" + href + "'>" + icon(ic) + "<span>" + label + "</span></a>"; }
+  function activeHref() { var f = location.pathname.split("/").pop() || "index.html"; return f === "index.html" ? "index.html" + (location.hash || "#home") : f; }
+  function markActive() {
+    var a = activeHref();
+    [].forEach.call(document.querySelectorAll("#sb a.nav"), function (el) { el.classList.toggle("on", el.getAttribute("href") === a); });
+  }
+  function closeSb() { $("#sb").classList.remove("open"); $("#scrim").classList.remove("open"); }
+  function setCol(v) { document.body.classList.toggle("col", v); try { localStorage.setItem("xpm_col", v ? "1" : ""); } catch (e) {} }
+
+  function start() {
+    var b = document.body;
+    b.classList.add("locked");
+    b.insertAdjacentHTML("afterbegin",
+      "<div id='login' role='dialog' aria-label='Sign in'></div>" +
+      "<div class='bar'><button class='ic' id='burger' type='button' aria-label='Open menu'>" + icon("menu", 20, true) + "</button><span class='brand'><img class='mark' src='xpress-icon.png' alt='Xpress'><span>Marketing</span></span></div>" +
+      "<aside class='sb' id='sb' aria-label='Main menu'><div class='sbh'><a class='brand' href='index.html#home'><img class='logo l' src='xpress-logo.png' alt='Xpress'><img class='logo d' src='xpress-logo-dark.png' alt='Xpress'><span>Marketing</span></a><button class='ic' id='col' type='button' aria-label='Collapse sidebar'>" + icon("collapse", 20, true) + "</button></div><nav id='nav'></nav><div class='sbf' id='sbf'></div></aside>" +
+      "<div class='scrim' id='scrim'></div>");
+    $("#nav").innerHTML = NAV.map(function (n) { return typeof n === "string" ? "<div class='grp'>" + n + "</div>" : link(n[0], n[1], n[2]); }).join("");
+    $("#sbf").innerHTML = FOOT.map(function (n) { return link(n[0], n[1], n[2]); }).join("") + "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>";
+    $("#so").onclick = signOut;
+    $("#sb").addEventListener("click", function (e) { if (e.target.closest("a.nav") && innerWidth <= 860) closeSb(); });
+    $("#burger").onclick = function () { if (innerWidth > 860) setCol(false); else { $("#sb").classList.add("open"); $("#scrim").classList.add("open"); } };
+    $("#col").onclick = function () { if (innerWidth > 860) setCol(true); else closeSb(); };
+    $("#scrim").onclick = closeSb;
+    try { if (localStorage.getItem("xpm_col")) b.classList.add("col"); } catch (e) {}
+    addEventListener("hashchange", markActive);
+    markActive();
+
+    setInterval(function () { if (!XPM.locked) touchSeen(); }, 30000);
+    addEventListener("pagehide", function () { if (!XPM.locked) touchSeen(); });
+    if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
+
+    /* decide: open straight away, or ask for the token */
+    var p = prefs();
+    if (p.metaUrl && p.metaToken && p.remember === undefined) setRem(true); /* logins saved before Remember me existed carry over for 7 days */
+    if (p.metaUrl && p.metaToken && !remOk() && !sessOk() && !seenOk()) { setPrefs({ metaToken: "" }); showLogin(""); }
+    else if (p.metaUrl && p.metaToken) {
+      unlock(); /* the token is re-checked quietly; only a rejected token goes back to sign-in */
+      verify(p.metaUrl, p.metaToken).then(null, function (err) { if (err.message === "Incorrect token.") { setPrefs({ metaToken: "" }); lock(err.message, false); } });
+    } else showLogin("");
+  }
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();

@@ -113,6 +113,9 @@
     ".cc-fbf{position:absolute;left:0;top:0;width:500px;height:560px;border:0;transform-origin:0 0;pointer-events:none;background:#fff}",
     ".cc-emb{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}",
     ".cc-emb iframe,.cc-emb video{display:block;width:100%;border:0}.cc-emb img{display:block;max-width:100%;max-height:440px;margin:0 auto}",
+    ".cc-yt{position:relative;display:block;aspect-ratio:16/9;background:#000;overflow:hidden}.cc-emb.tall .cc-yt{aspect-ratio:9/16;max-height:600px}",
+    ".cc-yt img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;opacity:.92;transition:opacity .2s}.cc-yt:hover img{opacity:1}",
+    ".cc-ytp{position:absolute;left:50%;top:50%;width:68px;height:48px;margin:-24px 0 0 -34px;border-radius:14px;background:#e62117;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .15s}.cc-yt:hover .cc-ytp{transform:scale(1.08)}",
     ".cc-emb.fb{max-width:500px}.cc-emb.fb iframe{height:560px}.cc-emb.tall{max-width:340px}.cc-emb.tall iframe{height:600px}.cc-emb.wide iframe{aspect-ratio:16/9}",
     ".cc-slides{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.cc-slide{flex:0 0 min(88%,360px);scroll-snap-align:start}.cc-sn{font-size:12px;color:var(--mut);margin-bottom:4px;font-weight:600}",
     ".cc-lnk{font-size:12px;margin-top:3px}.cc-lnk a{color:var(--accent);font-weight:600;overflow-wrap:anywhere}",
@@ -350,12 +353,28 @@
     if (/fb\.watch|facebook\.com\/(?:[^?#]*\/)?videos?\/|facebook\.com\/watch|facebook\.com\/share\/v\//i.test(url)) return frame("https://www.facebook.com/plugins/video.php?show_text=false&href=" + u, "wide");
     return frame("https://www.facebook.com/plugins/post.php?show_text=true&width=500&href=" + u, "fb");
   }
+  /* YouTube: a thumbnail with a play button instead of an embedded player. YouTube's player shows "Error 153" unless the page has a
+     web address to identify itself with, which a page opened from your computer (file://), such as an exported calendar, doesn't.
+     On a hosted page the click swaps in the real player; otherwise the link opens the video on YouTube in a new tab. */
+  var PLAYBIG = "<svg width='26' height='26' viewBox='0 0 24 24' fill='#fff' aria-hidden='true'><path d='M8 5.6v12.8a1 1 0 0 0 1.5.9l10.4-6.4a1 1 0 0 0 0-1.8L9.5 4.7A1 1 0 0 0 8 5.6z'/></svg>";
+  function ytCard(id, tall) {
+    return "<div class='cc-emb " + (tall ? "tall" : "wide") + "'><a class='cc-yt' href='https://www.youtube.com/" + (tall ? "shorts/" : "watch?v=") + id + "' target='_blank' rel='noopener noreferrer' data-yt='" + id + "' title='Play'>" +
+      "<img src='https://i.ytimg.com/vi/" + id + "/hqdefault.jpg' alt='' loading='lazy' onerror=\"this.style.display='none'\"><span class='cc-ytp'>" + PLAYBIG + "</span></a></div>";
+  }
+  function ytPlay(a) { /* hosted page only: put the real player in place of the thumbnail */
+    if (!/^https?:$/.test(location.protocol)) return false;
+    var f = document.createElement("iframe");
+    f.src = "https://www.youtube.com/embed/" + a.getAttribute("data-yt") + "?autoplay=1&rel=0";
+    f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; clipboard-write; fullscreen"); f.setAttribute("allowfullscreen", "");
+    f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin"); f.title = "YouTube video";
+    a.parentNode.replaceChild(f, a); return true;
+  }
   function embed(url) {
     url = (url || "").trim();
     if (!url) return "";
     if (!/^https?:\/\//i.test(url)) return "<div class='cc-none'>" + esc(url) + "</div>";
     var m, h = "";
-    if ((m = url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) h = frame("https://www.youtube.com/embed/" + m[1], /shorts/.test(url) ? "tall" : "wide");
+    if ((m = url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) h = ytCard(m[1], /shorts/.test(url));
     else if ((m = url.match(/vimeo\.com\/(?:[^?#]*\/)?(\d+)/))) h = frame("https://player.vimeo.com/video/" + m[1], "wide");
     else if ((m = url.match(/tiktok\.com\/[^?#]*video\/(\d+)/))) h = frame("https://www.tiktok.com/embed/v2/" + m[1], "tall");
     else if ((m = url.match(/instagram\.com\/(p|reel|reels|tv)\/([\w-]+)/))) h = frame("https://www.instagram.com/" + (m[1] === "reels" ? "reel" : m[1]) + "/" + m[2] + "/embed", "tall");
@@ -493,6 +512,7 @@
 
   /* ---------- post dialog ---------- */
   var modal = document.createElement("div"); modal.id = "cc-modal"; document.body.appendChild(modal);
+  modal.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest(".cc-yt"); if (a && ytPlay(a)) e.preventDefault(); });
   function openModal(html) { modal.innerHTML = "<div class='cc-back' data-m='close'></div><div class='cc-dlg' role='dialog' aria-modal='true'>" + html + "</div>"; modal.className = "on"; document.body.style.overflow = "hidden"; var f = modal.querySelector("input[type=text],.cc-x"); if (f) f.focus(); }
   function closeModal() { discardUploads(); modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; editingEv = null; }
   addEventListener("keydown", function (e) { if (e.key === "Escape" && modal.className === "on") closeModal(); });
@@ -887,6 +907,7 @@
     "function open(k){var t=null,ts=document.querySelectorAll('template[data-k]');for(var i=0;i<ts.length;i++)if(ts[i].getAttribute('data-k')===k)t=ts[i];if(!t)return;slot.innerHTML='';slot.appendChild(t.content.cloneNode(true));m.className='on';document.body.style.overflow='hidden';var f=slot.querySelector('.cc-x');if(f)f.focus();}" +
     "function close(){m.className='';slot.innerHTML='';document.body.style.overflow='';}" +
     "document.addEventListener('click',function(e){var o=e.target.closest('[data-open]');if(o){open(o.getAttribute('data-open'));return;}if(e.target.closest('[data-x=close]')){close();return;}" +
+    "var y=e.target.closest('.cc-yt');if(y&&/^https?:$/.test(location.protocol)){e.preventDefault();var f=document.createElement('iframe');f.src='https://www.youtube.com/embed/'+y.getAttribute('data-yt')+'?autoplay=1&rel=0';f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');f.setAttribute('allowfullscreen','');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');y.parentNode.replaceChild(f,y);return;}" +
     "var c=e.target.closest('[data-copy]');if(c&&navigator.clipboard){navigator.clipboard.writeText(c.parentNode.previousElementSibling.textContent).then(function(){c.textContent='Copied';setTimeout(function(){c.textContent='Copy caption';},1500);});}});" +
     "document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});" +
     "var ws=document.querySelectorAll('.xs-v[data-w]'),wi=+(document.body.getAttribute('data-wi')||0),wl=document.getElementById('xs-wl'),wn=document.getElementById('xs-wn'),mv=document.querySelector('.xs-v[data-m]');" +

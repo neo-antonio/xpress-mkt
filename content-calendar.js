@@ -178,6 +178,7 @@
   function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
   function weekStart(d) { return addDays(d, -((d.getDay() - WEEK_START + 7) % 7)); }
   function fmtTime(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); if (!m) return ""; var h = +m[1]; return (h % 12 || 12) + ":" + m[2] + " " + (h < 12 ? "AM" : "PM"); }
+  function hourOnly(t) { var m = /^(\d{1,2}):/.exec(t || ""); if (!m) return ""; var h = +m[1]; return (h % 12 || 12) + (h < 12 ? "AM" : "PM"); }
   function longDate(s) { var d = parse(s); return d ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear() : ""; }
   function newId() { return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function byId(id) { for (var i = 0; i < posts.length; i++) if (posts[i].id === id) return posts[i]; return null; }
@@ -243,8 +244,12 @@
       }
     });
     out.sort(function (x, y) { return x.a - y.a || (y.b - y.a) - (x.b - x.a) || x.e.title.localeCompare(y.e.title); });
-    out.forEach(function (g) { var L = 0; while (lanes[L] && lanes[L].some(function (t) { return !(t.b < g.a || t.a > g.b); })) L++; (lanes[L] = lanes[L] || []).push(g); g.L = L; });
-    return { list: out, n: lanes.length };
+    var top = [0, 0, 0, 0, 0, 0, 0];
+    out.forEach(function (g) {
+      var L = 0; while (lanes[L] && lanes[L].some(function (t) { return !(t.b < g.a || t.a > g.b); })) L++; (lanes[L] = lanes[L] || []).push(g); g.L = L;
+      for (var c = g.a; c <= g.b; c++) top[c] = Math.max(top[c], L + 1);
+    });
+    return { list: out, n: lanes.length, top: top }; /* top[c] = lanes used on day c, so its posts can sit straight under them */
   }
   function barHtml(g, row) { return "<button type='button' class='cc-ev" + (g.cl ? " cl" : "") + (g.cr ? " cr" : "") + "' data-act='ev' data-id='" + esc(g.e.id) + "' style='grid-column:" + (g.a + 1) + " / " + (g.b + 2) + ";grid-row:" + row + "' title='" + esc(evTip(g.e, g.o)) + "'><span class='tt'>" + esc(evLabel(g.e, g.o)) + "</span></button>"; }
 
@@ -365,7 +370,7 @@
   function chip(p) {
     var st = stOf(p);
     return "<button type='button' class='cc-chip t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc((p.title || "Untitled post") + " · " + STAT[st]) + "'><span class='ti'>" + ico(p.type, 13) + "</span><span class='si s-" + st + "'>" + ico(st, 13) + "</span>" +
-      (p.time ? "<span class='tm'>" + fmtTime(p.time).replace(" ", "").toLowerCase() + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + "</button>";
+      (p.time ? "<span class='tm'>" + hourOnly(p.time) + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + "</button>";
   }
   function monthHtml(o) {
     o = o || {};
@@ -375,12 +380,12 @@
     h += "</div>";
     for (var w = 0; w < weeks; w++) {
       var days = []; for (i = 0; i < 7; i++) days.push(ymd(addDays(start, w * 7 + i)));
-      var sg = segs(days), pr = sg.n + 2, bg = "", fg = "";
+      var sg = segs(days), bg = "", fg = "";
       days.forEach(function (s, c) {
         var d = parse(s), ps = onDay(s), hs = holsOn(s), out = d.getMonth() !== cur.getMonth(), tc = (out ? " out" : "") + (s === today ? " today" : "");
         bg += "<div class='cc-day" + tc + (c === 6 ? " c7" : "") + (hs.some(function (x) { return x.kind !== "working"; }) ? " hd" : "") + "' style='grid-column:" + (c + 1) + ";grid-row:1 / -1' data-act='day' data-day='" + s + "' role='button' tabindex='0' aria-label='Add a post on " + longDate(s) + "'></div>";
         fg += "<div class='cc-dh" + tc + "' style='grid-column:" + (c + 1) + ";grid-row:1'><div class='cc-n'>" + d.getDate() + "</div>" + hs.map(function (x) { return holChip(x, s); }).join("") + "</div>";
-        fg += "<div class='cc-dp" + tc + "' style='grid-column:" + (c + 1) + ";grid-row:" + pr + "'>";
+        fg += "<div class='cc-dp" + tc + "' style='grid-column:" + (c + 1) + ";grid-row:" + (sg.top[c] + 2) + " / -1'>";
         ps.slice(0, o.st ? ps.length : 3).forEach(function (p) { fg += chip(p); });
         if (ps.length > 3 && !o.st) fg += "<button type='button' class='cc-more' data-act='more' data-day='" + s + "'>+" + (ps.length - 3) + " more</button>";
         fg += "</div>";
@@ -413,12 +418,12 @@
       days.forEach(function (s) { h += "<div class='cc-col" + (s === today ? " today" : "") + "'><div class='cc-ch" + (s === today ? " today" : "") + "'>" + head(s) + "</div><div class='cc-cb' data-act='day' data-day='" + s + "'>" + body(s, true) + "</div></div>"; });
       return h + "</div>";
     }
-    var sg = segs(days), pr = sg.n + 2, bg = "", fg = "";
+    var sg = segs(days), bg = "", fg = "";
     days.forEach(function (s, c) {
       var t = s === today ? " today" : "";
       bg += "<div class='cc-col" + t + "' style='grid-column:" + (c + 1) + ";grid-row:1 / -1'></div>";
       fg += "<div class='cc-ch" + t + "' style='grid-column:" + (c + 1) + ";grid-row:1'>" + head(s) + "</div>";
-      fg += "<div class='cc-cb' style='grid-column:" + (c + 1) + ";grid-row:" + pr + "'" + (o.st ? "" : " data-act='day' data-day='" + s + "'") + ">" + body(s, false) + "</div>";
+      fg += "<div class='cc-cb' style='grid-column:" + (c + 1) + ";grid-row:" + (sg.top[c] + 2) + " / -1'" + (o.st ? "" : " data-act='day' data-day='" + s + "'") + ">" + body(s, false) + "</div>";
     });
     sg.list.forEach(function (g) { fg += barHtml(g, g.L + 2); });
     return "<div class='cc-week' style='grid-template-rows:auto" + (sg.n ? " repeat(" + sg.n + ",auto)" : "") + " 1fr'>" + bg + fg + "</div>";

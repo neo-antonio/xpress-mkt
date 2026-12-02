@@ -16,14 +16,28 @@
     ".cc .sub.err{color:var(--red)}",
     ".cc-title{font-size:18px;font-weight:700;margin:20px 0 12px;letter-spacing:-.01em}",
     /* month */
-    ".cc-grid{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(118px,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}",
+    "#cc-body{flex:1;display:flex;flex-direction:column;min-height:0}",
+    /* each week is a 7-column grid: day backgrounds span every row, then the date row, one row per event lane, and the posts */
+    ".cc-grid{flex:1;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}",
+    ".cc-dows{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}",
     ".cc-dow{padding:9px 10px;font-size:12px;font-weight:600;color:var(--mut);background:var(--soft);border-bottom:1px solid var(--line)}",
-    ".cc-day{padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:4px;min-width:0;transition:background .2s}",
-    ".cc-day:nth-child(7n){border-right:0}.cc-day:hover{background:var(--soft)}.cc-day.out{opacity:.55}.cc-day.today{background:var(--soft);opacity:1}",
+    ".cc-wk{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:118px}",
+    ".cc-day{border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;min-width:0;transition:background .2s}",
+    ".cc-day.c7{border-right:0}.cc-wk:last-child .cc-day{border-bottom:0}.cc-day:hover{background:var(--soft)}.cc-day.today{background:var(--soft)}",
+    ".cc-dh,.cc-dp{position:relative;z-index:1;min-width:0;pointer-events:none}.cc-dh>*,.cc-dp>*{pointer-events:auto}",
+    ".cc-dh{padding:6px 6px 3px}.cc-dp{padding:3px 6px 6px;display:flex;flex-direction:column;gap:4px}",
+    ".cc-dh.out,.cc-dp.out{opacity:.55}",
     ".cc-n{font-size:12px;font-weight:600;color:var(--mut);align-self:flex-start;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;padding:0 4px}",
-    ".cc-day.today .cc-n{background:var(--red);color:#fff;font-weight:700}",
+    ".cc-dh.today .cc-n{background:var(--red);color:#fff;font-weight:700}",
     ".cc-chip{color:var(--ink);display:flex;align-items:center;gap:5px;width:100%;border:0;border-left:3px solid var(--tc);background:var(--soft);border-radius:5px;padding:3px 6px;cursor:pointer;text-align:left;font-size:12px;line-height:1.3;min-width:0}",
-    ".cc-day.today .cc-chip,.cc-day.out .cc-chip{background:var(--card)}.cc-chip:hover{box-shadow:0 1px 6px rgba(4,35,60,.2)}",
+    ".cc-dp.today .cc-chip,.cc-dp.out .cc-chip{background:var(--card)}.cc-chip:hover{box-shadow:0 1px 6px rgba(4,35,60,.2)}",
+    /* post status: to do (clock), ready (document with check), posted (circle with check) */
+    ".s-todo{--sc:var(--mut)}.s-ready{--sc:#d0841a}.s-posted{--sc:var(--good)}",
+    ".cc-chip .si{flex:none;display:inline-flex;color:var(--sc)}",
+    ".cc-stt{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:var(--sc);font-weight:600}",
+    ".cc-seg{display:inline-flex;gap:4px;background:var(--soft);border-radius:10px;padding:3px;flex-wrap:wrap}",
+    ".cc-seg button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600;font-size:13px;color:var(--mut)}",
+    ".cc-seg button .ico{color:var(--sc)}.cc-seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}.cc-seg button[disabled]{opacity:.6;cursor:default}",
     ".cc-chip .ti{flex:none;display:inline-flex;color:var(--tc)}.cc-chip .tm{flex:none;color:var(--mut);font-variant-numeric:tabular-nums}.cc-chip .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}",
     ".ico{flex:none;display:inline-block;vertical-align:-2px}",
     ".cc-dots{flex:none;display:inline-flex;gap:3px;margin-left:auto}.cc-dot{width:8px;height:8px;border-radius:50%}.cc-dot.facebook{background:var(--c-fb)}.cc-dot.instagram{background:var(--c-ig)}.cc-dot.tiktok{background:var(--ink)}",
@@ -33,23 +47,40 @@
     ".cc-tg{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;color:var(--mut);transition:background .2s,color .2s}",
     ".cc-tg i{width:9px;height:9px;border-radius:3px;border:1.5px solid currentColor;flex:none}.cc-tg.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}.cc-tg.on i{background:var(--k);border-color:var(--k)}",
     ".cc-tg[data-k=posts]{--k:var(--accent)}.cc-tg[data-k=events]{--k:#7c3aed}.cc-tg[data-k=holidays]{--k:var(--red)}",
-    ".e-launch{--ec:#7c3aed;--eo:#fff}.e-anniversary{--ec:#e0a526;--eo:#2d2000}.e-campaign{--ec:#0e8a8a;--eo:#fff}.e-other{--ec:#5b6b7a;--eo:#fff}",
-    ".cc-dh{display:flex;align-items:center;gap:4px;min-width:0}",
+    ".cc-dh{display:flex;align-items:center;gap:4px}",
     ".cc-hol{flex:1;min-width:0;border:0;background:none;padding:0 2px;cursor:pointer;font-size:11px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--red)}.cc-hol+.cc-hol{flex:none;max-width:40%}",
     ".cc-hol.h-special{color:#d07a12}.cc-hol.h-working{color:var(--mut)}.cc-hol:hover span{text-decoration:underline}",
     ".cc-day.hd{background:rgba(236,31,39,.05)}.cc-day.hd:hover{background:rgba(236,31,39,.09)}",
-    ".cc-ev{display:flex;align-items:center;gap:5px;width:100%;border:0;border-radius:5px;padding:3px 6px;cursor:pointer;text-align:left;font-size:12px;line-height:1.3;font-weight:600;min-width:0;background:var(--ec);color:var(--eo)}",
-    ".cc-ev .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-ev:hover{box-shadow:0 1px 6px rgba(4,35,60,.25)}",
+    /* events: one translucent bar that runs across the days it covers; square ends where it carries on into the previous or next week */
+    ".cc-ev{position:relative;z-index:2;display:flex;align-items:center;gap:5px;border:0;border-left:3px solid #7c3aed;border-radius:5px;padding:3px 7px;margin:1px 6px;cursor:pointer;text-align:left;font-size:12px;line-height:1.3;font-weight:600;min-width:0;background:color-mix(in srgb,color-mix(in srgb,#7c3aed 16%,var(--card)) 90%,transparent);color:#5b21b6;transition:background .15s}",
+    ".cc-ev:hover{background:color-mix(in srgb,color-mix(in srgb,#7c3aed 26%,var(--card)) 92%,transparent)}.cc-ev .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".cc-ev.cl{margin-left:0;border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;padding-left:9px}.cc-ev.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}",
+    ".cc-ev.cl .tt::before{content:'‹ ';opacity:.6}.cc-ev.cr .tt::after{content:' ›';opacity:.6}",
+    ":root[data-theme=dark] .cc-ev{color:#ddd0ff;background:color-mix(in srgb,color-mix(in srgb,#9b6bff 30%,var(--card)) 90%,transparent)}",
+    "@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .cc-ev{color:#ddd0ff;background:color-mix(in srgb,color-mix(in srgb,#9b6bff 30%,var(--card)) 90%,transparent)}}",
+    ".cc-week .cc-ev{margin:3px 8px}.cc-week .cc-ev.cl{margin-left:0}.cc-week .cc-ev.cr{margin-right:0}.cc-week.nar .cc-ev{margin:0}",
     ".cc-evs{display:flex;flex-direction:column;gap:5px}.cc-evs .cc-hol{flex:none;max-width:none;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;background:rgba(236,31,39,.08);font-size:12px;white-space:normal}",
     ".cc-evs .cc-hol.h-special{background:rgba(242,166,90,.16)}.cc-evs .cc-hol.h-working{background:var(--soft)}",
-    ".cc-badge.ev{background:var(--ec);color:var(--eo)}.cc-badge.h-regular{background:rgba(236,31,39,.12);color:var(--red)}.cc-badge.h-special{background:rgba(242,166,90,.2);color:#c06d0c}.cc-badge.h-working{color:var(--mut)}",
+    ".cc-badge.ev{background:rgba(124,58,237,.16);color:#7c3aed}.cc-badge.h-regular{background:rgba(236,31,39,.12);color:var(--red)}.cc-badge.h-special{background:rgba(242,166,90,.2);color:#c06d0c}.cc-badge.h-working{color:var(--mut)}",
     ".cc-hl{display:flex;flex-direction:column;gap:12px}.cc-hl>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px}.cc-hl b{display:block;font-size:15px;margin:6px 0 2px}",
+    /* content target (gear) */
+    ".cc-gear{display:inline-grid;place-items:center;width:38px;height:38px;padding:0}",
+    ".cc-th2{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:20px 0 12px}.cc-th2 .cc-title{margin:0}",
+    ".cc-goal{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:4px 12px 4px 10px;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)}.cc-goal:hover{border-color:var(--accent)}",
+    ".cc-goal .gb{width:70px;height:6px;border-radius:4px;background:var(--soft);overflow:hidden;display:block}.cc-goal .gb i{display:block;height:100%;background:var(--red);border-radius:4px}.cc-goal.ok .gb i{background:var(--good)}",
+    ".cc-goal small{color:var(--mut);font-weight:500}.cc-goal.none{color:var(--mut);border-style:dashed}",
+    ".cc-tgt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}",
+    "#cc-modal input[type=number]{width:100%;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}",
+    "@media(max-width:640px){.cc-tgt{grid-template-columns:1fr}}",
     /* week */
-    ".cc-week{flex:1;display:grid;grid-template-columns:repeat(7,minmax(168px,1fr));grid-template-rows:1fr;gap:10px;overflow-x:auto;padding-bottom:4px}",
-    ".cc-col{border:1px solid var(--line);border-radius:12px;background:var(--card);display:flex;flex-direction:column;min-width:0;min-height:420px}",
+    /* week: same layering, the column cards are backgrounds so an event bar can run across them */
+    ".cc-week{flex:1;display:grid;grid-template-columns:repeat(7,minmax(168px,1fr));gap:0 10px;overflow-x:auto;padding-bottom:4px}",
+    ".cc-col{border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0;min-height:420px}",
     ".cc-col.today{border-color:var(--red)}",
-    ".cc-ch{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px}",
-    ".cc-ch span{color:var(--mut);font-weight:500;margin-left:6px}.cc-col.today .cc-ch span{color:var(--red);font-weight:700}",
+    ".cc-week.nar .cc-col{display:flex;flex-direction:column;min-height:0}",
+    ".cc-ch{position:relative;z-index:1;margin:1px 1px 4px;display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px;min-width:0}",
+    ".cc-ch span{color:var(--mut);font-weight:500;margin-left:6px}.cc-ch.today span{color:var(--red);font-weight:700}",
+    ".cc-week:not(.nar) .cc-cb{position:relative;z-index:1;margin:0 1px 1px}",
     ".cc-ch button{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:var(--mut);padding:0 6px;border-radius:6px}.cc-ch button:hover{background:var(--soft);color:var(--ink)}",
     ".cc-cb{padding:8px;display:flex;flex-direction:column;gap:10px;flex:1;cursor:pointer}",
     ".cc-card{color:var(--ink);border:1px solid color-mix(in srgb,var(--tc) 28%,var(--line));border-radius:10px;cursor:pointer;background:color-mix(in srgb,var(--tc) 11%,var(--card));text-align:left;width:100%;aspect-ratio:1;display:flex;flex-direction:column;gap:6px;overflow:hidden;padding:8px;transition:box-shadow .2s,transform .15s}",
@@ -98,8 +129,11 @@
     ".cc-dl{min-width:0}.cc-dlt{display:inline-flex;align-items:center;gap:8px}.cc-dl .ddl{left:auto;right:0;min-width:250px}.cc-dl .ddb[disabled]{opacity:.6;cursor:default}",
     ".cc-dl .ddo{display:flex;align-items:center;gap:12px;padding:9px 10px}.cc-dl .ddo .ico{color:var(--accent)}.cc-dl .ddo span{display:flex;flex-direction:column;line-height:1.3}.cc-dl .ddo small{color:var(--mut);font-size:12px;font-weight:400}",
     "@media(max-width:860px){.view.cc{min-height:calc(100dvh - 130px)}}",
-    "@media(max-width:640px){.cc-week{grid-template-columns:1fr;overflow:visible}.cc-col{min-height:0}.cc-card{max-width:320px}.cc-grid{grid-auto-rows:minmax(74px,1fr)}",
-    ".cc-day{padding:4px;gap:3px;flex-direction:row;flex-wrap:wrap;align-content:flex-start}.cc-dh{width:100%}.cc-month .cc-hol span{display:none}.cc-month .cc-hol::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}.cc-month .cc-ev .tt{display:none}.cc-ev{width:auto;padding:3px 4px}.cc-show>span{display:none}.cc-n{width:auto}.cc-dow{padding:7px 2px;text-align:center;font-size:11px}.cc-chip .tm,.cc-chip .tt,.cc-chip .cc-dots{display:none}.cc-chip{width:auto;padding:2px 4px;display:inline-flex}.cc-2{grid-template-columns:1fr}}"
+    "@media(max-width:640px){.cc-week{grid-template-columns:1fr;row-gap:10px;overflow:visible}.cc-col{min-height:0}.cc-card{max-width:320px}.cc-wk{min-height:74px}",
+    ".cc-dh{padding:4px 3px 2px}.cc-dp{padding:2px 3px 4px;flex-direction:row;flex-wrap:wrap;align-content:flex-start;gap:3px}.cc-n{width:auto}.cc-dow{padding:7px 2px;text-align:center;font-size:11px}",
+    ".cc-month .cc-hol span{display:none}.cc-month .cc-hol::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}.cc-month .cc-hol .ico{display:none}",
+    ".cc-month .cc-ev{margin:1px 2px;padding:1px 4px;font-size:10px}.cc-month .cc-ev.cl{margin-left:0}.cc-month .cc-ev.cr{margin-right:0}",
+    ".cc-chip .tm,.cc-chip .tt,.cc-chip .cc-dots{display:none}.cc-chip{width:auto;padding:2px 4px;display:inline-flex}.cc-show>span{display:none}.cc-2{grid-template-columns:1fr}}"
   ].join("\n");
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
@@ -114,11 +148,11 @@
     dl: "<path d='M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14'/>",
     code: "<path d='M8 8l-4.5 4L8 16M16 8l4.5 4L16 16M13.5 5.5l-3 13'/>",
     doc: "<path d='M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M14 3v5h5M8.5 13h7M8.5 16.5h5'/>",
-    launch: "<path d='M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z'/>",
-    anniversary: "<path d='M4 20h16M5 20v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M5 16c2 1.2 3.5 1.2 5 0s3-1.2 5 0 3 1.2 4 0M12 12V8.5M12 5.2v.01'/>",
-    campaign: "<path d='M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1zM17 9a4 4 0 0 1 0 6'/>",
-    other: "<circle cx='12' cy='12' r='4.5'/>",
-    flag: "<path d='M5 21V4M5 4h11l-2 4 2 4H5'/>"
+    todo: "<circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3 2'/>",
+    ready: "<path d='M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M14 3v5h5M9 14.5l2 2 4-4'/>",
+    posted: "<circle cx='12' cy='12' r='8.5'/><path d='M8.5 12.2l2.4 2.4 4.6-4.8'/>",
+    flag: "<path d='M5 21V4M5 4h11l-2 4 2 4H5'/>",
+    gear: "<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/>"
   };
   function ico(t, sz) { sz = sz || 14; return "<svg class='ico' width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + ICO[t] + "</svg>"; }
   var PLAY = "<svg width='14' height='14' viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M8 5.6v12.8a1 1 0 0 0 1.5.9l10.4-6.4a1 1 0 0 0 0-1.8L9.5 4.7A1 1 0 0 0 8 5.6z'/></svg>";
@@ -126,9 +160,13 @@
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   /* events that are not posts (synced to the "Events" tab) and the Philippine holiday preset */
-  var ETYPES = { launch: "Product launch", anniversary: "Anniversary", campaign: "Campaign", other: "Other" };
+  var STAT = { todo: "To do", ready: "Ready", posted: "Posted" };
+  function stOf(p) { return STAT[p.status] ? p.status : "todo"; }
   var HKIND = { regular: "Regular holiday", special: "Special non-working day", working: "Special working day" };
   var events = ls("xpm_cc_events", []), evSync = true, show = Object.assign({ posts: 1, events: 1, holidays: 1 }, ls("xpm_cc_show", {})), editingEv = null;
+  /* content target per month (gear icon): {"2026-12": {total, facebook, instagram, tiktok}}. A month with none uses the latest earlier month's.
+     The Targets page reads it for "Content output vs calendar". */
+  var CT = ls("xpm_cc_target", {});
   var posts = ls("xpm_cc_posts", []), TH = ls("xpm_cc_th", {}), tried = {}, view = ls("xpm_cc_view", "month"), cur = new Date(), status = "", statusErr = false, editing = null;
   if (view !== "week") view = "month";
   cur.setHours(0, 0, 0, 0);
@@ -188,10 +226,27 @@
   }
   function evsOn(s) { return show.events ? events.filter(function (e) { return occ(e, s); }).sort(function (a, b) { return a.title.localeCompare(b.title); }) : []; }
   function ordinal(n) { var v = n % 100, x = ["th", "st", "nd", "rd"]; return n + (x[(v - 20) % 10] || x[v] || x[0]); }
-  function evLabel(e, s) { var t = e.title || "Untitled event", o = s ? occ(e, s) : ""; if (e.yearly && e.type === "anniversary" && o) { var k = +o.slice(0, 4) - +e.date.slice(0, 4); if (k > 0) t += " · " + ordinal(k); } return t; }
+  function evLabel(e, s) { var t = e.title || "Untitled event", o = s ? occ(e, s) : ""; if (e.yearly && /anniv/i.test(t) && o) { var k = +o.slice(0, 4) - +e.date.slice(0, 4); if (k > 0) t += " · " + ordinal(k); } return t; }
   function evById(id) { for (var i = 0; i < events.length; i++) if (events[i].id === id) return events[i]; return null; }
   function holChip(h, s) { return "<button type='button' class='cc-hol h-" + h.kind + "' data-act='hol' data-day='" + s + "' title='" + esc(h.name + " · " + HKIND[h.kind] + (h.expected ? " (expected)" : "")) + "'>" + ico("flag", 12) + "<span>" + esc(h.name) + "</span></button>"; }
-  function evChip(e, s) { return "<button type='button' class='cc-ev e-" + e.type + "' data-act='ev' data-id='" + esc(e.id) + "' data-day='" + s + "' title='" + esc(evLabel(e, s) + " · " + ETYPES[e.type]) + "'>" + ico(e.type, 13) + "<span class='tt'>" + esc(evLabel(e, s)) + "</span></button>"; }
+  function evEnd(e, o) { return ymd(addDays(parse(o), span(e))); }
+  function evTip(e, o) { return evLabel(e, o) + " · " + (span(e) ? longDate(o) + " to " + longDate(evEnd(e, o)) : longDate(o)); }
+  function evChip(e, s) { var o = occ(e, s); return "<button type='button' class='cc-ev' data-act='ev' data-id='" + esc(e.id) + "' title='" + esc(evTip(e, o)) + "'><span class='tt'>" + esc(evLabel(e, s)) + "</span></button>"; }
+  /* the bars for 7 consecutive days: each event becomes one piece per run of days, stacked into lanes so pieces never overlap */
+  function segs(days) {
+    var out = [], lanes = [];
+    if (show.events) events.forEach(function (e) {
+      for (var i = 0; i < days.length;) {
+        var o = occ(e, days[i]); if (!o) { i++; continue; }
+        var j = i; while (j + 1 < days.length && occ(e, days[j + 1]) === o) j++;
+        out.push({ e: e, a: i, b: j, o: o, cl: days[i] !== o, cr: evEnd(e, o) !== days[j] }); i = j + 1;
+      }
+    });
+    out.sort(function (x, y) { return x.a - y.a || (y.b - y.a) - (x.b - x.a) || x.e.title.localeCompare(y.e.title); });
+    out.forEach(function (g) { var L = 0; while (lanes[L] && lanes[L].some(function (t) { return !(t.b < g.a || t.a > g.b); })) L++; (lanes[L] = lanes[L] || []).push(g); g.L = L; });
+    return { list: out, n: lanes.length };
+  }
+  function barHtml(g, row) { return "<button type='button' class='cc-ev" + (g.cl ? " cl" : "") + (g.cr ? " cr" : "") + "' data-act='ev' data-id='" + esc(g.e.id) + "' style='grid-column:" + (g.a + 1) + " / " + (g.b + 2) + ";grid-row:" + row + "' title='" + esc(evTip(g.e, g.o)) + "'><span class='tt'>" + esc(evLabel(g.e, g.o)) + "</span></button>"; }
 
   /* ---------- Google Sheet ---------- */
   function apiGet() { return fetch(XPM.feed("source=calendar")).then(function (r) { return r.json(); }); }
@@ -308,38 +363,65 @@
 
   /* ---------- calendar views ---------- */
   function chip(p) {
-    return "<button type='button' class='cc-chip t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><span class='ti'>" + ico(p.type, 13) + "</span>" +
+    var st = stOf(p);
+    return "<button type='button' class='cc-chip t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc((p.title || "Untitled post") + " · " + STAT[st]) + "'><span class='ti'>" + ico(p.type, 13) + "</span><span class='si s-" + st + "'>" + ico(st, 13) + "</span>" +
       (p.time ? "<span class='tm'>" + fmtTime(p.time).replace(" ", "").toLowerCase() + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + "</button>";
   }
   function monthHtml(o) {
     o = o || {};
     var first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = weekStart(first), last = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
-    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-grid cc-month'>";
+    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-grid cc-month'><div class='cc-dows'>";
     for (var i = 0; i < 7; i++) h += "<div class='cc-dow'>" + DOW[(WEEK_START + i) % 7] + "</div>";
-    for (var n = 0; n < weeks * 7; n++) {
-      var d = addDays(start, n), s = ymd(d), ps = onDay(s), hs = holsOn(s), es = evsOn(s), cls = "cc-day" + (d.getMonth() !== cur.getMonth() ? " out" : "") + (s === today ? " today" : "") + (hs.some(function (x) { return x.kind !== "working"; }) ? " hd" : "");
-      h += "<div class='" + cls + "' data-act='day' data-day='" + s + "' role='button' tabindex='0' aria-label='Add a post on " + longDate(s) + "'><div class='cc-dh'><div class='cc-n'>" + d.getDate() + "</div>" + hs.map(function (x) { return holChip(x, s); }).join("") + "</div>";
-      es.forEach(function (e) { h += evChip(e, s); });
-      ps.slice(0, o.st ? ps.length : 3).forEach(function (p) { h += chip(p); });
-      if (ps.length > 3 && !o.st) h += "<button type='button' class='cc-more' data-act='more' data-day='" + s + "'>+" + (ps.length - 3) + " more</button>";
-      h += "</div>";
+    h += "</div>";
+    for (var w = 0; w < weeks; w++) {
+      var days = []; for (i = 0; i < 7; i++) days.push(ymd(addDays(start, w * 7 + i)));
+      var sg = segs(days), pr = sg.n + 2, bg = "", fg = "";
+      days.forEach(function (s, c) {
+        var d = parse(s), ps = onDay(s), hs = holsOn(s), out = d.getMonth() !== cur.getMonth(), tc = (out ? " out" : "") + (s === today ? " today" : "");
+        bg += "<div class='cc-day" + tc + (c === 6 ? " c7" : "") + (hs.some(function (x) { return x.kind !== "working"; }) ? " hd" : "") + "' style='grid-column:" + (c + 1) + ";grid-row:1 / -1' data-act='day' data-day='" + s + "' role='button' tabindex='0' aria-label='Add a post on " + longDate(s) + "'></div>";
+        fg += "<div class='cc-dh" + tc + "' style='grid-column:" + (c + 1) + ";grid-row:1'><div class='cc-n'>" + d.getDate() + "</div>" + hs.map(function (x) { return holChip(x, s); }).join("") + "</div>";
+        fg += "<div class='cc-dp" + tc + "' style='grid-column:" + (c + 1) + ";grid-row:" + pr + "'>";
+        ps.slice(0, o.st ? ps.length : 3).forEach(function (p) { fg += chip(p); });
+        if (ps.length > 3 && !o.st) fg += "<button type='button' class='cc-more' data-act='more' data-day='" + s + "'>+" + (ps.length - 3) + " more</button>";
+        fg += "</div>";
+      });
+      sg.list.forEach(function (g) { fg += barHtml(g, g.L + 2); });
+      h += "<div class='cc-wk' style='grid-template-rows:auto" + (sg.n ? " repeat(" + sg.n + ",auto)" : "") + " 1fr'>" + bg + fg + "</div>";
     }
     return h + "</div>";
   }
+  var narrow = window.matchMedia ? matchMedia("(max-width:640px)") : { matches: false };
+  if (narrow.addEventListener) narrow.addEventListener("change", function () { if ($("#cc-body") && view === "week") render(); });
+  function cardHtml(p, o) {
+    var st = stOf(p);
+    return "<button type='button' class='cc-card t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><div class='cc-cm'>" + ico(p.type, 14) + "<span>" + (fmtTime(p.time) || "No time") + "</span><span class='cc-stt s-" + st + "' title='" + STAT[st] + "'>" + ico(st, 14) + "</span></div>" + thumbHtml(p, o.emb) + "<div class='cc-nm'>" + esc(o.st ? clip(p.title || "Untitled post", 56) : (p.title || "Untitled post")) + "</div></button>";
+  }
   function weekHtml(o) {
     o = o || {};
-    var start = weekStart(cur), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-week'>";
-    for (var i = 0; i < 7; i++) {
-      var d = addDays(start, i), s = ymd(d), ps = onDay(s), hs = holsOn(s), es = evsOn(s);
-      h += "<div class='cc-col" + (s === today ? " today" : "") + "'><div class='cc-ch'><div>" + DOW[d.getDay()] + "<span>" + MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + "</span></div>" + (o.st ? "" : "<button type='button' data-act='day' data-day='" + s + "' aria-label='Add a post on " + longDate(s) + "'>+</button>") + "</div><div class='cc-cb'" + (o.st ? "" : " data-act='day' data-day='" + s + "'") + ">";
+    var start = weekStart(cur), today = o.st ? "" : ymd(new Date()), days = [], i;
+    for (i = 0; i < 7; i++) days.push(ymd(addDays(start, i)));
+    function head(s) { var d = parse(s); return "<div>" + DOW[d.getDay()] + "<span>" + MONTHS[d.getMonth()].slice(0, 3) + " " + d.getDate() + "</span></div>" + (o.st ? "" : "<button type='button' data-act='day' data-day='" + s + "' aria-label='Add a post on " + longDate(s) + "'>+</button>"); }
+    function body(s, withEv) {
+      var ps = onDay(s), hs = holsOn(s), es = withEv ? evsOn(s) : [], h = "";
       if (hs.length || es.length) h += "<div class='cc-evs'>" + hs.map(function (x) { return holChip(x, s); }).join("") + es.map(function (e) { return evChip(e, s); }).join("") + "</div>";
-      if (!ps.length && !hs.length && !es.length) h += "<div class='cc-empty'>Nothing scheduled</div>";
-      ps.forEach(function (p) {
-        h += "<button type='button' class='cc-card t-" + p.type + "' data-act='post' data-id='" + esc(p.id) + "' title='" + esc(p.title) + "'><div class='cc-cm'>" + ico(p.type, 14) + "<span>" + (fmtTime(p.time) || "No time") + "</span></div>" + thumbHtml(p, o.emb) + "<div class='cc-nm'>" + esc(o.st ? clip(p.title || "Untitled post", 56) : (p.title || "Untitled post")) + "</div></button>";
-      });
-      h += "</div></div>";
+      if (!ps.length && !hs.length && !(withEv ? es.length : evsOn(s).length)) h += "<div class='cc-empty'>Nothing scheduled</div>";
+      ps.forEach(function (p) { h += cardHtml(p, o); });
+      return h;
     }
-    return h + "</div>";
+    if (narrow.matches && !o.st) { /* phones: one column per day, so each day lists its own events */
+      var h = "<div class='cc-week nar'>";
+      days.forEach(function (s) { h += "<div class='cc-col" + (s === today ? " today" : "") + "'><div class='cc-ch" + (s === today ? " today" : "") + "'>" + head(s) + "</div><div class='cc-cb' data-act='day' data-day='" + s + "'>" + body(s, true) + "</div></div>"; });
+      return h + "</div>";
+    }
+    var sg = segs(days), pr = sg.n + 2, bg = "", fg = "";
+    days.forEach(function (s, c) {
+      var t = s === today ? " today" : "";
+      bg += "<div class='cc-col" + t + "' style='grid-column:" + (c + 1) + ";grid-row:1 / -1'></div>";
+      fg += "<div class='cc-ch" + t + "' style='grid-column:" + (c + 1) + ";grid-row:1'>" + head(s) + "</div>";
+      fg += "<div class='cc-cb' style='grid-column:" + (c + 1) + ";grid-row:" + pr + "'" + (o.st ? "" : " data-act='day' data-day='" + s + "'") + ">" + body(s, false) + "</div>";
+    });
+    sg.list.forEach(function (g) { fg += barHtml(g, g.L + 2); });
+    return "<div class='cc-week' style='grid-template-rows:auto" + (sg.n ? " repeat(" + sg.n + ",auto)" : "") + " 1fr'>" + bg + fg + "</div>";
   }
   function heading() {
     if (view === "month") return MONTHS[cur.getMonth()] + " " + cur.getFullYear();
@@ -351,13 +433,23 @@
     return "<div class='dd cc-dl' id='cc-dl'><button type='button' class='ddb' id='cc-dlb' data-act='dl' aria-haspopup='menu' aria-expanded='false'><span class='cc-dlt'>" + ico("dl", 16) + "<span id='cc-dll'>Download</span></span><i>▾</i></button><div class='ddl' role='menu'>" +
       it.map(function (x) { return "<button type='button' class='ddo' role='menuitem' data-act='xp' data-fmt='" + x[0] + "'>" + ico(x[1], 18) + "<span><b>" + x[2] + "</b><small>" + x[3] + "</small></span></button>"; }).join("") + "</div></div>";
   }
-  function render() {
-    $("#main").innerHTML = "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><p class='sub" + (statusErr ? " err" : "") + "' id='cc-st' style='margin-bottom:0'>" + esc(status) + "</p></div>" +
-      "<div class='cc-tools'><div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm' class='" + (view === "month" ? "on" : "") + "'>Month</button><button type='button' data-act='vw' class='" + (view === "week" ? "on" : "") + "'>Week</button></div>" +
+  /* The page frame (title, toolbar) is built once. Switching month or week, Month/Week and the Show filters only redraw the calendar body,
+     so nothing else reloads or replays its animation. */
+  function frameHtml() {
+    return "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><p class='sub" + (statusErr ? " err" : "") + "' id='cc-st' style='margin-bottom:0'>" + esc(status) + "</p></div>" +
+      "<div class='cc-tools'><div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm'>Month</button><button type='button' data-act='vw'>Week</button></div>" +
       "<div class='cc-nav'><button type='button' class='btn' data-act='prev' aria-label='Previous'>‹</button><button type='button' class='btn' data-act='today'>Today</button><button type='button' class='btn' data-act='next' aria-label='Next'>›</button></div>" +
-      "<div class='cc-show' role='group' aria-label='Show on the calendar'><span>Show</span>" + [["posts", "Posts"], ["events", "Events"], ["holidays", "PH holidays"]].map(function (x) { return "<button type='button' class='cc-tg" + (show[x[0]] ? " on" : "") + "' data-act='show' data-k='" + x[0] + "' aria-pressed='" + !!show[x[0]] + "'><i></i>" + x[1] + "</button>"; }).join("") + "</div>" +
+      "<div class='cc-show' role='group' aria-label='Show on the calendar'><span>Show</span>" + [["posts", "Posts"], ["events", "Events"], ["holidays", "PH holidays"]].map(function (x) { return "<button type='button' class='cc-tg' data-act='show' data-k='" + x[0] + "'><i></i>" + x[1] + "</button>"; }).join("") + "</div>" +
+      "<button type='button' class='btn cc-gear' data-act='cfg' aria-label='Content target' title='Content target'>" + ico("gear", 17) + "</button>" +
       dlHtml() + "<button type='button' class='btn' data-act='newev'>New event</button><button type='button' class='btn pri' data-act='new'>New post</button></div></div>" +
-      "<div class='cc-title'>" + heading() + "</div>" + (view === "month" ? monthHtml() : weekHtml()) + "</div>";
+      "<div class='cc-th2'><div class='cc-title' id='cc-ttl'></div><span id='cc-goal'></span></div><div id='cc-body'></div></div>";
+  }
+  function render() {
+    if (!$("#cc-body")) $("#main").innerHTML = frameHtml();
+    [].forEach.call(document.querySelectorAll("[data-act=vm],[data-act=vw]"), function (b) { b.className = (b.getAttribute("data-act") === "vm") === (view === "month") ? "on" : ""; });
+    [].forEach.call(document.querySelectorAll(".cc-tg"), function (b) { var on = !!show[b.getAttribute("data-k")]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    $("#cc-ttl").textContent = heading(); $("#cc-goal").innerHTML = goalHtml();
+    $("#cc-body").innerHTML = view === "month" ? monthHtml() : weekHtml();
     fitFb();
   }
   function step(dir) { cur = view === "month" ? new Date(cur.getFullYear(), cur.getMonth() + dir, 1) : addDays(cur, 7 * dir); }
@@ -377,6 +469,7 @@
     else if (a === "post") openPost(el.getAttribute("data-id"));
     else if (a === "ev") openEvent(el.getAttribute("data-id"));
     else if (a === "hol") openHoliday(el.getAttribute("data-day"));
+    else if (a === "cfg") openCfg();
     else if (a === "newev") openEventForm(null, ymd(view === "week" ? weekStart(cur) : new Date()));
     else if (a === "show") { var k = el.getAttribute("data-k"); show[k] = show[k] ? 0 : 1; lset("xpm_cc_show", show); render(); }
     else if (a === "dl") toggleDl();
@@ -398,6 +491,7 @@
     var ty = TYPES[p.type], when = longDate(p.date) + (p.time ? " at " + fmtTime(p.time) : ""), hasRef = refsOf(p.ref).length > 0;
     var chs = (p.channels || []).map(function (c) { return "<span class='cc-badge'><span class='cc-dot " + c + "'></span>" + CHS[c] + "</span>"; }).join("") || "<span class='cc-badge'>No channel set</span>";
     var h = "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ty t-" + p.type + "'>" + ico(p.type, 14) + " " + ty[0] + "</span></div><h2>" + esc(p.title || "Untitled post") + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      "<div class='cc-f'><span class='lb'>Status</span>" + segHtml(stOf(p)) + "</div>" +
       "<div class='cc-f'><span class='lb'>Scheduled to post</span><div class='v'>" + esc(when) + (p.time ? "" : " (no time set)") + "</div></div>" +
       "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chs + "</div></div>" +
       "<div class='cc-f'><span class='lb'>Reference " + (p.type === "video" ? "video" : p.type === "carousel" ? "slides" : "image") + "</span>" +
@@ -409,15 +503,29 @@
     openModal(h);
   }
 
+  function segHtml(cur) { return "<div class='cc-seg' role='group' aria-label='Status'>" + Object.keys(STAT).map(function (k) { return "<button type='button' class='s-" + k + (k === cur ? " on" : "") + "' data-m='st' data-st='" + k + "' aria-pressed='" + (k === cur) + "'>" + ico(k, 15) + STAT[k] + "</button>"; }).join("") + "</div>"; }
+  /* status buttons in the post dialog save straight away */
+  function setPostStatus(btn) {
+    var p = editing, st = btn.getAttribute("data-st"); if (!p || stOf(p) === st) return;
+    var q = Object.assign({}, p, { status: st }), all = modal.querySelectorAll(".cc-seg button");
+    [].forEach.call(all, function (b) { b.disabled = true; });
+    apiPost({ action: "calendar_save", post: q }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      var i = posts.indexOf(p); if (i > -1) posts[i] = q; editing = q; lset("xpm_cc_posts", posts);
+      [].forEach.call(all, function (b) { var on = b.getAttribute("data-st") === st; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.disabled = false; });
+      setStatus(count() + " · status saved"); render();
+    }).catch(function (e) { [].forEach.call(all, function (b) { b.disabled = false; }); alert("Couldn't save the status: " + e.message); });
+  }
   function openForm(p, date) {
     editing = p;
-    var v = p || { date: date || ymd(new Date()), time: "09:00", title: "", type: "image", channels: ["facebook"], ref: "", cover: "", caption: "", notes: "" };
+    var v = p || { date: date || ymd(new Date()), time: "09:00", title: "", type: "image", channels: ["facebook"], ref: "", cover: "", caption: "", notes: "", status: "todo" };
+    var stOpts = Object.keys(STAT).map(function (k) { return "<option value='" + k + "'" + (stOf(v) === k ? " selected" : "") + ">" + STAT[k] + "</option>"; }).join("");
     var opts = Object.keys(TYPES).map(function (k) { return "<option value='" + k + "'" + (v.type === k ? " selected" : "") + ">" + TYPES[k][0] + "</option>"; }).join("");
     var chk = Object.keys(CHS).map(function (k) { return "<label class='cc-chk'><input type='checkbox' name='ch' value='" + k + "'" + ((v.channels || []).indexOf(k) > -1 ? " checked" : "") + "> " + CHS[k] + "</label>"; }).join("");
     var h = "<div class='cc-mh'><h2>" + (p ? "Edit post" : "New post") + "</h2><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
       "<div class='cc-f'><label for='f-title'>Title</label><input type='text' id='f-title' value='" + esc(v.title) + "' placeholder='What is this post about?'></div>" +
       "<div class='cc-2'><div class='cc-f'><label for='f-date'>Date to post</label><input type='date' id='f-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='f-time'>Time to post</label><input type='time' id='f-time' value='" + esc(v.time) + "'></div></div>" +
-      "<div class='cc-f'><label for='f-type'>Type</label><select id='f-type'>" + opts + "</select></div>" +
+      "<div class='cc-2'><div class='cc-f'><label for='f-type'>Type</label><select id='f-type'>" + opts + "</select></div><div class='cc-f'><label for='f-status'>Status</label><select id='f-status'>" + stOpts + "</select></div></div>" +
       "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chk + "</div></div>" +
       "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook (photo, post, video or reel), Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><div class='cc-row'><button type='button' class='btn' data-m='up-ref'>Upload image</button><span class='cc-hint' id='f-up-ref'>Saved to the shared Drive folder. Pick several for a carousel.</span></div><input type='file' id='f-file-ref' class='cc-file' accept='image/*' multiple hidden><span class='cc-hint'>For a carousel, put one link per slide on its own line.</span></div>" +
       "<div class='cc-f' id='f-covw' style='display:none'><label for='f-cover'>Cover image (optional)</label><input type='text' id='f-cover' value='" + esc(v.cover) + "' placeholder='Image link, or upload one'><div class='cc-row'><button type='button' class='btn' data-m='up-cover'>Upload cover</button><span class='cc-hint' id='f-up-cover'>Used as the thumbnail for this post in the calendar.</span></div><input type='file' id='f-file-cover' class='cc-file' accept='image/*' hidden><div class='cc-pv' id='f-cov-pv'></div></div>" +
@@ -440,6 +548,41 @@
   }
   modal.addEventListener("input", function (e) { var id = e.target && e.target.id; if (id === "f-ref" || id === "f-cover") { fbVis(); if (id === "f-cover") covPv(); } });
 
+  /* ---------- content target ---------- */
+  function curYm() { return ymd(cur).slice(0, 7); }
+  function ymLabel(ym) { var a = ym.split("-"); return MONTHS[+a[1] - 1] + " " + a[0]; }
+  function tgtFor(ym) {
+    if (CT[ym]) return { t: CT[ym], from: ym };
+    var ks = Object.keys(CT).filter(function (k) { return k < ym; }).sort();
+    return ks.length ? { t: CT[ks[ks.length - 1]], from: ks[ks.length - 1] } : { t: null, from: null };
+  }
+  function monthPosts(ym) { return posts.filter(function (p) { return String(p.date || "").slice(0, 7) === ym; }); }
+  function goalHtml() {
+    var ym = curYm(), g = tgtFor(ym).t, ps = monthPosts(ym);
+    if (!g || !g.total) return "<button type='button' class='cc-goal none' data-act='cfg'>" + ico("gear", 13) + "Set a content target for " + MONTHS[+ym.slice(5) - 1] + "</button>";
+    var pct = ps.length / g.total * 100, chs = Object.keys(CHS).filter(function (c) { return g[c]; }).map(function (c) { return CHS[c] + " " + ps.filter(function (p) { return (p.channels || []).indexOf(c) > -1; }).length + "/" + g[c]; });
+    return "<button type='button' class='cc-goal" + (pct >= 100 ? " ok" : "") + "' data-act='cfg' title='Content target for " + ymLabel(ym) + ". Click to change.'><span>" + ps.length + " / " + g.total + " posts</span><span class='gb'><i style='width:" + Math.min(100, pct) + "%'></i></span><small>" + Math.round(pct) + "%" + (chs.length ? " · " + chs.join(" · ") : "") + "</small></button>";
+  }
+  function openCfg() {
+    var ym = curYm(), tf = tgtFor(ym), g = tf.t || {};
+    function inp(id, lb, v) { return "<div class='cc-f'><label for='" + id + "'>" + lb + "</label><input type='number' min='0' step='1' inputmode='numeric' id='" + id + "' value='" + (v ? v : "") + "' placeholder='No target'></div>"; }
+    var h = "<div class='cc-mh'><div><h2>Content target</h2><div class='cc-hint' style='margin-top:4px'>" + ymLabel(ym) + "</div></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      (tf.from && tf.from !== ym ? "<div class='cc-none'>Nothing saved for " + ymLabel(ym) + " yet, so " + ymLabel(tf.from) + "'s target is shown. Saving keeps it for " + ymLabel(ym) + ".</div>" : "") +
+      inp("t-total", "Posts this month (all channels)", g.total) +
+      "<div class='cc-f'><span class='lb'>By channel (optional)</span><div class='cc-tgt'>" + Object.keys(CHS).map(function (c) { return inp("t-" + c, CHS[c], g[c]); }).join("") + "</div><span class='cc-hint'>A post on two channels counts toward both.</span></div>" +
+      "<p class='cc-hint' style='margin:0'>Counts every post scheduled in the month. The Targets page shows it as \"Content output vs calendar\". Months without their own target use the last one set.</p>" +
+      "<div class='cc-err' id='t-err' role='alert'></div></div><div class='cc-mf'>" + (CT[ym] ? "<button type='button' class='btn dng sp' data-m='cfg-clear'>Clear " + MONTHS[+ym.slice(5) - 1] + "</button>" : "") + "<button type='button' class='btn' data-m='close'>Cancel</button><button type='button' class='btn pri' data-m='cfg-save'>Save target</button></div>";
+    openModal(h);
+    var f = modal.querySelector("#t-total"); if (f) f.focus();
+  }
+  function saveCfg() {
+    var ym = curYm(), o = {}, any = false;
+    ["total"].concat(Object.keys(CHS)).forEach(function (k) { var v = modal.querySelector("#t-" + k).value.trim(); if (v !== "" && +v > 0) { o[k] = Math.round(+v); any = true; } });
+    if (any && !o.total) { modal.querySelector("#t-err").textContent = "Add the total number of posts for the month."; return; }
+    if (any) CT[ym] = o; else delete CT[ym];
+    lset("xpm_cc_target", CT); closeModal(); render();
+  }
+
   /* ---------- events and holidays ---------- */
   function evWhen(e) {
     var a = longDate(e.date), n = span(e);
@@ -448,7 +591,7 @@
   function openEvent(id) {
     var e = evById(id); if (!e) return;
     editingEv = e;
-    var h = "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ev e-" + e.type + "'>" + ico(e.type, 14) + " " + ETYPES[e.type] + "</span></div><h2>" + esc(e.title || "Untitled event") + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+    var h = "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ev'>Event</span></div><h2>" + esc(e.title || "Untitled event") + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
       "<div class='cc-f'><span class='lb'>When</span><div class='v'>" + esc(evWhen(e)) + "</div></div>" +
       "<div class='cc-f'><span class='lb'>Notes</span>" + (e.notes ? "<div class='v'>" + esc(e.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No notes</div>") + "</div>" +
       "<p class='cc-hint' style='margin:0'>Events are dates to plan around. They are not posts, so they are not published anywhere.</p>" +
@@ -457,11 +600,9 @@
   }
   function openEventForm(e, date) {
     editingEv = e;
-    var v = e || { date: date || ymd(new Date()), end: "", title: "", type: "launch", yearly: false, notes: "" };
-    var opts = Object.keys(ETYPES).map(function (k) { return "<option value='" + k + "'" + (v.type === k ? " selected" : "") + ">" + ETYPES[k] + "</option>"; }).join("");
+    var v = e || { date: date || ymd(new Date()), end: "", title: "", yearly: false, notes: "" };
     var h = "<div class='cc-mh'><h2>" + (e ? "Edit event" : "New event") + "</h2><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
       "<div class='cc-f'><label for='e-title'>Title</label><input type='text' id='e-title' value='" + esc(v.title) + "' placeholder='e.g. Xpress app 2.0 launch, Company anniversary'></div>" +
-      "<div class='cc-f'><label for='e-type'>Type</label><select id='e-type'>" + opts + "</select></div>" +
       "<div class='cc-2'><div class='cc-f'><label for='e-date'>Date</label><input type='date' id='e-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='e-end'>End date (optional)</label><input type='date' id='e-end' value='" + esc(v.end || "") + "'></div></div>" +
       "<div class='cc-row'><label class='cc-chk'><input type='checkbox' id='e-yearly'" + (v.yearly ? " checked" : "") + "> Repeats every year</label></div>" +
       "<div class='cc-f'><label for='e-notes'>Notes</label><textarea id='e-notes' placeholder='What it is, who owns it, content to prepare…'>" + esc(v.notes) + "</textarea></div>" +
@@ -469,15 +610,13 @@
       "<div class='cc-mf'>" + (e ? "<button type='button' class='btn dng sp' data-m='ev-del'>Delete</button>" : "") + "<button type='button' class='btn' data-m='" + (e ? "ev-back" : "close") + "'>Cancel</button><button type='button' class='btn pri' data-m='ev-save'>Save event</button></div>";
     openModal(h);
   }
-  modal.addEventListener("change", function (ev) { /* anniversaries come back every year */
-    if (ev.target && ev.target.id === "e-type" && ev.target.value === "anniversary") { var y = modal.querySelector("#e-yearly"); if (y) y.checked = true; }
-  });
+
   function evFail(m) { return /unknown action/i.test(m) ? "The Apps Script doesn't know about events yet. Redeploy Code.gs as a new version." : m; }
   function saveEvent(btn) {
     var err = modal.querySelector("#e-err"), date = val("#e-date"), end = val("#e-end");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = "Pick the date of the event."; return; }
     if (end && end < date) { err.textContent = "The end date is before the start date."; return; }
-    var e = { id: editingEv ? editingEv.id : "e" + newId().slice(1), date: date, end: end > date ? end : "", title: val("#e-title").trim() || "Untitled event", type: val("#e-type"), yearly: modal.querySelector("#e-yearly").checked, notes: val("#e-notes") };
+    var e = { id: editingEv ? editingEv.id : "e" + newId().slice(1), date: date, end: end > date ? end : "", title: val("#e-title").trim() || "Untitled event", yearly: modal.querySelector("#e-yearly").checked, notes: val("#e-notes") };
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     apiPost({ action: "event_save", event: e }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
@@ -570,7 +709,7 @@
     if (cv && !/^https?:\/\//i.test(cv)) { err.textContent = "The cover image link must start with http:// or https://"; return; }
     var chs = [].slice.call(modal.querySelectorAll("input[name=ch]:checked")).map(function (i) { return i.value; });
     if (!chs.length) { err.textContent = "Choose at least one channel: Facebook, Instagram or TikTok."; return; }
-    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), cover: cv, caption: val("#f-cap"), notes: val("#f-notes") };
+    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), cover: cv, caption: val("#f-cap"), notes: val("#f-notes"), status: val("#f-status") };
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     apiPost({ action: "calendar_save", post: p }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
@@ -601,6 +740,9 @@
     else if (a === "up-ref" || a === "up-cover") { var fi = modal.querySelector("#f-file-" + a.slice(3)); if (fi) fi.click(); }
     else if (a === "save") save(el);
     else if (a === "ev-save") saveEvent(el);
+    else if (a === "st") setPostStatus(el);
+    else if (a === "cfg-save") saveCfg();
+    else if (a === "cfg-clear") { delete CT[curYm()]; lset("xpm_cc_target", CT); closeModal(); render(); }
     else if (a === "ev-del") delEvent(el);
     else if (a === "ev-edit") openEventForm(editingEv);
     else if (a === "ev-back") openEvent(editingEv.id);
@@ -617,7 +759,7 @@
      or drawn into an off-screen frame and rasterised. PNG and PDF load html2canvas / jsPDF from cdnjs the first time they are used. */
   var LIBS = { html2canvas: "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js", jspdf: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" };
   var LIBOK = { html2canvas: function () { return window.html2canvas; }, jspdf: function () { return window.jspdf; } }, libP = {};
-  var exporting = false, LOGO = "xpress-logo.png", SHEET_W = 1400;
+  var exporting = false, LOGO = "icon/xpress-logo.png", SHEET_W = 1400;
   var FONTS = "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap\" rel=\"stylesheet\">";
 
   function mix(a, b, t) { function h(x, i) { return parseInt(x.substr(1 + 2 * i, 2), 16); } var o = "#"; for (var i = 0; i < 3; i++) { var v = Math.round(h(a, i) * t + h(b, i) * (1 - t)); o += (v < 16 ? "0" : "") + v.toString(16); } return o; }
@@ -637,7 +779,7 @@
     ".xsheet *{cursor:default!important}.xsheet .cc-card,.xsheet .cc-day,.xsheet .cc-chip{transition:none;transform:none!important;box-shadow:none!important}",
     ".xsheet .cc-grid{flex:none}.xsheet .cc-week{flex:none;overflow:visible}.xsheet .cc-col{min-height:260px}",
     ".xsheet .cc-chip{align-items:flex-start;line-height:1.35}.xsheet .cc-chip .tt,.xsheet .cc-nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.xsheet .cc-dots{margin-top:3px}.xsheet .cc-chip .ti{margin-top:1px}",
-    ".xsheet .cc-hol,.xsheet .cc-ev .tt{white-space:normal;overflow:visible}.xsheet .cc-hol{display:flex;gap:4px;align-items:flex-start}.xsheet .cc-dh{align-items:flex-start}",
+    ".xsheet .cc-ev{background:#ede6fd}.xsheet .cc-dp.today .cc-chip{background:var(--soft)}.xsheet .cc-hol,.xsheet .cc-ev .tt{white-space:normal;overflow:visible}.xsheet .cc-hol{display:flex;gap:4px;align-items:flex-start}.xsheet .cc-dh{align-items:flex-start}",
     ".xsheet .cc-nm{line-height:1.3}.xsheet .cc-ph{background:var(--soft)}.xsheet .cc-bg{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}",
     Object.keys(TCOL).map(function (k) { return ".xsheet .cc-card.t-" + k + "{background:" + mix(TCOL[k], "#ffffff", .11) + ";border-color:" + mix(TCOL[k], "#dde3e9", .28) + "}"; }).join(""),
     "@media print{html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:landscape;margin:8mm}.xsheet{width:auto!important;padding:0!important}}"
@@ -677,7 +819,8 @@
       .replace(/<button type='button'/g, "<div").replace(/<\/button>/g, "</div>");
     var legend = (show.posts ? Object.keys(TYPES).map(function (k) { return "<span class='xs-l t-" + k + "'>" + ico(k, 15) + TYPES[k][0] + "</span>"; }).join("") +
       Object.keys(CHS).map(function (k) { return "<span class='xs-l'><span class='cc-dot " + k + "'></span>" + CHS[k] + "</span>"; }).join("") : "") +
-      (show.events ? Object.keys(ETYPES).map(function (k) { return "<span class='xs-l e-" + k + "' style='color:var(--ec)'>" + ico(k, 15) + "<span style='color:var(--mut)'>" + ETYPES[k] + "</span></span>"; }).join("") : "") +
+      (show.posts ? Object.keys(STAT).map(function (k) { return "<span class='xs-l s-" + k + "' style='color:var(--sc)'>" + ico(k, 15) + "<span style='color:var(--mut)'>" + STAT[k] + "</span></span>"; }).join("") : "") +
+      (show.events ? "<span class='xs-l'><span class='cc-ev' style='margin:0;padding:1px 10px'>&nbsp;</span>Event</span>" : "") +
       (show.holidays ? "<span class='xs-l' style='color:var(--red)'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Regular holiday</span></span><span class='xs-l' style='color:#d07a12'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Special non-working day</span></span>" : "");
     var r0 = rangeDays(), ne = 0; if (show.events) for (var dd = parse(r0[0]); ymd(dd) <= r0[1]; dd = addDays(dd, 1)) ne += evsOn(ymd(dd)).filter(function (e) { return occ(e, ymd(dd)) === ymd(dd); }).length;
     var sheet = "<div class='xsheet cc'><div class='xs-h'><div><h1>Content Calendar</h1><div class='xs-s'>" + esc(heading() + ", " + n + (n === 1 ? " post" : " posts") + (ne ? ", " + ne + (ne === 1 ? " event" : " events") : "")) + "</div></div>" +

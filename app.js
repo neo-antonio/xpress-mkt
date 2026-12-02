@@ -8,8 +8,8 @@
 var CH = [["google","Google Ads"],["meta","Meta Ads"],["tiktok","TikTok Ads"],["pokkt","Pokkt"],["applovin","AppLovin"],["apple","Apple Ads"]];
 var DT = [["appsflyer","AppsFlyer"],["amplitude","Amplitude"],["databricks","Databricks"],["segment","Segment"]];
 var NAME = {}; CH.concat(DT).forEach(function (x) { NAME[x[0]] = x[1]; }); NAME.webengage = "WebEngage"; NAME.calendar = "Content Calendar";
-/* Targets. MAIN is the one goal for every account combined: a conversion (installs, registrations or activations), a monthly volume and a cost per conversion.
-   KR are the rows of the per-channel target table; each channel's targets live in TC[channel][key] (also used by that channel's own page). */
+/* Targets. Each month has a main goal for every account combined (a conversion: installs, registrations or activations, a monthly volume and a cost per conversion),
+   per-channel targets (the KR rows; the current month's are also used on each channel's own page) and future-KPI targets. Stored in TGT, see below. */
 var CONV = [["installs","Installs","CPI","Cost per Install"],["regs","Registrations","CPR","Cost per Registration"],["acts","Activations","CPA","Cost per Activated Passenger"]];
 var KR = [
   ["budget","Budget","Monthly budget: spend this month against it","p0","budget"],
@@ -45,8 +45,10 @@ function ld(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v 
 var rows = ld("xpm_rows", []).filter(function (r) { return !r.s; }); /* drops any sample rows saved earlier */
 var acc = ld("xpm_access", {google:1, meta:1, appsflyer:1});
 var T0 = ld("xpm_targets", {}); /* older single list of targets: its registrations goal and CPR seed the main target */
-var MAIN = Object.assign({conv:"regs", vol: has(T0.regs) ? +T0.regs : 50000, cost: has(T0.cpr) ? +T0.cpr : 70}, ld("xpm_main", {}));
-var FT = ld("xpm_ftargets", {});
+/* Targets are kept per month: TGT["2026-12"] = {main:{conv, vol, cost}, ch:{google:{budget, cpi, …}}, fut:{drv, …}}.
+   A month with nothing saved shows the latest earlier month's targets until one of them is edited. The older single sets of targets
+   (xpm_main, xpm_chtargets, xpm_ftargets, xpm_targets) seed the current month the first time this version runs. */
+var TGT = ld("xpm_mtargets", null);
 var theme = ld("xpm_theme", "system");
 var S = Object.assign({metaUrl:"", metaToken:"", range:"last30", cmp:"prev", obj:"all", area:"metro", fx:0, darkMap:true, rs:"", re:"", cs:"", ce:"", afc:{}}, ld("xpm_prefs", {}));
 if (!AREAS.some(function (a) { return a[0] === S.area; })) S.area = "metro"; delete S.aud;
@@ -55,9 +57,17 @@ var SY = ld("xpm_sync", {});
 var AFROWS = ld("xpm_afrows", []);
 if ("at" in SY) SY = {meta: SY};
 function sy(c) { return SY[c] || (SY[c] = {at:0, n:0, err:""}); }
-var TC = ld("xpm_chtargets", {});
-var CS = Object.assign({types:{}, ct:{}, sel:{}, view:{}, custom:[{id:"k1", title:"Custom chart", sel:["spend","installs"]}]}, ld("xpm_charts", {}));
-function sv() { try { localStorage.setItem("xpm_rows", JSON.stringify(rows)); localStorage.setItem("xpm_access", JSON.stringify(acc)); localStorage.setItem("xpm_main", JSON.stringify(MAIN)); localStorage.setItem("xpm_ftargets", JSON.stringify(FT)); localStorage.setItem("xpm_theme", JSON.stringify(theme)); localStorage.setItem("xpm_prefs", JSON.stringify(S)); localStorage.setItem("xpm_sync", JSON.stringify(SY)); localStorage.setItem("xpm_chtargets", JSON.stringify(TC)); localStorage.setItem("xpm_charts", JSON.stringify(CS)); localStorage.setItem("xpm_afrows", JSON.stringify(AFROWS)); } catch (e) {} }
+if (!TGT) {
+  TGT = {};
+  TGT[new Date().getFullYear() + "-" + ("0" + (new Date().getMonth() + 1)).slice(-2)] = {
+    main: Object.assign({conv:"regs", vol: has(T0.regs) ? +T0.regs : 50000, cost: has(T0.cpr) ? +T0.cpr : 70}, ld("xpm_main", {})),
+    ch: ld("xpm_chtargets", {}), fut: ld("xpm_ftargets", {})
+  };
+}
+var CS = Object.assign({types:{}, ct:{}, sel:{}, view:{}, custom:[]}, ld("xpm_charts", {}));
+/* the starter "Custom chart" (spend + installs) that older versions added by default is dropped, unless it was renamed or changed */
+CS.custom = (CS.custom || []).filter(function (c) { return !(c.id === "k1" && c.title === "Custom chart" && String(c.sel) === "spend,installs"); });
+function sv() { try { localStorage.setItem("xpm_rows", JSON.stringify(rows)); localStorage.setItem("xpm_access", JSON.stringify(acc)); localStorage.setItem("xpm_mtargets", JSON.stringify(TGT)); localStorage.setItem("xpm_theme", JSON.stringify(theme)); localStorage.setItem("xpm_prefs", JSON.stringify(S)); localStorage.setItem("xpm_sync", JSON.stringify(SY)); localStorage.setItem("xpm_charts", JSON.stringify(CS)); localStorage.setItem("xpm_afrows", JSON.stringify(AFROWS)); } catch (e) {} }
 
 /* ---------- helpers ---------- */
 function $(s) { return document.querySelector(s); }
@@ -73,6 +83,18 @@ function convOf(k) { return CONV.filter(function (x) { return x[0] === k; })[0] 
 var DAYMS = 864e5, now = new Date();
 var TODAY = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
 var YM = TODAY.slice(0, 7), DAY = now.getDate(), DIM = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+var TYM = YM; /* the month shown on the Targets page */
+function ymShift(ym, n) { var a = ym.split("-"), d = new Date(+a[0], +a[1] - 1 + n, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+function ymName(ym) { var a = ym.split("-"); return new Date(+a[0], +a[1] - 1, 1).toLocaleString("en-US", {month:"long", year:"numeric"}); }
+/* the targets that apply to a month: its own, else the latest earlier month's (from = that month, or null when there are none) */
+function tgMonth(ym, make) {
+  if (TGT[ym]) return {t: TGT[ym], from: ym};
+  var ks = Object.keys(TGT).filter(function (k) { return k < ym; }).sort(), src = ks.length ? ks[ks.length - 1] : null;
+  var base = src ? TGT[src] : {main: {conv: "regs"}, ch: {}, fut: {}};
+  if (make) { TGT[ym] = JSON.parse(JSON.stringify(base)); return {t: TGT[ym], from: ym}; }
+  return {t: base, from: src};
+}
+function chT(c, ym) { return (tgMonth(ym || YM).t.ch || {})[c] || {}; }
 function pd(s) { var a = s.split("-"); return Date.UTC(+a[0], +a[1] - 1, +a[2]); }
 function fd(ms) { return new Date(ms).toISOString().slice(0, 10); }
 function addM(ms, n) { var d = new Date(ms), y = d.getUTCFullYear(), m = d.getUTCMonth() + n, dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return Date.UTC(y, m, Math.min(d.getUTCDate(), dim)); }
@@ -136,8 +158,8 @@ function afState(ch) { var o = S.afc[ch] || {}, n = AFK.filter(function (k) { re
 function swBtn(attr, st, dis, tip) { return "<button type='button' class='swt " + st + "' " + attr + " role='switch' aria-checked='" + (st !== "off") + "'" + (dis ? " disabled title='" + tip + "'" : "") + "><span class='trk'><i></i></span><span class='st'>" + (st === "on" ? "On" : st === "part" ? "Partial" : "Off") + "</span></button>"; }
 function swSet(b, st) { b.className = "swt " + st; b.setAttribute("aria-checked", st !== "off"); b.querySelector(".st").textContent = st === "on" ? "On" : st === "part" ? "Partial" : "Off"; }
 function afBtn(ch) { return swBtn("data-afm='1'", afState(ch), !afCan(ch), "No AppsFlyer tab for this channel yet"); }
-var AFI = "<img class='afi' src='appsflyer-dark.png' alt='AppsFlyer'>";
-var AFB = "<img class='afi l' src='appsflyer-light.png' alt=''><img class='afi d' src='appsflyer-dark.png' alt=''>";
+var AFI = "<img class='afi' src='icon/appsflyer-dark.png' alt='AppsFlyer'>";
+var AFB = "<img class='afi l' src='icon/appsflyer-light.png' alt=''><img class='afi d' src='icon/appsflyer-dark.png' alt=''>";
 function aflogo(id) { return "<span class='afl' id='afl-" + id + "' title='Showing AppsFlyer data' hidden>" + AFB + "</span>"; }
 function fmFull(u, v) {
   if (v == null) return "—";
@@ -191,8 +213,8 @@ function tk(u, v) { var s = v >= 1e6 ? +(v / 1e6).toFixed(1) + "M" : v >= 1e3 ? 
 
 function CHN() { return route.indexOf("ch-") === 0 ? route.slice(3) : null; }
 function tgt(k) { /* the channel's own target, else the main cost-per-conversion goal for its matching cost metric */
-  var c = CHN(); if (c && TC[c] && has(TC[c][k])) return +TC[c][k];
-  return k === convOf(MAIN.conv)[2].toLowerCase() && has(MAIN.cost) ? +MAIN.cost : null;
+  var c = CHN(), o = c ? chT(c) : {}, m = tgMonth(YM).t.main || {}; if (has(o[k])) return +o[k];
+  return k === convOf(m.conv)[2].toLowerCase() && has(m.cost) ? +m.cost : null;
 }
 function card(k, cur, prev) {
   var m = MT[k], c = CHN();
@@ -416,7 +438,7 @@ document.addEventListener("click", function (e) {
   d.querySelectorAll(".ddo").forEach(function (x) { x.classList.toggle("on", x === o); }); d.classList.remove("open");
   if (d.id === "fArea") { S.area = v; sv();
   } else if (d.id === "fObj") { S.obj = v; sv();
-  } else if (d.id === "mConv") { MAIN.conv = v; sv(); render();
+  } else if (d.id === "mConv") { tgMonth(TYM, true).t.main.conv = v; sv(); render();
   } else if (d.id === "fRange") {
     S.range = v; if (v === "custom" && !S.rs) { S.rs = fd(pd(TODAY) - 29 * DAYMS); S.re = TODAY; setDates(); }
     $("#rc").hidden = v !== "custom"; sv(); paint();
@@ -468,7 +490,7 @@ function greet() { /* one line per part of the day, kept the same until the part
   (TODAY + k).split("").forEach(function (c) { n = (n * 31 + c.charCodeAt(0)) % 9973; });
   return l[n % l.length];
 }
-function budgetOf(c) { var b = (TC[c] || {}).budget; return has(b) && +b > 0 ? +b : 0; }
+function budgetOf(c) { var b = chT(c).budget; return has(b) && +b > 0 ? +b : 0; }
 function home() {
   var l = mtd(rows), tot = 0, tb = 0, mx = 0, exp = DAY / DIM;
   var by = MXCH.map(function (c) { var sp = 0; l.forEach(function (r) { if (r.c === c) sp += r.spend || 0; }); var b = budgetOf(c); tot += sp; tb += b; mx = Math.max(mx, sp); return {c: c, s: sp, b: b}; });
@@ -486,36 +508,41 @@ function home() {
 
 /* ---------- Targets ---------- */
 var PEN = "<svg viewBox='0 0 24 24' width='13' height='13' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z'/><path d='M13.5 6.5l4 4'/></svg>";
-function mtdBy(c) { var t = Z(); mtd(rows).forEach(function (r) { if (!c || r.c === c) add(t, r); }); return t; }
-function pace(v) { return v / DAY * DIM; }
+var GEAR_S = "<svg viewBox='0 0 24 24' width='13' height='13' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='3'/><path d='M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1'/></svg>";
+/* a month's figures: days elapsed so far (all of them for a past month, none for a future one) */
+function mInfo(ym) { var a = ym.split("-"), dim = new Date(+a[0], +a[1], 0).getDate(); return {ym: ym, dim: dim, day: ym === YM ? DAY : ym < YM ? dim : 0}; }
+function monRows(ym) { return rows.filter(function (r) { return r.d.slice(0, 7) === ym; }); }
+function monBy(c, ym) { var t = Z(); monRows(ym).forEach(function (r) { if (!c || r.c === c) add(t, r); }); return t; }
+function paceIn(v, mi) { return mi.day ? v / mi.day * mi.dim : null; }
 function krVal(k, a) { return k === "budget" ? a.spend : MT[k].f(a); }
-function krState(rule, v, t) {
+function krState(rule, v, t, mi) {
   if (v == null || !has(t)) return ""; t = +t;
   if (rule === "lo") return v <= t ? "good" : "bad";
   if (rule === "hi") return v >= t ? "good" : "bad";
-  if (rule === "vol") return pace(v) >= t ? "good" : "bad";
+  if (rule === "vol") { var p = paceIn(v, mi); return p == null ? "" : p >= t ? "good" : "bad"; }
   if (rule === "budget") return v <= t ? "good" : "bad";
   return "";
 }
 function naFor(c, k) { var l = NAK[c]; return !!l && l.indexOf(k) > -1; }
 function teHtml(scope, k, u, txt) { return "<span class='te'><span class='tt'>" + txt + "</span><button type='button' class='tpen' data-te='" + scope + "|" + k + "|" + u + "' aria-label='Edit target' title='Edit target'>" + PEN + "</button></span>"; }
-function tget(sc, k) { return sc === "main" ? MAIN[k] : sc === "fut" ? FT[k] : (TC[sc] || {})[k]; }
-function tset(sc, k, v) {
-  if (sc === "main") { if (v != null) MAIN[k] = v; }
-  else if (sc === "fut") { if (v == null) delete FT[k]; else FT[k] = v; }
-  else { TC[sc] = TC[sc] || {}; if (v == null) delete TC[sc][k]; else TC[sc][k] = v; }
+function tget(sc, k) { var t = tgMonth(TYM).t; return sc === "main" ? (t.main || {})[k] : sc === "fut" ? (t.fut || {})[k] : ((t.ch || {})[sc] || {})[k]; }
+function tset(sc, k, v) { /* editing a carried-over month saves a copy for this month first */
+  var t = tgMonth(TYM, true).t; t.main = t.main || {}; t.fut = t.fut || {}; t.ch = t.ch || {};
+  if (sc === "main") { if (v == null) delete t.main[k]; else t.main[k] = v; }
+  else if (sc === "fut") { if (v == null) delete t.fut[k]; else t.fut[k] = v; }
+  else { t.ch[sc] = t.ch[sc] || {}; if (v == null) delete t.ch[sc][k]; else t.ch[sc][k] = v; }
   sv();
 }
 /* pencil: swaps the target text for a number box. Enter or clicking away saves, Escape cancels, an empty box clears the target */
 function editT(btn) {
   var p = btn.dataset.te.split("|"), sc = p[0], k = p[1], u = p[2], box = btn.closest(".te"), cur = tget(sc, k);
   if (!box || box.classList.contains("ed")) return;
-  box.classList.add("ed"); box.closest("td") && box.closest("td").classList.add("editing");
-  box.innerHTML = "<span class='tin'>" + (u === "p0" || u === "p2" ? "<i>₱</i>" : "") + "<input type='number' step='any' min='0' inputmode='decimal' value='" + (has(cur) ? cur : "") + "' placeholder='" + (sc === "main" ? "Required" : "No target") + "' aria-label='Target'>" + (u === "pc" ? "<i>%</i>" : u === "x" ? "<i>x</i>" : "") + "</span>";
+  box.classList.add("ed"); if (box.closest("td")) box.closest("td").classList.add("editing");
+  box.innerHTML = "<span class='tin'>" + (u === "p0" || u === "p2" ? "<i>₱</i>" : "") + "<input type='number' step='any' min='0' inputmode='decimal' value='" + (has(cur) ? cur : "") + "' placeholder='No target' aria-label='Target'>" + (u === "pc" ? "<i>%</i>" : u === "x" ? "<i>x</i>" : "") + "</span>";
   var i = box.querySelector("input"), done = 0; i.focus(); i.select();
   function end(save) {
     if (done) return; done = 1;
-    if (save) { var v = i.value.trim(); tset(sc, k, v === "" || isNaN(+v) ? null : Math.max(0, +v)); }
+    if (save) { var v = i.value.trim(), nv = v === "" || isNaN(+v) ? null : Math.max(0, +v); if (nv !== (has(cur) ? +cur : null)) { tset(sc, k, nv); render(); return; } }
     refreshT(sc);
   }
   i.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); end(1); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(0); } };
@@ -527,48 +554,56 @@ function refreshT(sc) {
   var m = $(sc === "fut" ? "#t-fut" : "#t-mx"); if (m) m.innerHTML = sc === "fut" ? futHtml() : mxHtml();
 }
 function mxHtml() {
-  var all = mtd(rows), h = "<table class='mx'><thead><tr><th>KPI</th>" + MXCH.map(function (c) { return "<th>" + NAME[c] + (shCan(c) ? "" : "<small>Not connected</small>") + "</th>"; }).join("") + "</tr></thead><tbody>";
+  var mi = mInfo(TYM), all = monRows(TYM), tc = tgMonth(TYM).t.ch || {}, h = "<table class='mx'><thead><tr><th>KPI</th>" + MXCH.map(function (c) { return "<th>" + NAME[c] + (shCan(c) ? "" : "<small>Not connected</small>") + "</th>"; }).join("") + "</tr></thead><tbody>";
   var agg = {}, got = {};
-  MXCH.forEach(function (c) { agg[c] = mtdBy(c); got[c] = all.some(function (r) { return r.c === c; }); });
+  MXCH.forEach(function (c) { agg[c] = monBy(c, TYM); got[c] = all.some(function (r) { return r.c === c; }); });
   KR.forEach(function (r) {
     h += "<tr><td class='kr'><span class='tip' data-tip='" + r[2] + "'>" + r[1] + "</span></td>";
     MXCH.forEach(function (c) {
       if (naFor(c, r[0])) { h += "<td class='tc na'><div class='tv' data-tip='" + NAME[c] + " does not report this'>—</div><small class='tx'>Not reported</small></td>"; return; }
-      var v = got[c] ? krVal(r[0], agg[c]) : null, t = (TC[c] || {})[r[0]], st = krState(r[4], v, t), x = "";
-      if (v != null && has(t)) { if (r[4] === "vol") x = "Pace " + fm("n", pace(v)); else if (r[4] === "budget" && +t > 0) x = Math.round(v / t * 100) + "% used"; }
+      var v = got[c] ? krVal(r[0], agg[c]) : null, t = (tc[c] || {})[r[0]], st = krState(r[4], v, t, mi), x = "";
+      if (v != null && has(t)) { if (r[4] === "vol" && mi.day && mi.day < mi.dim) x = "Pace " + fm("n", paceIn(v, mi)); else if (r[4] === "budget" && +t > 0) x = Math.round(v / t * 100) + "% used"; }
       h += "<td class='tc " + st + "'" + (st ? " data-tip='" + (st === "good" ? "On target" : "Against target") + "'" : "") + "><div class='tv'>" + (v == null ? "—" : fm(r[3], v)) + "</div>" + (x ? "<small class='tx'>" + x + "</small>" : "") + teHtml(c, r[0], r[3], has(t) ? "Target " + fm(r[3], +t) : "No target") + "</td>";
     });
     h += "</tr>";
   });
   return h + "</tbody></table>";
 }
+/* the Content Calendar keeps its own monthly post target (gear icon on that page); this only reads it */
+function ccTarget(ym) {
+  var all = ld("xpm_cc_target", {}), ks = Object.keys(all).filter(function (k) { return k <= ym && all[k] && has(all[k].total); }).sort();
+  return ks.length ? +all[ks[ks.length - 1]].total : null;
+}
+function ccCount(ym) { return ld("xpm_cc_posts", []).filter(function (p) { return String(p.date || "").slice(0, 7) === ym; }).length; }
 function futHtml() {
-  return "<table><tr><th>KPI</th><th>Source</th><th>Target</th><th>Month to date</th><th>Status</th></tr>" + FUT.map(function (f) {
-    var t = FT[f[0]], src = f[2].length ? f[2].map(function (s) { var ok = s === "calendar" || acc[s]; return "<i class='" + (ok ? "ok" : "no") + "'>" + (ok ? "●" : "○") + " " + NAME[s] + "</i>"; }).join("") : "<i class='no'>Manual tracker</i>";
+  var ft = tgMonth(TYM).t.fut || {};
+  return "<table><tr><th>KPI</th><th>Source</th><th>Target</th><th>" + (TYM === YM ? "Month to date" : "Month") + "</th><th>Status</th></tr>" + FUT.map(function (f) {
+    var src = f[2].length ? f[2].map(function (s) { var ok = s === "calendar" || acc[s]; return "<i class='" + (ok ? "ok" : "no") + "'>" + (ok ? "●" : "○") + " " + NAME[s] + "</i>"; }).join("") : "<i class='no'>Manual tracker</i>";
+    if (f[0] === "content") {
+      var ct = ccTarget(TYM), n = ccCount(TYM);
+      return "<tr><td>" + f[1] + "</td><td class='src'>" + src + "</td><td class='ft'><span class='te'><span class='tt'>" + (ct ? N(ct) + " posts" : "To be decided") + "</span><a class='tpen on' href='content-calendar.html' aria-label='Set in Content Calendar' data-tip='Set in the Content Calendar (gear icon)'>" + GEAR_S + "</a></span></td><td>" + N(n) + (ct ? " of " + N(ct) + " posts (" + Math.round(n / ct * 100) + "%)" : " posts scheduled") + "</td><td><span class='chip" + (ct ? (n >= ct ? " good" : " bad") : "") + "'>" + (ct ? (n >= ct ? "On target" : "Below target") : "Target TBD") + "</span></td></tr>";
+    }
+    var t = ft[f[0]];
     return "<tr><td>" + f[1] + "</td><td class='src'>" + src + "</td><td class='ft'>" + teHtml("fut", f[0], f[3], has(t) ? (f[4] === "lo" ? "≤ " : "≥ ") + fm(f[3], +t) : "To be decided") + "</td><td>—</td><td><span class='chip'>" + (has(t) ? "Target set" : "Target TBD") + "</span></td></tr>";
   }).join("") + "</table>";
 }
 function targets() {
-  var cv = convOf(MAIN.conv), k = cv[0], lc = cv[1].toLowerCase(), l = mtd(rows), a = mtdBy(null), hv = l.length > 0;
-  var G = has(MAIN.vol) && +MAIN.vol > 0 ? +MAIN.vol : 0, got = a[k] || 0, pct = G ? Math.min(100, got / G * 100) : 0, left = Math.max(0, G - got), dleft = Math.max(1, DIM - DAY + 1);
-  var cost = div(a.spend, got), cT = has(MAIN.cost) && +MAIN.cost > 0 ? +MAIN.cost : null, proj = hv ? pace(got) : 0;
-  var h = "<div class='top'><div><h1>Targets</h1><p class='sub'>" + now.toLocaleString("en-US", {month:"long", year:"numeric"}) + ", day " + DAY + " of " + DIM + ". Month to date.</p></div>" + tools() + "</div>";
+  var mi = mInfo(TYM), tm = tgMonth(TYM), M = tm.t.main || {}, cv = convOf(M.conv), k = cv[0], lc = cv[1].toLowerCase(), l = monRows(TYM), a = monBy(null, TYM), hv = l.length > 0, isCur = TYM === YM;
+  var G = has(M.vol) && +M.vol > 0 ? +M.vol : 0, got = a[k] || 0, pct = G ? Math.min(100, got / G * 100) : 0, left = Math.max(0, G - got), dleft = Math.max(1, mi.dim - mi.day + 1);
+  var cost = div(a.spend, got), cT = has(M.cost) && +M.cost > 0 ? +M.cost : null, proj = hv ? paceIn(got, mi) : null;
+  var period = isCur ? "month to date" : TYM < YM ? "full month" : "not started yet";
+  var h = "<div class='top'><div><h1>Targets</h1><p class='sub'>" + (isCur ? "Day " + DAY + " of " + DIM + ", month to date." : TYM < YM ? "Past month, full-month results." : "Upcoming month. Set targets ahead of time.") + "</p></div>" + tools() + "</div>";
+  h += "<div class='mnav'><button type='button' class='btn' data-tm='-1' aria-label='Previous month'>‹</button><b>" + ymName(TYM) + "</b><button type='button' class='btn' data-tm='1' aria-label='Next month'>›</button>" + (isCur ? "" : "<button type='button' class='btn' data-tm='0'>This month</button>") + "</div>";
+  if (tm.from !== TYM) h += "<p class='mnote'>" + (tm.from ? "No targets saved for " + ymName(TYM) + " yet, so " + ymName(tm.from) + "'s are shown. Editing any target saves a copy for " + ymName(TYM) + "." : "No targets set for " + ymName(TYM) + ".") + "</p>";
   h += "<div class='card mtb'><div class='mt-f'><span>Target conversion</span>" + dd("mConv", CONV.map(function (x) { return [x[0], x[1]]; }), k) + "</div>" +
     "<div class='mt-f'><span>Monthly " + lc + " goal</span>" + teHtml("main", "vol", "n", G ? N(G) : "Not set") + "</div>" +
     "<div class='mt-f'><span><span class='tip' data-tip='" + cv[3] + "'>" + cv[2] + "</span> goal</span>" + teHtml("main", "cost", "p2", cT != null ? "≤ " + fm("p2", cT) : "Not set") + "</div>" +
-    "<p class='note'>The main target for every account combined, in volume and in cost per " + cv[1].toLowerCase().replace(/s$/, "") + ". Targets for each channel are in the table below.</p></div>";
-  h += "<div class='card hero'><div><small>" + cv[1] + ", all channels, month to date</small><div class='big'>" + N(got) + " <small style='font-size:18px;font-weight:600'>/ " + (G ? N(G) : "—") + "</small></div><div class='track'><div class='fill' style='width:" + pct + "%'></div></div><small>" + (G ? pct.toFixed(1) + "% of goal · " + N(left) + " to go · needs " + N(left / dleft) + " a day from today" : "Set a monthly goal above") + "</small></div>";
-  h += "<div class='side'><small><span class='tip' data-tip='" + cv[3] + "'>" + cv[2] + "</span> goal " + (cT != null ? "≤ " + fm("p2", cT) : "not set") + "</small><div class='big'>" + (cost ? fm("p2", cost) : "—") + "</div><small>" + (cost ? (cT == null ? "No target set" : cost <= cT ? "On target" : "Over target by " + fm("p2", cost - cT)) : "Add spend and " + lc + " to see it") + "<br>Month-end pace: " + (hv ? N(proj) + " " + lc : "—") + (cT && G ? "<br>Full goal budget: about ₱" + short(Math.round(G * cT)) + " (" + short(G) + " × ₱" + cT + ")" : "") + "</small></div></div>";
-  h += "<div class='card'><h2>Targets by channel<span class='mu'>month to date · hover a cell and press the pencil to set its target</span></h2><div class='wrap' id='t-mx'>" + mxHtml() + "</div><p class='note'>Green is on target, red is against it. Costs are on target at or under, rates at or over. Installs, Registrations and Activations are judged on their month-end pace, and Budget turns red once spend goes past it. Each channel's page uses these targets too.</p></div>";
-  h += "<div class='card'><h2>Future KPIs<span class='mu'>waiting on data access</span></h2><div class='wrap' id='t-fut'>" + futHtml() + "</div><p class='note'>● access ready, ○ waiting on access. Change access in Settings.</p></div>";
-  h += "<div class='card'><h2>" + cv[1] + " vs pace to " + (G ? short(G) : "goal") + "</h2>" + (hv && G ? "<div class='cv'><canvas id='c_pace'></canvas></div>" : "<div class='empty'>" + (hv ? "Set a monthly goal to see the pace line." : "No data this month. Press Refresh all to load the channel sheets.") + "</div>") + "</div>";
-  h += "<div class='card'><h2>How data flows</h2><div class='flow'><span class='node r'>App events</span><span class='arr'>›</span><span class='node'>Segment</span><span class='arr'>›</span><div class='stack'><span class='node'>AppsFlyer</span><span class='node'>Amplitude</span><span class='node'>Databricks</span><span class='node'>WebEngage</span></div></div></div>";
+    "<p class='note'>The main target for every account combined, in volume and in cost per " + lc.replace(/s$/, "") + ". Targets for each channel are in the table below.</p></div>";
+  h += "<div class='card hero'><div><small>" + cv[1] + ", all channels, " + period + "</small><div class='big'>" + N(got) + " <small style='font-size:18px;font-weight:600'>/ " + (G ? N(G) : "—") + "</small></div><div class='track'><div class='fill' style='width:" + pct + "%'></div></div><small>" + (!G ? "Set a monthly goal above" : pct.toFixed(1) + "% of goal" + (isCur ? " · " + N(left) + " to go · needs " + N(left / dleft) + " a day from today" : TYM < YM ? (got >= G ? " · goal reached" : " · missed by " + N(left)) : "")) + "</small></div>";
+  h += "<div class='side'><small><span class='tip' data-tip='" + cv[3] + "'>" + cv[2] + "</span> goal " + (cT != null ? "≤ " + fm("p2", cT) : "not set") + "</small><div class='big'>" + (cost ? fm("p2", cost) : "—") + "</div><small>" + (cost ? (cT == null ? "No target set" : cost <= cT ? "On target" : "Over target by " + fm("p2", cost - cT)) : "Add spend and " + lc + " to see it") + (isCur ? "<br>Month-end pace: " + (proj != null && hv ? N(proj) + " " + lc : "—") : "") + (cT && G ? "<br>Full goal budget: about ₱" + short(Math.round(G * cT)) + " (" + short(G) + " × ₱" + cT + ")" : "") + "</small></div></div>";
+  h += "<div class='card'><h2>Targets by channel<span class='mu'>" + period + " · hover a cell and press the pencil to set its target</span></h2><div class='wrap' id='t-mx'>" + mxHtml() + "</div><p class='note'>Green is on target, red is against it. Costs are on target at or under, rates at or over. Installs, Registrations and Activations are judged on their month-end pace, and Budget turns red once spend goes past it. Each channel's page uses the current month's targets.</p></div>";
+  h += "<div class='card'><h2>Future KPIs<span class='mu'>waiting on data access</span></h2><div class='wrap' id='t-fut'>" + futHtml() + "</div><p class='note'>● access ready, ○ waiting on access. Change access in Settings. The content target is set in the Content Calendar with its gear icon.</p></div>";
   return h;
-}
-function drawPace() {
-  var l = mtd(rows), G = has(MAIN.vol) ? +MAIN.vol : 0, k = convOf(MAIN.conv)[0]; if (!l.length || !G) return; var cum = 0, labels = [], act = [], tg = [];
-  for (var i = 1; i <= DAY; i++) { var d = YM + "-" + pad(i); l.forEach(function (r) { if (r.d === d) cum += r[k] || 0; }); labels.push(lab(d, "day")); act.push(cum); tg.push(G * i / DIM); }
-  lineChart("c_pace", labels, [{label:"Actual", data:act, borderColor:RED, backgroundColor:"rgba(236,31,39,.10)", fill:true, borderWidth:2.5}, {label:"Target pace", data:tg, borderColor:ACC, borderDash:[5, 4], borderWidth:2, fill:false}], {u:"n"}, true);
 }
 
 /* Ad channel page */
@@ -690,7 +725,7 @@ function render() {
   route = (location.hash || "#home").slice(1); if (route === "d-amplitude") { location.replace("demand-heatmap.html"); return; } if (route.indexOf("d-") === 0) route = "home"; killCharts(); cdef();
   var v = route.indexOf("ch-") === 0 ? chan(route.slice(3)) : route === "settings" ? settings() : route === "integrations" ? integrations() : route === "targets" ? targets() : home();
   $("#main").innerHTML = "<div class='view'>" + v + "</div>"; nav(); wire();
-  if (route === "targets") drawPace(); else paint();
+  paint();
 }
 function wire() {
   on("[data-a]", function (b) { b.onclick = function () {
@@ -706,7 +741,10 @@ function wire() {
   on("[data-vt]", function (b) { b.onclick = function () { S.vt = !S.vt; sv(); swSet(b, S.vt ? "on" : "off"); var c = $("#cards"); if (c) c.classList.toggle("vt", !!S.vt); }; });
   on("[data-bt]", function (b) { b.onclick = function () { var p = b.dataset.bt.split("|"); CS.types[p[0]] = p[1]; sv(); b.parentNode.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); }; });
   var chs = $("#charts"); if (chs) chs.onclick = chartClick;
-  $("#main").onclick = function (e) { var b = e.target.closest(".tpen"); if (b) { e.preventDefault(); editT(b); } };
+  $("#main").onclick = function (e) {
+    var m = e.target.closest("[data-tm]"); if (m) { var n = +m.dataset.tm; TYM = n ? ymShift(TYM, n) : YM; render(); return; }
+    var b = e.target.closest("button.tpen"); if (b) { e.preventDefault(); editT(b); }
+  };
   var cds = $("#cards"); if (cds) cds.onclick = cardClick;
   on("[data-afm]", function (b) { b.onclick = function () { var c = CHN(); if (!afCan(c)) return; afSet(c, function (o) { var all = afState(c) === "on"; AFK.forEach(function (k) { o[k] = all ? 0 : 1; }); }); }; });
   on("[data-auto]", function (b) { b.onclick = function () { S.autoSync = S.autoSync === false; sv(); b.className = "chip " + (S.autoSync !== false ? "good" : ""); b.textContent = "Sync when the app opens: " + (S.autoSync !== false ? "on" : "off"); }; });

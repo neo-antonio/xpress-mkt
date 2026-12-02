@@ -1,5 +1,12 @@
 /* Xpress Marketing: palette taken from the Xpress onboarding deck */
-/* Fallback sized to match Inter, so text never jumps while the web font loads (pages load it with display=block) */
+/* Moving between pages (Home, Content Calendar, Demand Heatmap, Ad Structure Editor…) cross-fades instead of flashing blank.
+   The sidebar keeps its own transition name, so it stays perfectly still while the page beside it changes. */
+@view-transition{navigation:auto}
+.sb{view-transition-name:xpm-sidebar}.bar{view-transition-name:xpm-bar}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+::view-transition-group(xpm-sidebar),::view-transition-old(xpm-sidebar),::view-transition-new(xpm-sidebar){animation:none}
+@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+/* Fallback sized to match Inter, so text barely moves if it shows before the web font arrives */
 @font-face{font-family:"Inter Fallback";src:local("Arial"),local("Helvetica Neue"),local("Helvetica");size-adjust:107.12%;ascent-override:90.44%;descent-override:22.52%;line-gap-override:0%}
 :root{--bg:#f4f6f8;--card:#fff;--ink:#04233c;--mut:#5b6b7a;--blue:#0b4060;--accent:#0b4060;--red:#ec1f27;--line:#dde3e9;--soft:#edf1f4;--good:#16794c;--goodbg:#e3f4ec;--badbg:#fde8e9;--sb:#fff;--onblue:#fff;--hero:linear-gradient(135deg,#062540,#0b4060);color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#03182a;--card:#072a45;--ink:#f1f6fa;--mut:#9db6c9;--blue:#0b4a72;--accent:#5fb0e0;--red:#ec1f27;--line:#13476a;--soft:#0b3a5c;--good:#5fd39b;--goodbg:#0b3d3a;--badbg:#4a1d2c;--sb:#041f35;--onblue:#fff;--hero:linear-gradient(135deg,#041d33,#0b4060);color-scheme:dark}}
@@ -481,3 +488,10 @@ table.mx{border-collapse:separate;border-spacing:0;min-width:820px}
 .tc.bad{background:var(--badbg)!important}.tc.bad .tv{color:var(--red)}
 .tc.na{opacity:.5}
 .tc.editing{background:var(--soft)!important}
+
+/* Targets: month switcher */
+.mnav{display:flex;align-items:center;gap:8px;margin:-6px 0 14px}
+.mnav b{font-size:18px;font-weight:700;min-width:170px;text-align:center}
+.mnav .btn{padding:6px 12px}
+.mnote{margin:-6px 0 14px;padding:9px 12px;border-left:3px solid #f2a65a;background:var(--soft);border-radius:0 8px 8px 0;font-size:12.5px;color:var(--mut)}
+a.tpen.on{opacity:.75;text-decoration:none}

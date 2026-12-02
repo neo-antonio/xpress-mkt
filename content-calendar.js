@@ -124,6 +124,11 @@
     ".cc-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cc-chk{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}",
     ".cc-chk input{width:16px;height:16px;margin:0;accent-color:var(--red)}",
     ".cc-story{border-style:dashed}.cc-badge.cc-sty{background:none;border:1px dashed var(--line)}",
+    ".cc-refs{display:flex;flex-direction:column;gap:6px}.cc-refs:empty{display:none}",
+    ".cc-ref{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 6px;background:var(--card);min-width:0}.cc-ref.bad{border-color:var(--red)}",
+    ".cc-ref .th{position:relative;flex:none;width:44px;height:44px;border-radius:7px;background:var(--soft);display:grid;place-items:center;color:var(--mut);overflow:hidden}.cc-ref .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}",
+    ".cc-ref .nm{flex:1;min-width:0;display:flex;flex-direction:column;font-size:12.5px}.cc-ref .nm a,.cc-ref .nm small{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.cc-ref .nm a:hover{color:var(--accent)}",
+    ".cc-rx{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--mut);font-size:20px;line-height:1;cursor:pointer}.cc-rx:hover{background:var(--badbg,#fde8e9);color:var(--red)}",
     ".cc-pv img{display:block;max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-top:2px}",
     ".cc-err{color:var(--red);font-size:13px}.cc-hint{font-size:12px;color:var(--mut)}",
     /* download menu (built on the shared .dd dropdown) */
@@ -489,7 +494,7 @@
   /* ---------- post dialog ---------- */
   var modal = document.createElement("div"); modal.id = "cc-modal"; document.body.appendChild(modal);
   function openModal(html) { modal.innerHTML = "<div class='cc-back' data-m='close'></div><div class='cc-dlg' role='dialog' aria-modal='true'>" + html + "</div>"; modal.className = "on"; document.body.style.overflow = "hidden"; var f = modal.querySelector("input[type=text],.cc-x"); if (f) f.focus(); }
-  function closeModal() { modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; editingEv = null; }
+  function closeModal() { discardUploads(); modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; editingEv = null; }
   addEventListener("keydown", function (e) { if (e.key === "Escape" && modal.className === "on") closeModal(); });
 
   /* the details of a post: used by the dialog here and, read-only, by the HTML export (x = true) */
@@ -540,14 +545,42 @@
       "<div class='cc-2'><div class='cc-f'><label for='f-date'>Date to post</label><input type='date' id='f-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='f-time'>Time to post</label><input type='time' id='f-time' value='" + esc(v.time) + "'></div></div>" +
       "<div class='cc-2'><div class='cc-f'><label for='f-type'>Type</label><select id='f-type'>" + opts + "</select></div><div class='cc-f'><label for='f-status'>Status</label><select id='f-status'>" + stOpts + "</select></div></div>" +
       "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chk + "</div></div>" +
-      "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook (photo, post, video or reel), Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><div class='cc-row'><button type='button' class='btn' data-m='up-ref'>Upload image</button><span class='cc-hint' id='f-up-ref'>Saved to the shared Drive folder. Pick several for a carousel.</span></div><input type='file' id='f-file-ref' class='cc-file' accept='image/*' multiple hidden><span class='cc-hint'>For a carousel, put one link per slide on its own line.</span></div>" +
+      "<div class='cc-f'><label for='f-ref'>Reference link</label><textarea id='f-ref' class='sm' placeholder='YouTube, TikTok, Instagram, Facebook (photo, post, video or reel), Google Drive, or a direct image or video URL'>" + esc(v.ref) + "</textarea><div class='cc-row'><button type='button' class='btn' data-m='up-ref'>Upload image</button><span class='cc-hint' id='f-up-ref'>Saved to the shared Drive folder. Pick several for a carousel.</span></div><input type='file' id='f-file-ref' class='cc-file' accept='image/*' multiple hidden><div class='cc-refs' id='f-refs'></div><span class='cc-hint'>Paste one link per line (one per slide for a carousel). Remove any of them with ×.</span></div>" +
       "<div class='cc-f' id='f-covw' style='display:none'><label for='f-cover'>Cover image (optional)</label><input type='text' id='f-cover' value='" + esc(v.cover) + "' placeholder='Image link, or upload one'><div class='cc-row'><button type='button' class='btn' data-m='up-cover'>Upload cover</button><span class='cc-hint' id='f-up-cover'>Used as the thumbnail for this post in the calendar.</span></div><input type='file' id='f-file-cover' class='cc-file' accept='image/*' hidden><div class='cc-pv' id='f-cov-pv'></div></div>" +
       "<div class='cc-f'><label for='f-cap'>Caption</label><textarea id='f-cap'>" + esc(v.caption) + "</textarea></div>" +
       "<div class='cc-f'><label for='f-notes'>Notes or instructions</label><textarea id='f-notes' placeholder='Shot list, look and feel, what to avoid…'>" + esc(v.notes) + "</textarea></div>" +
       "<div class='cc-err' id='f-err' role='alert'></div></div>" +
       "<div class='cc-mf'>" + (p ? "<button type='button' class='btn dng sp' data-m='del'>Delete</button>" : "") + "<button type='button' class='btn' data-m='" + (p ? "back" : "close") + "'>Cancel</button><button type='button' class='btn pri' data-m='save'>Save post</button></div>";
-    openModal(h); fbVis(); covPv();
+    upNew = []; openModal(h); fbVis(); covPv(); refList();
   }
+  /* ---------- references in the form: one row per link or uploaded image, each with × to remove it ---------- */
+  var upNew = []; /* Drive files uploaded while this form is open */
+  function upId(u) { var m = /drive\.google\.com\/uc\?export=view&id=([\w-]+)/.exec(u || ""); return m ? m[1] : ""; }
+  function host(u) { var m = /^https?:\/\/(?:www\.)?([^\/?#]+)/i.exec(u); return m ? m[1] : u; }
+  function refList() {
+    var el = modal.querySelector("#f-refs"), ta = modal.querySelector("#f-ref"); if (!el || !ta) return;
+    var rs = refsOf(ta.value), ty = (modal.querySelector("#f-type") || {}).value || "image";
+    el.innerHTML = rs.map(function (u, i) {
+      var ok = /^https?:\/\//i.test(u), t = ok ? thumbSrc(u) : null, up = !!upId(u);
+      var th = t && t.k === "img" ? "<img src='" + esc(t.s) + "' alt='' referrerpolicy='no-referrer' onerror=\"this.replaceWith(document.createTextNode(''))\">" : "";
+      return "<div class='cc-ref" + (ok ? "" : " bad") + "'><span class='th'>" + ico(ty === "video" ? "video" : "image", 18) + th + "</span><span class='nm'><b>" + (rs.length > 1 ? (ty === "carousel" ? "Slide " : "Reference ") + (i + 1) + " · " : "") + esc(!ok ? "Not a link" : up ? "Uploaded image" : platform(u) || host(u)) + "</b>" +
+        (ok ? "<a href='" + esc(u) + "' target='_blank' rel='noopener noreferrer'>" + esc(u) + "</a>" : "<small>Links must start with http:// or https://</small>") + "</span>" +
+        "<button type='button' class='cc-rx' data-m='ref-rm' data-i='" + i + "' aria-label='Remove this reference' title='Remove" + (up ? " (moved to Drive trash when you save)" : "") + "'>×</button></div>";
+    }).join("");
+  }
+  function refRemove(i) {
+    var ta = modal.querySelector("#f-ref"), rs = refsOf(ta.value); rs.splice(i, 1);
+    ta.value = rs.join("\n"); refList(); fbVis();
+  }
+  /* uploaded images no post uses any more go to the Drive trash (Apps Script only trashes files in the upload folder) */
+  function trashUnused(ids, keepId) {
+    var used = {}; posts.forEach(function (p) { if (p.id === keepId) return; refsOf(p.ref).concat([p.cover || ""]).forEach(function (u) { var d = upId(u); if (d) used[d] = 1; }); });
+    ids = ids.filter(function (d, i) { return d && !used[d] && ids.indexOf(d) === i; });
+    if (ids.length) apiPost({ action: "calendar_trash", ids: ids }).then(null, function () {});
+    return ids.length;
+  }
+  function idsOf(p) { return p ? refsOf(p.ref).concat([p.cover || ""]).map(upId).filter(Boolean) : []; }
+  function discardUploads() { if (upNew.length) { var l = upNew; upNew = []; trashUnused(l.filter(function (d) { return idsOf(editing).indexOf(d) < 0; }), null); } }
 
   /* Facebook links get an optional cover image: shown for Facebook references, or when a cover is already set */
   function fbVis() {
@@ -559,7 +592,8 @@
     var u = c.value.trim(), t = /^https?:\/\//i.test(u) ? (thumbSrc(u) || { k: "img", s: u }) : null;
     el.innerHTML = t && t.k === "img" ? "<img src='" + esc(t.s) + "' alt='Cover preview' referrerpolicy='no-referrer'>" : "";
   }
-  modal.addEventListener("input", function (e) { var id = e.target && e.target.id; if (id === "f-ref" || id === "f-cover") { fbVis(); if (id === "f-cover") covPv(); } });
+  modal.addEventListener("input", function (e) { var id = e.target && e.target.id; if (id === "f-ref" || id === "f-cover") { fbVis(); if (id === "f-cover") covPv(); if (id === "f-ref") refList(); } });
+  modal.addEventListener("change", function (e) { if (e.target && e.target.id === "f-type") refList(); });
 
   /* ---------- content target ---------- */
   function curYm() { return ymd(cur).slice(0, 7); }
@@ -700,6 +734,7 @@
           if (!r.ok) throw new Error(r.error || "Unknown error");
           var el = modal.querySelector(sel); if (!el) return;
           el.value = kind === "cover" ? r.url : (el.value.trim() ? el.value.trim() + "\n" : "") + r.url;
+          if (r.id) upNew.push(r.id); refList();
           n++; if (r.warn) lastErr = r.warn;
           if (kind === "cover") covPv(); fbVis();
         });
@@ -727,13 +762,15 @@
     if (cv && !/^https?:\/\//i.test(cv)) { err.textContent = "The cover image link must start with http:// or https://"; return; }
     var chs = [].slice.call(modal.querySelectorAll("input[name=ch]:checked")).map(function (i) { return i.value; });
     if (!chs.length) { err.textContent = "Choose at least one channel: Facebook, Instagram or TikTok."; return; }
-    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), cover: cv, caption: val("#f-cap"), notes: val("#f-notes"), status: val("#f-status"), story: modal.querySelector("#f-story").checked };
+    var old = editing, p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), cover: cv, caption: val("#f-cap"), notes: val("#f-notes"), status: val("#f-status"), story: modal.querySelector("#f-story").checked };
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     apiPost({ action: "calendar_save", post: p }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       var i = posts.indexOf(byId(p.id)); if (i > -1) posts[i] = p; else posts.push(p);
       lset("xpm_cc_posts", posts); cur = parse(p.date) || cur;
-      setStatus(count() + " · saved to the Calendar tab");
+      var keep = idsOf(p), gone = idsOf(old).concat(upNew).filter(function (d) { return keep.indexOf(d) < 0; }); upNew = [];
+      var nt = trashUnused(gone, p.id);
+      setStatus(count() + " · saved to the Calendar tab" + (nt ? " · " + nt + (nt === 1 ? " removed image" : " removed images") + " moved to the Drive trash" : ""));
       closeModal(); render();
     }).catch(function (e) {
       err.textContent = "Couldn't save to the Google Sheet: " + e.message; btn.disabled = false; btn.textContent = "Save post";
@@ -754,7 +791,8 @@
     var a = el.getAttribute("data-m");
     if (a === "close") closeModal();
     else if (a === "edit") openForm(editing);
-    else if (a === "back") openPost(editing.id);
+    else if (a === "back") { discardUploads(); openPost(editing.id); }
+    else if (a === "ref-rm") refRemove(+el.getAttribute("data-i"));
     else if (a === "up-ref" || a === "up-cover") { var fi = modal.querySelector("#f-file-" + a.slice(3)); if (fi) fi.click(); }
     else if (a === "save") save(el);
     else if (a === "ev-save") saveEvent(el);
@@ -807,6 +845,8 @@
   var XCSS_PAGE = ".xs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px}" +
     ".xs-tabs{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}.xs-tabs button{border:0;background:none;padding:7px 14px;border-radius:8px;font:inherit;font-weight:600;color:var(--mut)}.xs-tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}" +
     ".xs-wn{display:inline-flex;align-items:center;gap:8px}.xs-wn[hidden],.xs-v[hidden]{display:none!important}.xs-wn .btn{padding:6px 12px}.xs-wn b{font-size:16px;min-width:190px;text-align:center}.xs-wn .btn[disabled]{opacity:.4}" +
+    ".xs-show{margin-left:auto}" +
+    ".hide-posts .cc-chip,.hide-posts .cc-card,.hide-posts .xl-p,.hide-posts .xc-p,.hide-events .cc-ev,.hide-events .xl-e,.hide-events .xc-e,.hide-holidays .cc-hol,.hide-holidays .xl-h,.hide-holidays .cc-week .cc-evs{display:none!important}.hide-holidays .cc-day.hd{background:none}" +
     ".xs-v{display:flex;flex-direction:column}.xsheet .cc-week{grid-template-columns:repeat(7,minmax(150px,1fr))!important;row-gap:0!important}" +
     "@media screen{.xsheet{width:auto;max-width:" + SHEET_W + "px;margin:0 auto}.xsheet .cc-week{overflow-x:auto}}" +
     ".xsheet [data-open],.xsheet #cc-modal button,.xsheet #cc-modal a,.xsheet .xs-bar button{cursor:pointer!important}.xsheet [data-open]:hover{filter:brightness(.96)}.xsheet .cc-card[data-open]:hover{box-shadow:0 2px 10px rgba(4,35,60,.2)!important}" +
@@ -852,7 +892,7 @@
     "var ws=document.querySelectorAll('.xs-v[data-w]'),wi=+(document.body.getAttribute('data-wi')||0),wl=document.getElementById('xs-wl'),wn=document.getElementById('xs-wn'),mv=document.querySelector('.xs-v[data-m]');" +
     "function show(v){[].forEach.call(document.querySelectorAll('.xs-tabs button'),function(b){b.className=b.getAttribute('data-v')===v?'on':'';});mv.hidden=v!=='month';wn.hidden=v!=='week';[].forEach.call(ws,function(w,i){w.hidden=v!=='week'||i!==wi;});" +
     "if(v==='week'){wl.textContent=ws[wi].getAttribute('data-l');wn.querySelector('[data-d=\"-1\"]').disabled=wi===0;wn.querySelector('[data-d=\"1\"]').disabled=wi===ws.length-1;}}" +
-    "document.addEventListener('click',function(e){var t=e.target.closest('.xs-tabs button');if(t){show(t.getAttribute('data-v'));return;}var d=e.target.closest('#xs-wn [data-d]');if(d){wi=Math.max(0,Math.min(ws.length-1,wi+ +d.getAttribute('data-d')));show('week');}});" +
+    "document.addEventListener('click',function(e){var g=e.target.closest('.xs-show .cc-tg');if(g){var k=g.getAttribute('data-k'),on=!g.classList.contains('on');g.classList.toggle('on',on);g.setAttribute('aria-pressed',on);document.body.classList.toggle('hide-'+k,!on);return;}var t=e.target.closest('.xs-tabs button');if(t){show(t.getAttribute('data-v'));return;}var d=e.target.closest('#xs-wn [data-d]');if(d){wi=Math.max(0,Math.min(ws.length-1,wi+ +d.getAttribute('data-d')));show('week');}});" +
     "show(document.body.getAttribute('data-v')||'month');})();";
   function detailTemplates(body) {
     var keys = [], re = / data-open='([^']*)'/g, m;
@@ -876,31 +916,33 @@
       .replace(/ data-act='hol' data-day='([^']*)'/g, " data-open='h:$1'")
       .replace(/ data-(?:act|day|id)='[^']*'/g, "").replace(/ role='button' tabindex='0' aria-label='[^']*'/g, "");
   }
-  function docHtml(emb, logo, page) {
+  function docHtml(emb, logo, page, vis) {
     var st = { st: 1, emb: emb }, body, bar = "", wi = 0, v0 = view;
+    vis = vis || show;
     if (page) { /* the whole month, plus each of its weeks, switched with Month / Week like the app */
       var c = cur, wks = monthWeeks(), cw = ymd(weekStart(cur));
       body = "<div class='xs-v' data-m='1'>" + cleanBody(asView("month", c, function () { return monthHtml(st); })) + "</div>" +
         wks.map(function (w, i) { if (ymd(w) === cw) wi = i; return "<div class='xs-v' data-w='" + i + "' data-l='" + esc(asView("week", w, heading)) + "' hidden>" + cleanBody(asView("week", w, function () { return weekHtml(st); })) + "</div>"; }).join("");
       bar = "<div class='xs-bar'><div class='xs-tabs'><button type='button' data-v='month'>Month</button><button type='button' data-v='week'>Week</button></div>" +
-        "<div class='xs-wn' id='xs-wn' hidden><button type='button' class='btn' data-d='-1' aria-label='Previous week'>‹</button><b id='xs-wl'></b><button type='button' class='btn' data-d='1' aria-label='Next week'>›</button></div></div>";
+        "<div class='xs-wn' id='xs-wn' hidden><button type='button' class='btn' data-d='-1' aria-label='Previous week'>‹</button><b id='xs-wl'></b><button type='button' class='btn' data-d='1' aria-label='Next week'>›</button></div>" +
+        "<div class='cc-show xs-show' role='group' aria-label='Show'><span>Show</span>" + [["posts", "Posts"], ["events", "Events"], ["holidays", "PH holidays"]].map(function (x) { return "<button type='button' class='cc-tg" + (vis[x[0]] ? " on" : "") + "' data-k='" + x[0] + "' aria-pressed='" + !!vis[x[0]] + "'><i></i>" + x[1] + "</button>"; }).join("") + "</div></div>";
       view = "month"; /* the heading and counts describe the whole month */
     } else body = cleanBody(view === "month" ? monthHtml(st) : weekHtml(st));
     var n = rangePosts().length;
     var tpl = page ? detailTemplates(body) : "";
     if (!page) body = body.replace(/ data-open='[^']*'/g, "").replace(/<button type='button'/g, "<div").replace(/<\/button>/g, "</div>");
-    var legend = (show.posts ? Object.keys(TYPES).map(function (k) { return "<span class='xs-l t-" + k + "'>" + ico(k, 15) + TYPES[k][0] + "</span>"; }).join("") +
-      Object.keys(CHS).map(function (k) { return "<span class='xs-l'><span class='cc-dot " + k + "'></span>" + CHS[k] + "</span>"; }).join("") : "") +
-      (show.posts ? Object.keys(STAT).map(function (k) { return "<span class='xs-l s-" + k + "' style='color:var(--sc)'>" + ico(k, 15) + "<span style='color:var(--mut)'>" + STAT[k] + "</span></span>"; }).join("") : "") +
-      (show.events ? "<span class='xs-l'><span class='cc-ev' style='margin:0;padding:1px 10px'>&nbsp;</span>Event</span>" : "") +
-      (show.holidays ? "<span class='xs-l' style='color:var(--red)'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Regular holiday</span></span><span class='xs-l' style='color:#d07a12'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Special non-working day</span></span>" : "");
+    var legend = (show.posts ? Object.keys(TYPES).map(function (k) { return "<span class='xs-l xl-p t-" + k + "'>" + ico(k, 15) + TYPES[k][0] + "</span>"; }).join("") +
+      Object.keys(CHS).map(function (k) { return "<span class='xs-l xl-p'><span class='cc-dot " + k + "'></span>" + CHS[k] + "</span>"; }).join("") : "") +
+      (show.posts ? Object.keys(STAT).map(function (k) { return "<span class='xs-l xl-p s-" + k + "' style='color:var(--sc)'>" + ico(k, 15) + "<span style='color:var(--mut)'>" + STAT[k] + "</span></span>"; }).join("") : "") +
+      (show.events ? "<span class='xs-l xl-e'><span class='cc-ev' style='margin:0;padding:1px 10px'>&nbsp;</span>Event</span>" : "") +
+      (show.holidays ? "<span class='xs-l xl-h' style='color:var(--red)'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Regular holiday</span></span><span class='xs-l xl-h' style='color:#d07a12'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Special non-working day</span></span>" : "");
     var r0 = rangeDays(), ne = 0; if (show.events) for (var dd = parse(r0[0]); ymd(dd) <= r0[1]; dd = addDays(dd, 1)) ne += evsOn(ymd(dd)).filter(function (e) { return occ(e, ymd(dd)) === ymd(dd); }).length;
-    var sheet = "<div class='xsheet cc'><div class='xs-h'><div><h1>Content Calendar</h1><div class='xs-s'>" + esc(heading() + ", " + n + (n === 1 ? " post" : " posts") + (ne ? ", " + ne + (ne === 1 ? " event" : " events") : "")) + "</div></div>" +
+    var sheet = "<div class='xsheet cc'><div class='xs-h'><div><h1>Content Calendar</h1><div class='xs-s'>" + esc(heading()) + "<span class='xc-p'>" + esc(", " + n + (n === 1 ? " post" : " posts")) + "</span>" + (ne ? "<span class='xc-e'>" + esc(", " + ne + (ne === 1 ? " event" : " events")) + "</span>" : "") + "</div></div>" +
       (logo ? "<img class='xs-logo' src='" + logo + "' alt='Xpress Marketing'>" : "") + "</div>" + bar + "<div class='xs-lg'>" + legend + "</div>" + body +
       "<div class='xs-f'>Exported from Xpress Marketing on " + esc(longDate(ymd(new Date()))) + (page ? ". Click any post, event or holiday for its details." : "") + "</div>" +
       (page ? tpl + "<div id='cc-modal'><div class='cc-back' data-x='close'></div><div id='xm'></div></div>" : "") + "</div>";
     return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + esc("Content Calendar · " + heading()) + "</title>" + FONTS +
-      "<style>" + XCSS + "\n" + (page ? XCSS_PAGE : XCSS_RASTER) + "</style></head><body" + (page ? " data-v='" + v0 + "' data-wi='" + wi + "'" : "") + ">" + sheet + (page ? "<script>" + XSCRIPT + "<\/script>" : "") + "</body></html>";
+      "<style>" + XCSS + "\n" + (page ? XCSS_PAGE : XCSS_RASTER) + "</style></head><body" + (page ? " data-v='" + v0 + "' data-wi='" + wi + "' class='" + ["posts", "events", "holidays"].filter(function (k) { return !vis[k]; }).map(function (k) { return "hide-" + k; }).join(" ") + "'" : "") + ">" + sheet + (page ? "<script>" + XSCRIPT + "<\/script>" : "") + "</body></html>";
   }
 
   function lib(k) {
@@ -946,13 +988,16 @@
   function setBusy(t) { var b = $("#cc-dlb"), l = $("#cc-dll"); if (b) b.disabled = !!t; if (l) l.textContent = t || "Download"; }
   function exportAs(fmt) {
     if (exporting || ["html", "pdf", "png"].indexOf(fmt) < 0) return;
-    exporting = true; var v0 = view, c0 = cur, name = fileBase(), up = fmt.toUpperCase(), urls = thumbUrls(fmt === "html");
+    var real = show, html = fmt === "html", ALL = { posts: 1, events: 1, holidays: 1 };
+    exporting = true; var v0 = view, c0 = cur, name = fileBase(), up = fmt.toUpperCase(), urls;
+    if (html) show = ALL; try { urls = thumbUrls(html); } finally { show = real; }
     setBusy("Preparing " + up + "…");
     Promise.all(urls.map(function (u) { return toData(u); })).then(function (arr) {
       var emb = {}; urls.forEach(function (u, i) { if (arr[i]) emb[u] = arr[i]; });
       return toData(LOGO, 4000).then(function (logo) {
         var sv = view, sc = cur; view = v0; cur = c0; /* build the sheet for the view that was on screen when Download was clicked */
-        try { return docHtml(emb, logo, fmt === "html"); } finally { view = sv; cur = sc; }
+        if (html) show = ALL;
+        try { return docHtml(emb, logo, html, real); } finally { view = sv; cur = sc; show = real; }
       });
     }).then(function (html) {
       if (fmt === "html") { saveFile(new Blob([html], { type: "text/html;charset=utf-8" }), name + ".html"); return; }

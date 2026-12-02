@@ -495,3 +495,22 @@ table.mx{border-collapse:separate;border-spacing:0;min-width:820px}
 .mnav .btn{padding:6px 12px}
 .mnote{margin:-6px 0 14px;padding:9px 12px;border-left:3px solid #f2a65a;background:var(--soft);border-radius:0 8px 8px 0;font-size:12.5px;color:var(--mut)}
 a.tpen.on{opacity:.75;text-decoration:none}
+
+/* Targets: white main card with its settings gear */
+.hero.lite{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.hero.lite::after{opacity:.07}
+.hero.lite small{opacity:1;color:var(--mut)}
+.hero.lite .side{border-left-color:var(--line)}
+.hero.lite .track{background:var(--soft)}
+.hero>.hgear{position:absolute;top:12px;right:12px;z-index:2;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--mut);cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.hero>.hgear:hover{color:var(--ink);border-color:var(--accent);background:var(--soft)}
+.hero>.hgear svg{width:17px;height:17px}
+.modal .mfd{display:grid;gap:4px;font-weight:600;font-size:12px;color:var(--mut)}.modal .mfd .dd{width:100%}
+
+/* AppsFlyer page: channel checklist dropdown */
+.dd.ck .ddl{white-space:normal;min-width:220px;padding:6px}
+.ckr{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;cursor:pointer;font-weight:600;color:var(--ink)}
+.ckr:hover{background:var(--soft)}
+.ckr input{width:16px;height:16px;margin:0;accent-color:var(--red)}
+.ckn{display:block;padding:6px 10px 4px;color:var(--mut);font-size:11.5px;font-weight:500}
+.modal select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;font:inherit;font-weight:500}

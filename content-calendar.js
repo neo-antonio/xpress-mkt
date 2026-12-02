@@ -123,6 +123,7 @@
     "#cc-modal input:focus,#cc-modal select:focus,#cc-modal textarea:focus{border-color:var(--red);outline:0;box-shadow:0 0 0 3px rgba(236,31,39,.2)}",
     ".cc-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cc-chk{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}",
     ".cc-chk input{width:16px;height:16px;margin:0;accent-color:var(--red)}",
+    ".cc-story{border-style:dashed}.cc-badge.cc-sty{background:none;border:1px dashed var(--line)}",
     ".cc-pv img{display:block;max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-top:2px}",
     ".cc-err{color:var(--red);font-size:13px}.cc-hint{font-size:12px;color:var(--mut)}",
     /* download menu (built on the shared .dd dropdown) */
@@ -152,6 +153,7 @@
     ready: "<path d='M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M14 3v5h5M9 14.5l2 2 4-4'/>",
     posted: "<circle cx='12' cy='12' r='8.5'/><path d='M8.5 12.2l2.4 2.4 4.6-4.8'/>",
     flag: "<path d='M5 21V4M5 4h11l-2 4 2 4H5'/>",
+    story: "<circle cx='12' cy='12' r='8.5' stroke-dasharray='3.2 2.4'/><path d='M12 8.5v7M8.5 12h7'/>",
     gear: "<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/>"
   };
   function ico(t, sz) { sz = sz || 14; return "<svg class='ico' width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + ICO[t] + "</svg>"; }
@@ -490,21 +492,26 @@
   function closeModal() { modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; editingEv = null; }
   addEventListener("keydown", function (e) { if (e.key === "Escape" && modal.className === "on") closeModal(); });
 
-  function openPost(id) {
-    var p = byId(id); if (!p) return;
-    editing = p;
-    var ty = TYPES[p.type], when = longDate(p.date) + (p.time ? " at " + fmtTime(p.time) : ""), hasRef = refsOf(p.ref).length > 0;
-    var chs = (p.channels || []).map(function (c) { return "<span class='cc-badge'><span class='cc-dot " + c + "'></span>" + CHS[c] + "</span>"; }).join("") || "<span class='cc-badge'>No channel set</span>";
-    var h = "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ty t-" + p.type + "'>" + ico(p.type, 14) + " " + ty[0] + "</span></div><h2>" + esc(p.title || "Untitled post") + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
-      "<div class='cc-f'><span class='lb'>Status</span>" + segHtml(stOf(p)) + "</div>" +
+  /* the details of a post: used by the dialog here and, read-only, by the HTML export (x = true) */
+  function postBody(p, x) {
+    var ty = TYPES[p.type], when = longDate(p.date) + (p.time ? " at " + fmtTime(p.time) : ""), hasRef = refsOf(p.ref).length > 0, st = stOf(p);
+    var chs = ((p.channels || []).map(function (c) { return "<span class='cc-badge'><span class='cc-dot " + c + "'></span>" + CHS[c] + "</span>"; }).join("") || "<span class='cc-badge'>No channel set</span>") +
+      (p.story ? "<span class='cc-badge cc-sty'>" + ico("story", 13) + " Also as a story</span>" : "");
+    return "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ty t-" + p.type + "'>" + ico(p.type, 14) + " " + ty[0] + "</span></div><h2>" + esc(p.title || "Untitled post") + "</h2></div><button type='button' class='cc-x' data-" + (x ? "x" : "m") + "='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      "<div class='cc-f'><span class='lb'>Status</span>" + (x ? "<div class='cc-row'><span class='cc-badge s-" + st + "'><span style='color:var(--sc);display:inline-flex'>" + ico(st, 14) + "</span> " + STAT[st] + "</span></div>" : segHtml(st)) + "</div>" +
       "<div class='cc-f'><span class='lb'>Scheduled to post</span><div class='v'>" + esc(when) + (p.time ? "" : " (no time set)") + "</div></div>" +
       "<div class='cc-f'><span class='lb'>Channels</span><div class='cc-row'>" + chs + "</div></div>" +
       "<div class='cc-f'><span class='lb'>Reference " + (p.type === "video" ? "video" : p.type === "carousel" ? "slides" : "image") + "</span>" +
       (hasRef ? embedAll(p) : "<div class='cc-none'>No reference yet. Follow the instructions below.</div>") + "</div>" +
       (/^https?:\/\//i.test(p.cover || "") ? "<div class='cc-f'><span class='lb'>Cover image</span>" + embed(p.cover) + "</div>" : "") +
-      "<div class='cc-f'><span class='lb'>Caption</span>" + (p.caption ? "<div class='v'>" + esc(p.caption) + "</div><div><button type='button' class='btn' data-m='copy'>Copy caption</button></div>" : "<div class='cc-empty' style='padding:0'>No caption yet</div>") + "</div>" +
-      (p.notes || !hasRef ? "<div class='cc-f cc-ins'><span class='lb'>" + (hasRef ? "Notes" : "Instructions") + "</span>" + (p.notes ? "<div class='v'>" + esc(p.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No instructions added yet. Edit the post to add them.</div>") + "</div>" : "") +
-      "</div><div class='cc-mf'><button type='button' class='btn dng sp' data-m='del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='edit'>Edit post</button></div>";
+      "<div class='cc-f'><span class='lb'>Caption</span>" + (p.caption ? "<div class='v'>" + esc(p.caption) + "</div><div><button type='button' class='btn' " + (x ? "data-copy='1'" : "data-m='copy'") + ">Copy caption</button></div>" : "<div class='cc-empty' style='padding:0'>No caption yet</div>") + "</div>" +
+      (p.notes || !hasRef ? "<div class='cc-f cc-ins'><span class='lb'>" + (hasRef ? "Notes" : "Instructions") + "</span>" + (p.notes ? "<div class='v'>" + esc(p.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No instructions added yet." + (x ? "" : " Edit the post to add them.") + "</div>") + "</div>" : "") +
+      "</div>";
+  }
+  function openPost(id) {
+    var p = byId(id); if (!p) return;
+    editing = p;
+    var h = postBody(p) + "<div class='cc-mf'><button type='button' class='btn dng sp' data-m='del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='edit'>Edit post</button></div>";
     openModal(h);
   }
 
@@ -526,7 +533,8 @@
     var v = p || { date: date || ymd(new Date()), time: "09:00", title: "", type: "image", channels: ["facebook"], ref: "", cover: "", caption: "", notes: "", status: "todo" };
     var stOpts = Object.keys(STAT).map(function (k) { return "<option value='" + k + "'" + (stOf(v) === k ? " selected" : "") + ">" + STAT[k] + "</option>"; }).join("");
     var opts = Object.keys(TYPES).map(function (k) { return "<option value='" + k + "'" + (v.type === k ? " selected" : "") + ">" + TYPES[k][0] + "</option>"; }).join("");
-    var chk = Object.keys(CHS).map(function (k) { return "<label class='cc-chk'><input type='checkbox' name='ch' value='" + k + "'" + ((v.channels || []).indexOf(k) > -1 ? " checked" : "") + "> " + CHS[k] + "</label>"; }).join("");
+    var chk = Object.keys(CHS).map(function (k) { return "<label class='cc-chk'><input type='checkbox' name='ch' value='" + k + "'" + ((v.channels || []).indexOf(k) > -1 ? " checked" : "") + "> " + CHS[k] + "</label>"; }).join("") +
+      "<label class='cc-chk cc-story'><input type='checkbox' id='f-story'" + (v.story ? " checked" : "") + "> Also post as a story</label>";
     var h = "<div class='cc-mh'><h2>" + (p ? "Edit post" : "New post") + "</h2><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
       "<div class='cc-f'><label for='f-title'>Title</label><input type='text' id='f-title' value='" + esc(v.title) + "' placeholder='What is this post about?'></div>" +
       "<div class='cc-2'><div class='cc-f'><label for='f-date'>Date to post</label><input type='date' id='f-date' value='" + esc(v.date) + "'></div><div class='cc-f'><label for='f-time'>Time to post</label><input type='time' id='f-time' value='" + esc(v.time) + "'></div></div>" +
@@ -593,14 +601,16 @@
     var a = longDate(e.date), n = span(e);
     return (n ? a + " to " + longDate(e.end) + " (" + (n + 1) + " days)" : a) + (e.yearly ? " · repeats every year" : "");
   }
+  function eventBody(e, x) {
+    return "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ev'>Event</span></div><h2>" + esc(e.title || "Untitled event") + "</h2></div><button type='button' class='cc-x' data-" + (x ? "x" : "m") + "='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
+      "<div class='cc-f'><span class='lb'>When</span><div class='v'>" + esc(evWhen(e)) + "</div></div>" +
+      "<div class='cc-f'><span class='lb'>Notes</span>" + (e.notes ? "<div class='v'>" + esc(e.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No notes</div>") + "</div>" +
+      "<p class='cc-hint' style='margin:0'>Events are dates to plan around. They are not posts, so they are not published anywhere.</p></div>";
+  }
   function openEvent(id) {
     var e = evById(id); if (!e) return;
     editingEv = e;
-    var h = "<div class='cc-mh'><div><div class='cc-row' style='margin-bottom:8px'><span class='cc-badge ev'>Event</span></div><h2>" + esc(e.title || "Untitled event") + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'>" +
-      "<div class='cc-f'><span class='lb'>When</span><div class='v'>" + esc(evWhen(e)) + "</div></div>" +
-      "<div class='cc-f'><span class='lb'>Notes</span>" + (e.notes ? "<div class='v'>" + esc(e.notes) + "</div>" : "<div class='cc-empty' style='padding:0'>No notes</div>") + "</div>" +
-      "<p class='cc-hint' style='margin:0'>Events are dates to plan around. They are not posts, so they are not published anywhere.</p>" +
-      "</div><div class='cc-mf'><button type='button' class='btn dng sp' data-m='ev-del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='ev-edit'>Edit event</button></div>";
+    var h = eventBody(e) + "<div class='cc-mf'><button type='button' class='btn dng sp' data-m='ev-del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='ev-edit'>Edit event</button></div>";
     openModal(h);
   }
   function openEventForm(e, date) {
@@ -644,12 +654,15 @@
   }
   function openHoliday(s) {
     var hs = holidays(+s.slice(0, 4))[s] || []; if (!hs.length) return;
-    var exp = hs.some(function (x) { return x.expected; });
-    var h = "<div class='cc-mh'><div><h2>" + esc(longDate(s)) + "</h2></div><button type='button' class='cc-x' data-m='close' aria-label='Close'>×</button></div><div class='cc-mb'><div class='cc-hl'>" +
-      hs.map(function (x) { return "<div><span class='cc-badge h-" + x.kind + "'>" + ico("flag", 13) + " " + HKIND[x.kind] + "</span><b>" + esc(x.name) + "</b><span class='cc-hint'>" + (x.kind === "working" ? "Commemorated, but a normal working day." : x.kind === "regular" ? "Nationwide regular holiday. Expect lower office-hour traffic and holiday travel." : "Nationwide special non-working day.") + "</span></div>"; }).join("") +
-      "</div><p class='cc-hint' style='margin:0'>" + (exp ? "Expected date, worked out from the usual rules. Check it against the official proclamation for " + s.slice(0, 4) + ", which can move or add days. Eid'l Fitr and Eid'l Adha are added once proclaimed." : "From the official Malacañang proclamation for " + s.slice(0, 4) + ". Local holidays and Eid dates proclaimed later may not be listed.") + "</p></div>" +
+    var h = holidayBody(s, hs) +
       "<div class='cc-mf'><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='hol-post' data-day='" + s + "'>Plan a post</button></div>";
     openModal(h);
+  }
+  function holidayBody(s, hs, x) {
+    var exp = hs.some(function (y) { return y.expected; });
+    return "<div class='cc-mh'><div><h2>" + esc(longDate(s)) + "</h2></div><button type='button' class='cc-x' data-" + (x ? "x" : "m") + "='close' aria-label='Close'>×</button></div><div class='cc-mb'><div class='cc-hl'>" +
+      hs.map(function (x) { return "<div><span class='cc-badge h-" + x.kind + "'>" + ico("flag", 13) + " " + HKIND[x.kind] + "</span><b>" + esc(x.name) + "</b><span class='cc-hint'>" + (x.kind === "working" ? "Commemorated, but a normal working day." : x.kind === "regular" ? "Nationwide regular holiday. Expect lower office-hour traffic and holiday travel." : "Nationwide special non-working day.") + "</span></div>"; }).join("") +
+      "</div><p class='cc-hint' style='margin:0'>" + (exp ? "Expected date, worked out from the usual rules. Check it against the official proclamation for " + s.slice(0, 4) + ", which can move or add days. Eid'l Fitr and Eid'l Adha are added once proclaimed." : "From the official Malacañang proclamation for " + s.slice(0, 4) + ". Local holidays and Eid dates proclaimed later may not be listed.") + "</p></div>";
   }
 
   /* ---------- image upload to the Drive folder (through Apps Script) ---------- */
@@ -714,7 +727,7 @@
     if (cv && !/^https?:\/\//i.test(cv)) { err.textContent = "The cover image link must start with http:// or https://"; return; }
     var chs = [].slice.call(modal.querySelectorAll("input[name=ch]:checked")).map(function (i) { return i.value; });
     if (!chs.length) { err.textContent = "Choose at least one channel: Facebook, Instagram or TikTok."; return; }
-    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), cover: cv, caption: val("#f-cap"), notes: val("#f-notes"), status: val("#f-status") };
+    var p = { id: editing ? editing.id : newId(), date: date, time: val("#f-time"), title: val("#f-title").trim() || "Untitled post", type: val("#f-type"), channels: chs, ref: rs.join("\n"), cover: cv, caption: val("#f-cap"), notes: val("#f-notes"), status: val("#f-status"), story: modal.querySelector("#f-story").checked };
     err.textContent = ""; btn.disabled = true; btn.textContent = "Saving…";
     apiPost({ action: "calendar_save", post: p }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
@@ -783,13 +796,23 @@
     ".xs-f{margin-top:14px;font-size:12px;color:var(--mut)}",
     ".xsheet *{cursor:default!important}.xsheet .cc-card,.xsheet .cc-day,.xsheet .cc-chip{transition:none;transform:none!important;box-shadow:none!important}",
     ".xsheet .cc-grid{flex:none}.xsheet .cc-week{flex:none;overflow:visible}.xsheet .cc-col{min-height:260px}",
-    ".xsheet .cc-chip{align-items:flex-start;line-height:1.35}.xsheet .cc-chip .tt,.xsheet .cc-nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.xsheet .cc-dots{margin-top:3px}.xsheet .cc-chip .ti{margin-top:1px}",
-    ".xsheet .cc-ev{background:#ede6fd}.xsheet .cc-dp.today .cc-chip{background:var(--soft)}.xsheet .cc-hol,.xsheet .cc-ev .tt{white-space:normal;overflow:visible}.xsheet .cc-hol{display:flex;gap:4px;align-items:flex-start}.xsheet .cc-dh{align-items:flex-start}",
+    ".xsheet .cc-ev{background:#ede6fd}.xsheet .cc-dp.today .cc-chip{background:var(--soft)}",
     ".xsheet .cc-nm{line-height:1.3}.xsheet .cc-ph{background:var(--soft)}.xsheet .cc-bg{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}",
     Object.keys(TCOL).map(function (k) { return ".xsheet .cc-card.t-" + k + "{background:" + mix(TCOL[k], "#ffffff", .11) + ";border-color:" + mix(TCOL[k], "#dde3e9", .28) + "}"; }).join(""),
     "@media print{html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:landscape;margin:8mm}.xsheet{width:auto!important;padding:0!important}}"
   ].join("\n");
-  var XCSS_PAGE = "@media screen{.xsheet{width:auto;max-width:" + SHEET_W + "px;margin:0 auto}.xsheet .cc-week{overflow-x:auto}}";
+  /* PNG and PDF can't be clicked, so their titles wrap in full; the HTML page cuts them off like the app does */
+  var XCSS_RASTER = ".xsheet .cc-chip{align-items:flex-start;line-height:1.35}.xsheet .cc-chip .tt,.xsheet .cc-nm{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.xsheet .cc-dots{margin-top:3px}.xsheet .cc-chip .ti{margin-top:1px}" +
+    ".xsheet .cc-hol,.xsheet .cc-ev .tt{white-space:normal;overflow:visible}.xsheet .cc-hol{display:flex;gap:4px;align-items:flex-start}.xsheet .cc-dh{align-items:flex-start}";
+  var XCSS_PAGE = ".xs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px}" +
+    ".xs-tabs{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}.xs-tabs button{border:0;background:none;padding:7px 14px;border-radius:8px;font:inherit;font-weight:600;color:var(--mut)}.xs-tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}" +
+    ".xs-wn{display:inline-flex;align-items:center;gap:8px}.xs-wn[hidden],.xs-v[hidden]{display:none!important}.xs-wn .btn{padding:6px 12px}.xs-wn b{font-size:16px;min-width:190px;text-align:center}.xs-wn .btn[disabled]{opacity:.4}" +
+    ".xs-v{display:flex;flex-direction:column}.xsheet .cc-week{grid-template-columns:repeat(7,minmax(150px,1fr))!important;row-gap:0!important}" +
+    "@media screen{.xsheet{width:auto;max-width:" + SHEET_W + "px;margin:0 auto}.xsheet .cc-week{overflow-x:auto}}" +
+    ".xsheet [data-open],.xsheet #cc-modal button,.xsheet #cc-modal a,.xsheet .xs-bar button{cursor:pointer!important}.xsheet [data-open]:hover{filter:brightness(.96)}.xsheet .cc-card[data-open]:hover{box-shadow:0 2px 10px rgba(4,35,60,.2)!important}" +
+    "#xm{display:contents}@media print{#cc-modal{display:none!important}}" +
+    ".xsheet .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;transition:box-shadow .2s}.xsheet .btn:hover{box-shadow:0 2px 8px rgba(4,35,60,.18)}" +
+    ".xsheet .cc-lnk a{color:var(--accent)}@keyframes fade{from{opacity:0}}@keyframes pop{from{opacity:0;transform:scale(.96) translateY(6px)}}";
 
   function clip(s, n) { s = String(s || ""); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; }
   function rangeDays() {
@@ -798,9 +821,10 @@
   }
   function rangePosts() { var r = rangeDays(); return !show.posts ? [] : posts.filter(function (p) { return p.date >= r[0] && p.date <= r[1]; }); }
   function fileBase() { return "content-calendar-" + (view === "month" ? cur.getFullYear() + "-" + p2(cur.getMonth() + 1) : "week-" + ymd(weekStart(cur))); }
-  function thumbUrls() {
-    var out = []; if (view !== "week" || !show.posts) return out;
-    rangePosts().forEach(function (p) {
+  function thumbUrls(all) {
+    var out = []; if ((!all && view !== "week") || !show.posts) return out;
+    var wk = monthWeeks(), a = ymd(wk[0]), b = ymd(addDays(wk[wk.length - 1], 6));
+    (all ? posts.filter(function (p) { return p.date >= a && p.date <= b; }) : rangePosts()).forEach(function (p) {
       var t = thumbOf(p);
       if (t && t.k === "img" && out.indexOf(t.s) < 0) out.push(t.s);
     });
@@ -817,11 +841,54 @@
     return Promise.race([job, to]).then(function (v) { clearTimeout(t); return v; });
   }
 
+  /* HTML export only: each post, event and holiday on the sheet opens the same details as here (previews, links, caption, notes),
+     from <template>s that a few lines of script show in a dialog. PNG and PDF get the plain sheet. */
+  var XSCRIPT = "(function(){var m=document.getElementById('cc-modal'),slot=document.getElementById('xm');" +
+    "function open(k){var t=null,ts=document.querySelectorAll('template[data-k]');for(var i=0;i<ts.length;i++)if(ts[i].getAttribute('data-k')===k)t=ts[i];if(!t)return;slot.innerHTML='';slot.appendChild(t.content.cloneNode(true));m.className='on';document.body.style.overflow='hidden';var f=slot.querySelector('.cc-x');if(f)f.focus();}" +
+    "function close(){m.className='';slot.innerHTML='';document.body.style.overflow='';}" +
+    "document.addEventListener('click',function(e){var o=e.target.closest('[data-open]');if(o){open(o.getAttribute('data-open'));return;}if(e.target.closest('[data-x=close]')){close();return;}" +
+    "var c=e.target.closest('[data-copy]');if(c&&navigator.clipboard){navigator.clipboard.writeText(c.parentNode.previousElementSibling.textContent).then(function(){c.textContent='Copied';setTimeout(function(){c.textContent='Copy caption';},1500);});}});" +
+    "document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});" +
+    "var ws=document.querySelectorAll('.xs-v[data-w]'),wi=+(document.body.getAttribute('data-wi')||0),wl=document.getElementById('xs-wl'),wn=document.getElementById('xs-wn'),mv=document.querySelector('.xs-v[data-m]');" +
+    "function show(v){[].forEach.call(document.querySelectorAll('.xs-tabs button'),function(b){b.className=b.getAttribute('data-v')===v?'on':'';});mv.hidden=v!=='month';wn.hidden=v!=='week';[].forEach.call(ws,function(w,i){w.hidden=v!=='week'||i!==wi;});" +
+    "if(v==='week'){wl.textContent=ws[wi].getAttribute('data-l');wn.querySelector('[data-d=\"-1\"]').disabled=wi===0;wn.querySelector('[data-d=\"1\"]').disabled=wi===ws.length-1;}}" +
+    "document.addEventListener('click',function(e){var t=e.target.closest('.xs-tabs button');if(t){show(t.getAttribute('data-v'));return;}var d=e.target.closest('#xs-wn [data-d]');if(d){wi=Math.max(0,Math.min(ws.length-1,wi+ +d.getAttribute('data-d')));show('week');}});" +
+    "show(document.body.getAttribute('data-v')||'month');})();";
+  function detailTemplates(body) {
+    var keys = [], re = / data-open='([^']*)'/g, m;
+    while ((m = re.exec(body))) if (keys.indexOf(m[1]) < 0) keys.push(m[1]);
+    return keys.map(function (k) {
+      var id = k.slice(2), h = "";
+      if (k[0] === "p") { var p = byId(id); if (p) h = postBody(p, 1); }
+      else if (k[0] === "e") { var e = evById(id); if (e) h = eventBody(e, 1); }
+      else { var hs = holidays(+id.slice(0, 4))[id] || []; if (hs.length) h = holidayBody(id, hs, 1); }
+      return h ? "<template data-k='" + esc(k) + "'><div class='cc-dlg' role='dialog' aria-modal='true'>" + h + "<div class='cc-mf'><button type='button' class='btn' data-x='close'>Close</button></div></div></template>" : "";
+    }).join("");
+  }
+  function monthWeeks() { /* week starts covering the month on screen */
+    var first = new Date(cur.getFullYear(), cur.getMonth(), 1), last = new Date(cur.getFullYear(), cur.getMonth() + 1, 0), out = [];
+    for (var w = weekStart(first); w <= last; w = addDays(w, 7)) out.push(w);
+    return out;
+  }
+  function asView(v, c, fn) { var sv = view, sc = cur; view = v; cur = c; try { return fn(); } finally { view = sv; cur = sc; } }
+  function cleanBody(h) {
+    return h.replace(/ data-act='(post|ev)' data-id='([^']*)'/g, function (_, a, id) { return " data-open='" + (a === "post" ? "p" : "e") + ":" + id + "'"; })
+      .replace(/ data-act='hol' data-day='([^']*)'/g, " data-open='h:$1'")
+      .replace(/ data-(?:act|day|id)='[^']*'/g, "").replace(/ role='button' tabindex='0' aria-label='[^']*'/g, "");
+  }
   function docHtml(emb, logo, page) {
-    var n = rangePosts().length, st = { st: 1, emb: emb };
-    var body = (view === "month" ? monthHtml(st) : weekHtml(st))
-      .replace(/ data-(?:act|day|id)='[^']*'/g, "").replace(/ role='button' tabindex='0' aria-label='[^']*'/g, "")
-      .replace(/<button type='button'/g, "<div").replace(/<\/button>/g, "</div>");
+    var st = { st: 1, emb: emb }, body, bar = "", wi = 0, v0 = view;
+    if (page) { /* the whole month, plus each of its weeks, switched with Month / Week like the app */
+      var c = cur, wks = monthWeeks(), cw = ymd(weekStart(cur));
+      body = "<div class='xs-v' data-m='1'>" + cleanBody(asView("month", c, function () { return monthHtml(st); })) + "</div>" +
+        wks.map(function (w, i) { if (ymd(w) === cw) wi = i; return "<div class='xs-v' data-w='" + i + "' data-l='" + esc(asView("week", w, heading)) + "' hidden>" + cleanBody(asView("week", w, function () { return weekHtml(st); })) + "</div>"; }).join("");
+      bar = "<div class='xs-bar'><div class='xs-tabs'><button type='button' data-v='month'>Month</button><button type='button' data-v='week'>Week</button></div>" +
+        "<div class='xs-wn' id='xs-wn' hidden><button type='button' class='btn' data-d='-1' aria-label='Previous week'>‹</button><b id='xs-wl'></b><button type='button' class='btn' data-d='1' aria-label='Next week'>›</button></div></div>";
+      view = "month"; /* the heading and counts describe the whole month */
+    } else body = cleanBody(view === "month" ? monthHtml(st) : weekHtml(st));
+    var n = rangePosts().length;
+    var tpl = page ? detailTemplates(body) : "";
+    if (!page) body = body.replace(/ data-open='[^']*'/g, "").replace(/<button type='button'/g, "<div").replace(/<\/button>/g, "</div>");
     var legend = (show.posts ? Object.keys(TYPES).map(function (k) { return "<span class='xs-l t-" + k + "'>" + ico(k, 15) + TYPES[k][0] + "</span>"; }).join("") +
       Object.keys(CHS).map(function (k) { return "<span class='xs-l'><span class='cc-dot " + k + "'></span>" + CHS[k] + "</span>"; }).join("") : "") +
       (show.posts ? Object.keys(STAT).map(function (k) { return "<span class='xs-l s-" + k + "' style='color:var(--sc)'>" + ico(k, 15) + "<span style='color:var(--mut)'>" + STAT[k] + "</span></span>"; }).join("") : "") +
@@ -829,10 +896,11 @@
       (show.holidays ? "<span class='xs-l' style='color:var(--red)'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Regular holiday</span></span><span class='xs-l' style='color:#d07a12'>" + ico("flag", 15) + "<span style='color:var(--mut)'>Special non-working day</span></span>" : "");
     var r0 = rangeDays(), ne = 0; if (show.events) for (var dd = parse(r0[0]); ymd(dd) <= r0[1]; dd = addDays(dd, 1)) ne += evsOn(ymd(dd)).filter(function (e) { return occ(e, ymd(dd)) === ymd(dd); }).length;
     var sheet = "<div class='xsheet cc'><div class='xs-h'><div><h1>Content Calendar</h1><div class='xs-s'>" + esc(heading() + ", " + n + (n === 1 ? " post" : " posts") + (ne ? ", " + ne + (ne === 1 ? " event" : " events") : "")) + "</div></div>" +
-      (logo ? "<img class='xs-logo' src='" + logo + "' alt='Xpress Marketing'>" : "") + "</div><div class='xs-lg'>" + legend + "</div>" + body +
-      "<div class='xs-f'>Exported from Xpress Marketing on " + esc(longDate(ymd(new Date()))) + "</div></div>";
+      (logo ? "<img class='xs-logo' src='" + logo + "' alt='Xpress Marketing'>" : "") + "</div>" + bar + "<div class='xs-lg'>" + legend + "</div>" + body +
+      "<div class='xs-f'>Exported from Xpress Marketing on " + esc(longDate(ymd(new Date()))) + (page ? ". Click any post, event or holiday for its details." : "") + "</div>" +
+      (page ? tpl + "<div id='cc-modal'><div class='cc-back' data-x='close'></div><div id='xm'></div></div>" : "") + "</div>";
     return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + esc("Content Calendar · " + heading()) + "</title>" + FONTS +
-      "<style>" + XCSS + (page ? "\n" + XCSS_PAGE : "") + "</style></head><body>" + sheet + "</body></html>";
+      "<style>" + XCSS + "\n" + (page ? XCSS_PAGE : XCSS_RASTER) + "</style></head><body" + (page ? " data-v='" + v0 + "' data-wi='" + wi + "'" : "") + ">" + sheet + (page ? "<script>" + XSCRIPT + "<\/script>" : "") + "</body></html>";
   }
 
   function lib(k) {
@@ -878,7 +946,7 @@
   function setBusy(t) { var b = $("#cc-dlb"), l = $("#cc-dll"); if (b) b.disabled = !!t; if (l) l.textContent = t || "Download"; }
   function exportAs(fmt) {
     if (exporting || ["html", "pdf", "png"].indexOf(fmt) < 0) return;
-    exporting = true; var v0 = view, c0 = cur, name = fileBase(), up = fmt.toUpperCase(), urls = thumbUrls();
+    exporting = true; var v0 = view, c0 = cur, name = fileBase(), up = fmt.toUpperCase(), urls = thumbUrls(fmt === "html");
     setBusy("Preparing " + up + "…");
     Promise.all(urls.map(function (u) { return toData(u); })).then(function (arr) {
       var emb = {}; urls.forEach(function (u, i) { if (arr[i]) emb[u] = arr[i]; });

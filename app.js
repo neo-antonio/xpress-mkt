@@ -764,7 +764,7 @@ function afAllText() {
 function afSy() { var a = $("#sy-appsflyer"); if (a) { a.textContent = afAllText(); var c = a.closest(".sync"); if (c) c.classList.toggle("err", !!(sy("google_af").err || sy("meta_af").err)); } }
 function integrations() {
   var h = "<div class='top'><div><h1>Integrations</h1><p class='sub'>Where the data comes from. Google Sheets today, direct APIs later.</p></div></div>";
-  h += "<h2 class='gt'>Google Sheets</h2><div class='card'><h2>Connection<span class='mu'>one web app for every sheet</span></h2><div class='cf'><label>Apps Script web app URL<input type='text' data-s='metaUrl' value='" + (S.metaUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label><label>Token (only if you set one in Code.gs)<input type='password' data-s='metaToken' value='" + (S.metaToken || "").replace(/'/g, "&#39;") + "' autocomplete='off'></label></div><div class='btns'><button class='chip " + (S.autoSync !== false ? "good" : "") + "' data-auto='1'>Sync when the app opens: " + (S.autoSync !== false ? "on" : "off") + "</button></div></div>";
+  h += "<h2 class='gt'>Google Sheets</h2><div class='card'><h2>Connection<span class='mu'>one web app for every sheet</span></h2><div class='cf'><label>Apps Script web app URL<input type='text' data-s='metaUrl' value='" + (S.metaUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label><label>Asset Requests web app URL (AssetRequests.gs)<input type='text' data-s='assetUrl' value='" + (S.assetUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label></div><div class='btns'><button class='chip " + (S.autoSync !== false ? "good" : "") + "' data-auto='1'>Sync when the app opens: " + (S.autoSync !== false ? "on" : "off") + "</button></div></div>";
   h += "<h2 class='gt'>Channels</h2>";
   [["google", "Google Ads", "green", "Automatic via Script"], ["meta", "Meta Ads", "orange", "Manual Update"], ["tiktok", "TikTok Ads", "orange", "Manual Update"], ["pokkt", "Pokkt", "orange", "Manual Update"]].forEach(function (c) {
     h += "<div class='card sync" + (sy(c[0]).err ? " err" : "") + "'><div><b>" + c[1] + "</b>" + lamp(c[2], c[3]) + "<p class='note' style='margin:2px 0' id='sy-" + c[0] + "'>" + syText(c[0]) + "</p></div><button class='btn pri' data-a='sync' data-ch='" + c[0] + "'>Sync now</button></div>";
@@ -872,7 +872,7 @@ XPM.onLock(function (o) {
 addEventListener("hashchange", function () { if (!locked) { render(); scrollTo(0, 0); } });
 applyTheme();
 XPM.ready(function () {
-  locked = false; S.metaUrl = XPM.url(); S.metaToken = XPM.token(); S.remember = XPM.remember();
+  locked = false; S.metaUrl = XPM.url(); S.assetUrl = XPM.assetUrl(); S.metaToken = XPM.token(); S.remember = XPM.remember();
   render();
   if (S.metaUrl && S.autoSync !== false) syncAll();
 });

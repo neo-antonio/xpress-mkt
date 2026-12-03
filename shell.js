@@ -5,6 +5,7 @@
      XPM.onLock(fn)      run fn when the person signs out or the token is rejected; fn({wipe: true|false})
      XPM.reentrant       set true when the page can run its ready callback again after signing back in (otherwise the page reloads)
      XPM.url() / XPM.token() / XPM.feed("source=calendar")   the saved Apps Script connection
+     XPM.assetUrl()      the Asset Requests web app (a separate Apps Script, AssetRequests.gs)
      XPM.nav()           re-mark the active sidebar item (the shell also does this on every hash change)
      XPM.wipeOnSignOut(["key"])   localStorage keys to clear when signing out
      XPM.signOut()
@@ -16,7 +17,7 @@
   /* ---------- sidebar contents ----------
      Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
   var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
-  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"], "Ad Channels"]
+  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"], "Ad Channels"]
     .concat(CHANNELS.map(function (c) { return ["index.html#ch-" + c[0], c[1], ""]; })); /* no icon: labels only (the brand tiles in BRANDS are now unused) */
   var FOOT = [["index.html#integrations", "Integrations", "plug"], ["index.html#settings", "Settings", "gear"]];
 
@@ -25,6 +26,7 @@
     home: "<path d='M5.217 20.017v-7.4H2.75L12 3.983l9.25 8.633h-2.467v7.4H13.85v-5.55H10.15v5.55z'/>",
     targets: "<path d='M5 21V3.90002C5 3.90002 5.875 3 8.5 3C11.125 3 12.875 4.8 15.5 4.8C18.125 4.8 19 3.9 19 3.9V14.7C19 14.7 18.125 15.6 15.5 15.6C12.875 15.6 11.125 13.8 8.5 13.8C5.875 13.8 5 14.7 5 14.7'/>",
     /* ad channels are drawn from BRANDS below (rounded-square brand tiles) */
+    assets: "<rect x='5' y='4' width='14' height='17' rx='2.500'/><path d='M9 4V2.800h6V4M8.500 10.500l2 2 4-4M8.500 16.500h7'/>",
     calendar: "<rect x='3.500' y='4.500' width='17' height='16' rx='3'/><path d='M3.500 9.500h17M8 2.500v4M16 2.500v4'/>",
     structure: "<rect x='9' y='3' width='6' height='5' rx='1.500'/><rect x='3' y='16' width='6' height='5' rx='1.500'/><rect x='15' y='16' width='6' height='5' rx='1.500'/><path d='M12 8v4M6 16v-2.500a1.500 1.500 0 0 1 1.500-1.500h9a1.500 1.500 0 0 1 1.500 1.500V16'/>",
     heatmap: "<path d='M5.7 15C4.03377 15.6353 3 16.5205 3 17.4997C3 19.4329 7.02944 21 12 21C16.9706 21 21 19.4329 21 17.4997C21 16.5205 19.9662 15.6353 18.3 15M12 9H12.01M18 9C18 13.0637 13.5 15 12 18C10.5 15 6 13.0637 6 9C6 5.68629 8.68629 3 12 3C15.3137 3 18 5.68629 18 9ZM13 9C13 9.55228 12.5523 10 12 10C11.4477 10 11 9.55228 11 9C11 8.44772 11.4477 8 12 8C12.5523 8 13 8.44772 13 9Z'/>",
@@ -64,18 +66,25 @@
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
   function prefs() { return ls("xpm_prefs", {}); }
   function setPrefs(o) { var p = prefs(); Object.keys(o).forEach(function (k) { p[k] = o[k]; }); try { localStorage.setItem("xpm_prefs", JSON.stringify(p)); } catch (e) {} }
-  function url() { return prefs().metaUrl || ""; }
+  /* The Apps Script web app this tool talks to. Paste your deployment's /exec link between the quotes and the sign-in screen
+     stops asking for it (Integrations can still point a device somewhere else). */
+  var DEFAULT_URL = "https://script.google.com/macros/s/AKfycbxxLGUxFgzBK4r_6DdqSe9ZCD9GqUIt8nESuC33rp8ozmBtoAPwbiljJGLNUkiNNqZJ/exec";
+  /* The Asset Requests sheet has its own Apps Script web app (AssetRequests.gs). Paste its /exec link here once it is deployed. */
+  var DEFAULT_ASSET_URL = "https://script.google.com/macros/s/AKfycbyGMB_WYORsmB29DcJyFVZ4nTCiz1jUpgfqSylpLNnPkxTtm62JjPyk1pZMwWnYAOX-rQ/exec";
+  function url() { return prefs().metaUrl || DEFAULT_URL; }
+  function assetUrl() { return prefs().assetUrl || DEFAULT_ASSET_URL; }
   function token() { return prefs().metaToken || ""; }
 
   /* the saved theme, before the first paint ("system" leaves the attribute off) */
   try { var th = JSON.parse(localStorage.getItem("xpm_theme")); if (th === "light" || th === "dark") document.documentElement.setAttribute("data-theme", th); } catch (e) {}
 
   /* ---------- public API ---------- */
-  var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th", "xpm_cc_events"], booted = false;
+  var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th", "xpm_cc_events", "xpm_ar_rows"], booted = false;
   var XPM = window.XPM = {
     locked: true,
     reentrant: false,
     url: url,
+    assetUrl: assetUrl,
     token: token,
     remember: function () { return prefs().remember; },
     feed: function (q) { var u = url(), t = token(); return u + (u.indexOf("?") > -1 ? "&" : "?") + q + (t ? "&token=" + encodeURIComponent(t) : ""); },
@@ -97,7 +106,7 @@
   function verify(u, t) {
     var q = u + (u.indexOf("?") > -1 ? "&" : "?") + "action=ping&source=meta&t=" + Date.now() + "&token=" + encodeURIComponent(t);
     return fetch(q).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || !j.ok) throw new Error(j && /token/i.test(j.error || "") ? "Incorrect token." : ((j && j.error) || "The script returned an error."));
+      if (!j || !j.ok) throw new Error(j && /token|password|user/i.test(j.error || "") ? "Incorrect username or password." : ((j && j.error) || "The script returned an error."));
     }, function () { throw new Error("Could not reach the server. Check the web app URL and your connection."); });
   }
 
@@ -122,26 +131,29 @@
   /* ---------- sign-in screen ---------- */
   var fails = 0, lockUntil = 0;
   function showLogin(msg, busy) {
-    var p = prefs(), needUrl = !p.metaUrl;
-    $("#login").innerHTML = "<form class='lg' id='lgf' autocomplete='off'><img class='logo l' src='icon/xpress-logo.png' alt='Xpress'><img class='logo d' src='icon/xpress-logo-dark.png' alt='Xpress'><h1>Xpress Marketing</h1><p>" + (busy ? "Checking access…" : "Enter your access token to continue.") + "</p>" +
+    var p = prefs(), needUrl = !url();
+    $("#login").innerHTML = "<form class='lg' id='lgf'><img class='logo l' src='icon/xpress-logo.png' alt='Xpress'><img class='logo d' src='icon/xpress-logo-dark.png' alt='Xpress'><h1>Xpress Marketing</h1><p>" + (busy ? "Checking access…" : "Sign in to continue.") + "</p>" +
       (needUrl ? "<label>Apps Script web app URL<input type='text' id='lgu' placeholder='https://script.google.com/macros/s/.../exec' autocapitalize='off' spellcheck='false'></label>" : "") +
-      "<label>Access token<span class='pw'><input type='password' id='lgt' autocapitalize='off' spellcheck='false'" + (busy ? " disabled" : "") + "><button type='button' id='lgs'>Show</button></span></label>" +
+      "<label>Username<input type='text' id='lgn' name='username' autocomplete='username' autocapitalize='off' spellcheck='false' value='" + esc(p.lastUser || "") + "'" + (busy ? " disabled" : "") + "></label>" +
+      "<label>Password<span class='pw'><input type='password' id='lgt' name='password' autocomplete='current-password' autocapitalize='off' spellcheck='false'" + (busy ? " disabled" : "") + "><button type='button' id='lgs'>Show</button></span></label>" +
       "<label class='rm'><input type='checkbox' id='lgr'" + (p.remember === false ? "" : " checked") + (busy ? " disabled" : "") + "> Remember me for 7 days</label>" +
       "<div class='err' id='lge' role='alert'>" + esc(msg || "") + "</div><button class='btn pri' type='submit' id='lgb'" + (busy ? " disabled" : "") + ">" + (busy ? "Checking…" : "Sign in") + "</button>" +
       (needUrl ? "<p class='fine'>Saved on this device after you sign in.</p>" : "") + "</form>";
-    var t = $("#lgt"); if (t && !busy) t.focus();
+    var t = $("#lgt"), un = $("#lgn"); if (!busy) (un.value ? t : un).focus();
     $("#lgs").onclick = function () { var show = t.type === "password"; t.type = show ? "text" : "password"; this.textContent = show ? "Hide" : "Show"; };
     $("#lgf").onsubmit = function (e) {
       e.preventDefault();
-      var wait = Math.ceil((lockUntil - Date.now()) / 1000), u = needUrl ? $("#lgu").value.trim() : p.metaUrl, tok = t.value.trim(), er = $("#lge"), btn = $("#lgb");
+      var wait = Math.ceil((lockUntil - Date.now()) / 1000), u = needUrl ? $("#lgu").value.trim() : url(), user = un.value.trim(), pw = t.value, er = $("#lge"), btn = $("#lgb");
+      var tok = user.toLowerCase() + ":" + pw; /* sent to Code.gs as the access token on every request */
       if (wait > 0) { er.textContent = "Too many attempts. Try again in " + wait + "s."; return; }
       if (needUrl && !/^https:\/\//.test(u)) { er.textContent = "Enter the https:// web app URL from Apps Script."; return; }
-      if (!tok) { er.textContent = "Enter the access token."; return; }
+      if (!user) { er.textContent = "Enter your username."; un.focus(); return; }
+      if (!pw) { er.textContent = "Enter your password."; t.focus(); return; }
       btn.disabled = true; btn.textContent = "Checking…"; er.textContent = "";
       verify(u, tok).then(function () {
-        fails = 0; var rm = $("#lgr").checked; setPrefs({ remember: rm, metaUrl: u, metaToken: tok }); setRem(rm); unlock();
+        fails = 0; var rm = $("#lgr").checked; setPrefs({ remember: rm, metaUrl: u, metaToken: tok, lastUser: user }); setRem(rm); unlock();
       }, function (err) {
-        if (err.message === "Incorrect token." && ++fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; err = new Error("Too many attempts. Try again in 30s."); }
+        if (err.message === "Incorrect username or password." && ++fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; err = new Error("Too many attempts. Try again in 30s."); }
         btn.disabled = false; btn.textContent = "Sign in"; er.textContent = err.message; t.value = ""; t.focus();
       });
     };
@@ -182,11 +194,13 @@
 
     /* decide: open straight away, or ask for the token */
     var p = prefs();
-    if (p.metaUrl && p.metaToken && p.remember === undefined) setRem(true); /* logins saved before Remember me existed carry over for 7 days */
-    if (p.metaUrl && p.metaToken && !remOk() && !sessOk() && !seenOk()) { setPrefs({ metaToken: "" }); showLogin(""); }
-    else if (p.metaUrl && p.metaToken) {
+    var u0 = url();
+    if (p.metaToken && p.metaToken.indexOf(":") < 0) { setPrefs({ metaToken: "" }); p.metaToken = ""; } /* old single access token: sign in again with username and password */
+    if (u0 && p.metaToken && p.remember === undefined) setRem(true);
+    if (u0 && p.metaToken && !remOk() && !sessOk() && !seenOk()) { setPrefs({ metaToken: "" }); showLogin(""); }
+    else if (u0 && p.metaToken) {
       unlock(); /* the token is re-checked quietly; only a rejected token goes back to sign-in */
-      verify(p.metaUrl, p.metaToken).then(null, function (err) { if (err.message === "Incorrect token.") { setPrefs({ metaToken: "" }); lock(err.message, false); } });
+      verify(u0, p.metaToken).then(null, function (err) { if (err.message === "Incorrect username or password.") { setPrefs({ metaToken: "" }); lock(err.message, false); } });
     } else showLogin("");
   }
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);

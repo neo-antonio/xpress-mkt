@@ -70,6 +70,134 @@
   }
   function viewTotal() { var t = 0; campaigns(S.root, 0).forEach(function (c) { var v = pnum(c.budget); if (c.f && isFinite(v)) t += v; }); return t; }
 
+  /* ---------- creatives on ads (n.cr) ----------
+     Each row is one creative: { id, del (deliverables), refs, ins (instructions), type, media: { url, kind } }.
+     A row with a deliverable is a request: "Save & send" puts it in the Asset Requests sheet (Purpose "Ad", matched by its id, so
+     sending again updates the row). A row with only an image or video is just a creative shown on the card; no request is made.
+     Uploads go to the shared Drive folder through Code.gs (same as the Content Calendar). */
+  var EYE = "<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg>";
+  var RASTER = false, CR = null, CTYPES = ["Image", "Video", "Carousel"];
+  var AR_COL = { "requested": "#e3e3e3", "awaiting approval": "#bfe1f6", "assigned": "#ffe5a0", "doing": "#ffe5a0", "revising": "#ffe5a0", "for posting": "#d4edbc", "posted": "#11734b", "done": "#11734b", "on hold": "#ffcfc9", "archived": "#b10202" };
+  function crid() { return "ad" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function mThumb(u) {
+    var x; u = String(u || "");
+    if ((x = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]+)/.exec(u))) return "https://drive.google.com/thumbnail?id=" + x[1] + "&sz=w400";
+    if ((x = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/.exec(u))) return "https://i.ytimg.com/vi/" + x[1] + "/hqdefault.jpg";
+    if (/\.(jpe?g|png|gif|webp|avif|svg)(\?|#|$)/i.test(u)) return u;
+    return "";
+  }
+  function mVid(m) { return m && (m.kind === "video" || /youtu\.?be|vimeo\.com|\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(m.url)); }
+  function mtile(m, more) {
+    var t = mThumb(m.url), raw = !t && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(m.url);
+    return "<a class='xc-mt" + (more ? " more" : "") + "' href='" + esc(m.url) + "' target='_blank' rel='noopener noreferrer'" + (more && !RASTER ? " data-act='eye'" : "") + ">" +
+      (t ? "<img src='" + esc(t) + "' alt='' loading='lazy' referrerpolicy='no-referrer' onerror=\"this.remove()\">" : raw ? "<video src='" + esc(m.url) + "#t=0.5' muted preload='metadata'></video>" : "<span class='xc-ml'>Link</span>") +
+      (mVid(m) && !more ? "<span class='xc-mp'>▶</span>" : "") + (more ? "<span class='xc-more'>+" + more + "</span>" : "") + "</a>";
+  }
+  function crStrip(n, ex) {
+    var cr = n.cr || [], ms = cr.filter(function (c) { return c.media && c.media.url; }).map(function (c) { return c.media; }), rq = cr.filter(function (c) { return String(c.del || "").trim(); }).length;
+    if (!cr.length) return "";
+    var h = "";
+    if (ms.length) {
+      if (RASTER) h += "<div class='xc-d'><i>Creatives:</i> " + ms.length + (ms.length === 1 ? " image or video" : " images or videos") + "</div>"; /* PNG and PDF can't draw pictures from other sites */
+      else h += "<div class='xc-media' data-id='" + n.id + "'>" + ms.slice(0, 5).map(function (m, i) { return mtile(m, i === 4 && ms.length > 5 ? ms.length - 4 : 0); }).join("") + "</div>";
+    }
+    if (rq) h += "<div class='xc-d'><i>Requests:</i> " + rq + (rq === 1 ? " deliverable" : " deliverables") + "</div>";
+    return h;
+  }
+
+  function crRow(r, i) {
+    var lk = (CR.look || {})[r.id], m = r.media && r.media.url ? r.media : null;
+    var stc = lk ? "<span class='xc-crs' style='background:" + (AR_COL[String(lk.status).toLowerCase()] || "#e3e3e3") + ";color:" + (/^(posted|done|archived)$/i.test(lk.status) ? "#fff" : "#1d2a33") + "'>" + esc(lk.status || "Not set") + "</span>" + (lk.output && !m ? "<button type='button' class='xc-lnk' data-cr='useout' data-i='" + i + "'>Use output</button>" : "") : r.sent ? "<span class='xc-crs'>Sent</span>" : "";
+    return "<div class='xc-crr' data-i='" + i + "'><span class='xc-crn'>" + (i + 1) + "</span>" +
+      "<label><span>Deliverables</span><input type='text' class='xc-in' data-k='del' value='" + esc(r.del) + "' placeholder='e.g. 1:1 static, 9:16 reel'></label>" +
+      "<label><span>References</span><textarea class='xc-in' data-k='refs' rows='2' placeholder='Links, one per line'>" + esc(r.refs) + "</textarea></label>" +
+      "<label><span>Instructions</span><textarea class='xc-in' data-k='ins' rows='2' placeholder='Dimensions, etc.'>" + esc(r.ins) + "</textarea></label>" +
+      "<label><span>Asset type</span><select class='xc-in' data-k='type'>" + CTYPES.map(function (t) { return "<option" + (r.type === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></label>" +
+      "<div class='xc-crm'><span>Image or video</span>" + (m ? "<div class='xc-crp'>" + mtile(m, 0) + "<button type='button' class='xc-lnk' data-cr='rmm' data-i='" + i + "'>Remove</button></div>" :
+        "<input type='text' class='xc-in' data-k='url' placeholder='Paste a link' value=''><div class='xc-cru'><button type='button' class='btn' data-cr='up' data-i='" + i + "'>Upload</button><span class='xc-upm' data-upm='" + i + "'></span></div><input type='file' accept='image/*,video/mp4,video/quicktime,video/webm' data-file='" + i + "' hidden>") + "</div>" +
+      "<div class='xc-crx'>" + stc + "<button type='button' class='xc-ib' data-cr='rm' data-i='" + i + "' title='Remove row' aria-label='Remove row'>×</button></div></div>";
+  }
+  function crRender() {
+    var box = $("#xc-crl"); if (!box || CR.drawing) return;
+    CR.drawing = true; var ae = document.activeElement; if (ae && box.contains(ae)) ae.blur(); /* a focused box being removed would fire its change event again */
+    try { crDraw(box); } finally { CR.drawing = false; }
+  }
+  function crDraw(box) {
+    box.innerHTML = CR.rows.length ? CR.rows.map(crRow).join("") : "<p class='note' style='margin:6px 0'>No creatives yet. Add a row for each deliverable you need, or just attach an image or video.</p>";
+    var n = CR.rows.filter(function (r) { return String(r.del || "").trim(); }).length, o = CR.rows.filter(function (r) { return !String(r.del || "").trim() && r.media && r.media.url; }).length;
+    $("#xc-crsum").textContent = (n ? n + (n === 1 ? " request" : " requests") : "No requests") + (o ? " · " + o + (o === 1 ? " creative only" : " creatives only") : "");
+  }
+  function openCr(id) {
+    var x = IDX.get(id); if (!x) return;
+    CR = { id: id, rows: JSON.parse(JSON.stringify(x.n.cr || [])), look: {} };
+    $("#xc-crt").textContent = x.n.name || "Ad"; $("#xc-crp").textContent = pathOf(id);
+    $("#xc-crmodal").hidden = false; crRender();
+    var ids = CR.rows.filter(function (r) { return r.sent; }).map(function (r) { return r.id; });
+    if (ids.length && XPM.assetUrl && XPM.assetUrl()) arPost({ action: "lookup", ids: ids }).then(function (r) { if (CR && CR.id === id) { CR.look = r.rows || {}; crRender(); } }).catch(function () {});
+  }
+  function crSync() { /* pasted links become media */
+    CR.rows.forEach(function (r) { if (r._url && /^https?:\/\//i.test(r._url.trim())) { r.media = { url: r._url.trim(), kind: mVid({ url: r._url }) ? "video" : "image" }; } delete r._url; });
+  }
+  function crSave(send) {
+    crSync();
+    var x = IDX.get(CR.id); if (!x) return;
+    x.n.cr = CR.rows.filter(function (r) { return String(r.del || "").trim() || String(r.refs || "").trim() || String(r.ins || "").trim() || (r.media && r.media.url); });
+    commit(); render();
+    if (!send) { $("#xc-crmodal").hidden = true; toast("Creatives saved."); return; }
+    var rq = x.n.cr.filter(function (r) { return String(r.del || "").trim(); });
+    if (!rq.length) { $("#xc-crmodal").hidden = true; toast("Saved. Nothing to request: no row has a deliverable."); return; }
+    if (!XPM.assetUrl || !XPM.assetUrl()) { toast("Saved. Connect Asset Requests in Integrations to send requests."); return; }
+    var btn = $("#xc-crsend"); btn.disabled = true; btn.textContent = "Sending…";
+    var where = pathOf(CR.id);
+    arPost({ action: "lookup", ids: rq.map(function (r) { return r.id; }) }).then(function (lk) {
+      var have = lk.rows || {};
+      return arPost({ action: "push", items: rq.map(function (r) {
+        var m = r.media && r.media.url ? r.media.url : "";
+        return { id: r.id, deliverables: r.del.trim(), purpose: "Ad", type: r.type || "Image", source: "Ad Structure Editor", refs: r.refs || "", output: m,
+          instructions: (r.ins ? r.ins + "\n\n" : "") + "Placement: " + where, status: have[r.id] ? "" : m ? "Done" : "Requested" };
+      }) });
+    }).then(function (res) {
+      rq.forEach(function (r) { r.sent = true; }); commit();
+      $("#xc-crmodal").hidden = true; toast("Sent to Asset Requests: " + (res.added || 0) + " new, " + (res.updated || 0) + " updated.");
+    }).catch(function (e) { toast("Couldn't send to Asset Requests: " + e.message); }).then(function () { btn.disabled = false; btn.textContent = "Save & send requests"; });
+  }
+  function arPost(body) {
+    body.token = XPM.token();
+    return fetch(XPM.assetUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(r.error || "Unknown error"); return r; });
+  }
+  /* upload to the Drive folder through Code.gs: photos shrink to 2000px JPEG first; videos go up as they are (35 MB at most) */
+  function readUpload(file) {
+    return new Promise(function (res, rej) {
+      var vid = /^video\//.test(file.type);
+      if (!vid && !/^image\//.test(file.type)) return rej(new Error(file.name + " isn't an image or video"));
+      if (vid && file.size > 35 * 1024 * 1024) return rej(new Error("Videos over 35 MB can't be uploaded here. Put it in the Drive folder and paste its link."));
+      var fr = new FileReader(); fr.onerror = function () { rej(new Error("Couldn't read " + file.name)); };
+      fr.onload = function () {
+        var src = String(fr.result);
+        if (vid || file.type === "image/gif") return res({ name: file.name, mime: file.type, data: src.split(",")[1], kind: vid ? "video" : "image" });
+        var im = new Image(); im.onerror = function () { rej(new Error(file.name + " can't be read as an image")); };
+        im.onload = function () {
+          var k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"), g;
+          c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+          g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+          res({ name: file.name.replace(/\.[^.]+$/, "") + ".jpg", mime: "image/jpeg", data: c.toDataURL("image/jpeg", 0.88).split(",")[1], kind: "image" });
+        };
+        im.src = src;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function crUpload(i, file) {
+    var msg = function (t, bad) { var el = document.querySelector("[data-upm='" + i + "']"); if (el) { el.textContent = t; el.style.color = bad ? "var(--red)" : ""; } };
+    msg("Uploading…"); CR.busy = (CR.busy || 0) + 1;
+    readUpload(file).then(function (u) {
+      return fetch(XPM.url(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: XPM.token(), action: "calendar_upload", name: u.name, mime: u.mime, data: u.data }) })
+        .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || "Upload failed"); return { url: r.url, kind: r.kind || u.kind }; });
+    }).then(function (m) { if (CR && CR.rows[i]) { CR.rows[i].media = m; delete CR.rows[i]._url; } crRender(); })
+      .catch(function (e) { msg(e.message, true); }).then(function () { if (CR) CR.busy--; });
+  }
+
   /* ---------- rendering ---------- */
   var ICO = {
     grip: "<circle cx='5' cy='4' r='1.3'/><circle cx='11' cy='4' r='1.3'/><circle cx='5' cy='8' r='1.3'/><circle cx='11' cy='8' r='1.3'/><circle cx='5' cy='12' r='1.3'/><circle cx='11' cy='12' r='1.3'/>",
@@ -93,8 +221,9 @@
     return h ? "<a href='" + esc(h) + "' target='_blank' rel='noopener'>" + esc(v) + "</a>" : esc(v);
   }
   function card(n, d, ex) {
-    var h = "<div class='xc-card L" + d + "' data-id='" + n.id + "' data-d='" + d + "'>";
+    var h = "<div class='xc-card L" + d + (d === 4 && !ex ? " xc-hasEye" : "") + "' data-id='" + n.id + "' data-d='" + d + "'>";
     if (!ex) h += toolbar(n, d);
+    if (!ex && d === 4) h += "<button type='button' class='xc-eye' data-act='eye' data-id='" + n.id + "' title='Creatives and requests' aria-label='Creatives and requests'>" + EYE + ((n.cr || []).length ? "<b>" + n.cr.length + "</b>" : "") + "</button>";
     h += "<b class='xc-name'" + (ex ? "" : ed("name", "Name")) + ">" + esc(n.name) + "</b>";
     var xx = IDX.get(n.id), sole = d >= 3 && xx && xx.p && xx.p.kids.length === 1;
     if (d === 0 && S.filter !== "all") h += "<span class='xc-bud' data-fb='1' title='" + FN[S.filter] + " campaigns only. Switch to All budgets to edit the total.'>" + peso(fsum()[S.filter]) + "</span><span class='xc-fn'>" + FN[S.filter] + "</span>";
@@ -108,6 +237,7 @@
       if (ex) { if (!String(f.k).trim() && !String(f.v).trim()) return; h += "<div class='xc-d'><i>" + esc(f.k) + ":</i> " + linkify(f.v) + "</div>"; }
       else h += "<div class='xc-d xc-f'><i" + ed("k:" + i, "Label") + ">" + esc(f.k) + "</i>: <span" + ed("v:" + i, "Value") + ">" + esc(f.v) + "</span><button type='button' class='xc-fx' data-act='rmf' data-id='" + n.id + "' data-i='" + i + "' title='Remove field' aria-label='Remove field'>×</button></div>";
     });
+    if (d === 4) h += crStrip(n, ex);
     if (!ex) h += "<button type='button' class='xc-addf' data-act='addf' data-id='" + n.id + "'>+ field</button><div class='xc-chk' data-chk='" + n.id + "' hidden></div>";
     return h + "</div>";
   }
@@ -311,7 +441,7 @@
     return new Promise(function (ok, no) {
       var host = document.createElement("div"), base = LIGHT + ";background:#fff;color:#04233c;padding:24px;font:12px/1.35 Arial,Helvetica,sans-serif;box-sizing:border-box";
       host.setAttribute("style", base + ";position:fixed;left:-99999px;top:0;width:max-content");
-      host.innerHTML = "<style>*{box-sizing:border-box}" + css + "</style>" + sheetHTML(); document.body.appendChild(host);
+      RASTER = true; try { host.innerHTML = "<style>*{box-sizing:border-box}" + css + "</style>" + sheetHTML(); } finally { RASTER = false; } document.body.appendChild(host);
       var r = host.getBoundingClientRect(), W = Math.ceil(r.width), H = Math.ceil(r.height); host.setAttribute("style", base + ";width:" + W + "px;height:" + H + "px");
       var xml = new XMLSerializer().serializeToString(host); host.remove();
       var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='" + W + "' height='" + H + "'><foreignObject width='100%' height='100%'>" + xml + "</foreignObject></svg>", img = new Image(), k = Math.min(2, Math.sqrt(16e6 / (W * H)));
@@ -418,6 +548,9 @@
     "<div class='xc-sheet' id='xc-sheet'><div class='xc-title' id='xc-title' contenteditable='true' spellcheck='false' data-ph='Title'></div><div class='xc-sub' id='xc-sub' contenteditable='true' spellcheck='false' data-ph='Subtitle (optional)'></div>" +
     "<div class='xc-wrap' id='xc-wrap'>" + HDR + "<div class='xc-chart' id='xc-chart'></div></div><div class='xc-refs' id='xc-refs'></div></div></div>" +
     "<div class='xc-banner' id='xc-banner' hidden><span id='xc-bt'></span><button class='btn' type='button' id='xc-bc'>Cancel</button></div><div class='xc-toast' id='xc-toast' hidden role='status'></div>" +
+    "<div class='xc-modal' id='xc-crmodal' hidden><div class='xc-mbox xc-crbox' role='dialog' aria-label='Creatives and requests'><div class='xc-crh'><div><h2>Creatives &amp; requests · <span id='xc-crt'></span></h2><p class='note' id='xc-crp'></p></div><button type='button' class='xc-ib xc-crclose' data-cr='close' aria-label='Close'>×</button></div>" +
+      "<p class='note' style='margin:0'>One row per request. A row with a deliverable is sent to Asset Requests (Purpose: Ad); attach the image or video if it's already done. A row with only an image or video is kept as a creative on this ad, with no request.</p>" +
+      "<div id='xc-crl' class='xc-crl'></div><div class='xc-crf'><button type='button' class='btn' data-cr='add'>+ Add row</button><span class='note' id='xc-crsum'></span><span style='flex:1'></span><button type='button' class='btn' data-cr='close'>Cancel</button><button type='button' class='btn' data-cr='save'>Save</button><button type='button' class='btn pri' id='xc-crsend' data-cr='send'>Save &amp; send requests</button></div></div></div>" +
     "<div class='xc-modal' id='xc-modal' hidden><div class='xc-mbox' role='dialog' aria-label='Paste AI result'><h2>Paste AI result</h2><p class='note'>Paste the JSON your AI chatbot returned. Code fences and text around it are fine. Undo brings the previous plan back.</p><textarea id='xc-ptext' spellcheck='false' placeholder='{ \"channels\": [ … ] }'></textarea><p class='xc-perr' id='xc-perr'></p><div class='btns'><button class='btn pri' type='button' id='xc-pgo'>Import</button><button class='btn' type='button' id='xc-pno'>Cancel</button></div></div></div>";
 
   /* ---------- events ---------- */
@@ -431,7 +564,7 @@
   chart.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b || b.dataset.act === "grip" || b.dataset.act === "color") return;
     var a = b.dataset.act, id = b.dataset.id;
-    if (a === "add") addKid(id); else if (a === "del") delNode(id); else if (a === "up") shift(id, -1); else if (a === "down") shift(id, 1); else if (a === "move") startPick(id);
+    if (a === "add") addKid(id); else if (a === "del") delNode(id); else if (a === "up") shift(id, -1); else if (a === "down") shift(id, 1); else if (a === "move") startPick(id); else if (a === "eye") { e.preventDefault(); openCr(id || b.closest(".xc-media").dataset.id); }
     else if (a === "addf") { var n = IDX.get(id).n; n.fields.push({ k: "Field", v: "" }); commit(); render(); var el = document.querySelector(".xc-card[data-id='" + id + "'] [data-e='v:" + (n.fields.length - 1) + "']"); if (el) el.focus(); }
     else if (a === "rmf") { IDX.get(id).n.fields.splice(+b.dataset.i, 1); commit(); render(); }
   });
@@ -502,6 +635,26 @@
   document.querySelectorAll("[data-ai]").forEach(function (b) { b.onclick = function () { dl("ad-structure-ai-instructions.html", new Blob([aiDoc(b.dataset.ai === "plan")], { type: "text/html" })); toast("Instructions downloaded. Open the file, copy the prompt, paste it into your chatbot, then send your structure."); }; });
   $("#xc-paste").onclick = function () { $("#xc-perr").textContent = ""; $("#xc-modal").hidden = false; $("#xc-ptext").focus(); };
   $("#xc-pno").onclick = function () { $("#xc-modal").hidden = true; };
+  var crm = $("#xc-crmodal");
+  crm.addEventListener("click", function (e) {
+    if (e.target === crm) { crm.hidden = true; return; }
+    var b = e.target.closest("[data-cr]"); if (!b) return;
+    var a = b.dataset.cr, i = +b.dataset.i;
+    if (a === "close") crm.hidden = true;
+    else if (a === "add") { crSync(); CR.rows.push({ id: crid(), del: "", refs: "", ins: "", type: "Image", media: null }); crRender(); var r = crm.querySelectorAll("[data-k='del']"); if (r.length) r[r.length - 1].focus(); }
+    else if (a === "rm") { crSync(); CR.rows.splice(i, 1); crRender(); }
+    else if (a === "rmm") { crSync(); CR.rows[i].media = null; crRender(); }
+    else if (a === "useout") { crSync(); var lk = CR.look[CR.rows[i].id]; if (lk && lk.output) CR.rows[i].media = { url: String(lk.output).split(/\s+/)[0], kind: "" }; crRender(); }
+    else if (a === "up") { var f = crm.querySelector("[data-file='" + i + "']"); if (f) f.click(); }
+    else if (a === "save" || a === "send") { if (CR.busy) { toast("Wait for the upload to finish."); return; } crSave(a === "send"); }
+  });
+  crm.addEventListener("input", function (e) { var el = e.target, row = el.closest && el.closest(".xc-crr"); if (!row || !el.dataset.k) return; var r = CR.rows[+row.dataset.i]; if (el.dataset.k === "url") r._url = el.value; else r[el.dataset.k] = el.value; });
+  crm.addEventListener("change", function (e) {
+    var el = e.target, row = el.closest && el.closest(".xc-crr"); if (!row) return; var i = +row.dataset.i;
+    if (el.dataset.k === "type") CR.rows[i].type = el.value;
+    if (el.dataset.file != null && el.files && el.files[0]) { crSync(); crUpload(i, el.files[0]); el.value = ""; }
+    if (el.dataset.k === "url" && /^https?:\/\//i.test(el.value.trim())) setTimeout(function () { crSync(); crRender(); }, 0);
+  });
   $("#xc-modal").addEventListener("click", function (e) { if (e.target === this) this.hidden = true; });
   $("#xc-pgo").onclick = function () { try { importText($("#xc-ptext").value, "Imported"); $("#xc-modal").hidden = true; $("#xc-ptext").value = ""; } catch (err) { $("#xc-perr").textContent = "That does not look like the JSON from the instructions. Ask the AI to reply with the JSON block only."; } };
 
@@ -522,7 +675,7 @@
   document.addEventListener("touchmove", function (e) { if (D) e.preventDefault(); }, { passive: false });
   chart.addEventListener("contextmenu", function (e) { if (LP || D) e.preventDefault(); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { endDrag(false); endPick(); return; }
+    if (e.key === "Escape") { endDrag(false); endPick(); if (!crm.hidden) crm.hidden = true; return; }
     var ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)); if (typing || !(e.ctrlKey || e.metaKey)) return;
     if (e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
   });

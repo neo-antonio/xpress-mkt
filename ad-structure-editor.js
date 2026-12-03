@@ -55,7 +55,15 @@
     return ks;
   }
   function campaigns(n, d) { return d === 1 ? vis(n, 1) : d === 0 ? [].concat.apply([], vis(n, 0).map(function (ch) { return vis(ch, 1); })) : []; }
+  /* campaign budgets by funnel, across every channel (filters ignored) */
+  function fsum() { var s = { aw: 0, ac: 0, none: 0 }; S.root.kids.forEach(function (ch) { ch.kids.forEach(function (c) { var v = pnum(c.budget); if (isFinite(v)) s[c.f || "none"] += v; }); }); return s; }
+  /* Total budget card while filtered to one funnel: the other funnel and the actual total, in a small field under the amount */
+  function rootFilterHTML() {
+    var s = fsum(), o = S.filter === "aw" ? "ac" : "aw", tot = pnum(S.root.budget), t = isFinite(tot) ? tot : s.aw + s.ac + s.none;
+    return "<i>" + FN[o] + ":</i> " + peso(s[o]) + (s.none ? "<br><i>Funnel not set:</i> " + peso(s.none) : "") + "<br><i>Actual total:</i> " + peso(t) + (isFinite(tot) ? "" : " (sum of campaigns)");
+  }
   function calcHTML(n, d) {
+    if (d === 0 && S.filter !== "all") return rootFilterHTML();
     var s = { aw: 0, ac: 0 }; campaigns(n, d).forEach(function (c) { var v = pnum(c.budget); if (c.f && isFinite(v)) s[c.f] += v; });
     var parts = ["aw", "ac"].filter(function (f) { return s[f]; }).map(function (f) { return FN[f] + " " + peso(s[f]); }); if (!parts.length) return "";
     return "<i>Split:</i> " + parts.join(d === 0 ? "<br>" : " · ") + (d === 1 && VT ? " · " + Math.round((s.aw + s.ac) / VT * 100) + "% of view" : "");
@@ -89,7 +97,8 @@
     if (!ex) h += toolbar(n, d);
     h += "<b class='xc-name'" + (ex ? "" : ed("name", "Name")) + ">" + esc(n.name) + "</b>";
     var xx = IDX.get(n.id), sole = d >= 3 && xx && xx.p && xx.p.kids.length === 1;
-    if (!ex || n.budget) h += "<span class='xc-bud" + (sole && !ex ? " xc-auto" : "") + "'" + (ex ? "" : sole ? " title='Same as its " + LV[d - 1].toLowerCase() + ", because it is the only " + LV[d].toLowerCase() + ". Add another to set budgets separately.'" : ed("budget", "Budget")) + ">" + esc(n.budget) + "</span>";
+    if (d === 0 && S.filter !== "all") h += "<span class='xc-bud' data-fb='1' title='" + FN[S.filter] + " campaigns only. Switch to All budgets to edit the total.'>" + peso(fsum()[S.filter]) + "</span><span class='xc-fn'>" + FN[S.filter] + "</span>";
+    else if (!ex || n.budget) h += "<span class='xc-bud" + (sole && !ex ? " xc-auto" : "") + "'" + (ex ? "" : sole ? " title='Same as its " + LV[d - 1].toLowerCase() + ", because it is the only " + LV[d].toLowerCase() + ". Add another to set budgets separately.'" : ed("budget", "Budget")) + ">" + esc(n.budget) + "</span>";
     if (d === 2) {
       if (ex) { if (n.f) h += "<div class='xc-d'><i>Funnel:</i> " + FN[n.f] + "</div>"; }
       else h += "<div class='xc-d'><i>Funnel:</i> <select class='xc-sel' data-e='f'><option value=''>Not set</option><option value='aw'" + (n.f === "aw" ? " selected" : "") + ">Awareness</option><option value='ac'" + (n.f === "ac" ? " selected" : "") + ">Acquisition</option></select></div>";
@@ -164,6 +173,7 @@
       el.hidden = c.s === "na"; el.className = "xc-chk " + c.s; el.textContent = (c.s === "ok" ? "✓ " : "⚠ ") + (c.m || "");
     });
     VT = viewTotal();
+    var fb = document.querySelector("[data-fb]"); if (fb && S.filter !== "all") fb.textContent = peso(fsum()[S.filter]);
     document.querySelectorAll("[data-calc]").forEach(function (el) { var x = IDX.get(el.dataset.calc); if (!x) return; var h = calcHTML(x.n, x.d); el.innerHTML = h; el.hidden = !h; });
     var bad = items.filter(function (i) { return i.c.s === "bad"; }), warn = items.filter(function (i) { return i.c.s === "warn"; }), oks = items.filter(function (i) { return i.c.s === "ok"; });
     $("#xc-status").textContent = bad.length ? bad.length + " mismatch" + (bad.length > 1 ? "es" : "") : warn.length ? "OK, " + warn.length + " to review" : oks.length ? "All " + oks.length + " splits match" : "Nothing to check yet";

@@ -135,6 +135,9 @@
     ".ar-ops{display:flex;flex-direction:column;gap:8px}.ar-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit}",
     ".ar-opt b{font-size:14px}.ar-opt small{color:var(--mut);font-size:12.5px}.ar-opt:hover{border-color:var(--accent);background:var(--soft)}",
     "@media(max-width:640px){.ar-ci{flex-wrap:wrap}.cc-tools .cc-rq{font-size:0;gap:0}.cc-tools .cc-rq .ico{width:17px;height:17px}}",
+    ".ar-pkh{display:flex;align-items:center;gap:8px;margin:2px 0 6px}.ar-pkh input{flex:1;font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px}",
+    "button.ar-ci{width:100%;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}button.ar-ci:hover{border-color:var(--accent);background:var(--soft)}.ar-ci[hidden]{display:none}",
+    ".cc-arl .ar-ci{margin-bottom:8px}.cc-arl a{color:var(--accent)}",
     ".cc-dlg.cc-wide{width:min(1120px,100%)}",
     ".cc-fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px 24px;align-items:stretch}.cc-fg>.cc-err{grid-column:1 / -1}",
     ".cc-fc{display:flex;flex-direction:column;gap:16px;min-width:0}.cc-fr .cc-grow{flex:1;display:flex;flex-direction:column}",
@@ -570,6 +573,8 @@
     editing = p;
     var h = postBody(p) + "<div class='cc-mf'><button type='button' class='btn dng sp' data-m='del'>Delete</button><button type='button' class='btn cc-rq' data-m='req' title='Send this post to Asset Requests'>" + ico("send", 15) + "Request asset</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='edit'>Edit post</button></div>";
     openModal(h);
+    var f = modal.querySelector(".cc-mb .cc-f");
+    if (f) { f.insertAdjacentHTML("afterend", "<div class='cc-f cc-arl'><span class='lb'>Asset request</span><div id='cc-arv'></div><div id='cc-arpk' hidden></div></div>"); arShow(p); }
   }
 
   function segHtml(cur) { return "<div class='cc-seg' role='group' aria-label='Status'>" + Object.keys(STAT).map(function (k) { return "<button type='button' class='s-" + k + (k === cur ? " on" : "") + "' data-m='st' data-st='" + k + "' aria-pressed='" + (k === cur) + "'>" + ico(k, 15) + STAT[k] + "</button>"; }).join("") + "</div>"; }
@@ -786,7 +791,7 @@
     setStatus("Checking the Asset Requests sheet…");
     arPost({ action: "lookup", ids: list.map(function (p) { return p.id; }) }).then(function (r) {
       var rows = r.rows || {}, conf = [];
-      list.forEach(function (p) { var x = rows[p.id]; if (x && x.status !== x.synced && arGroup(x.status) !== stOf(p)) conf.push({ p: p, x: x }); });
+      list.forEach(function (p) { var x = rows[p.id]; if (x && !x.archived && x.status !== x.synced && arGroup(x.status) !== stOf(p)) conf.push({ p: p, x: x }); });
       AR = { list: list, rows: rows, conf: conf, label: label };
       if (conf.length) arDialog(false); else arSend({});
     }).catch(function (e) { setStatus("Couldn't reach the Asset Requests sheet (" + e.message + ").", true); alert("Couldn't reach the Asset Requests sheet: " + e.message); });
@@ -812,10 +817,11 @@
   }
   /* over = { postId: 1 } for changed requests whose status is overwritten; every other changed one keeps the sheet's status */
   function arSend(over) {
-    var items = [], keep = [], skipped = 0, isConf = {};
+    var items = [], keep = [], skipped = 0, arch = 0, isConf = {};
     AR.conf.forEach(function (c) { isConf[c.p.id] = 1; });
     AR.list.forEach(function (p) {
       var x = AR.rows[p.id], g = stOf(p), status;
+      if (x && x.archived) { arch++; return; } /* archived in the sheet: only brought back by hand */
       if (!x) { if (g === "cancelled") { skipped++; return; } status = AR_CANON[g]; } /* a new row; cancelled posts are not requested */
       else if (isConf[p.id] && !over[p.id]) { status = ""; if (arGroup(x.status) !== g) keep.push({ p: p, g: arGroup(x.status) }); }
       else status = arGroup(x.status) === g ? "" : AR_CANON[g]; /* same stage: keep the sheet's exact step (Doing, Revising…) */
@@ -823,7 +829,7 @@
         refs: refsOf(p.ref).concat(/^https?:\/\//i.test(p.cover || "") ? ["Cover: " + p.cover] : []).join("\n"), status: status });
     });
     closeModal();
-    if (!items.length) { setStatus("Nothing sent: cancelled posts aren't requested."); return; }
+    if (!items.length) { setStatus("Nothing sent" + (arch ? ": " + arch + (arch === 1 ? " request is" : " requests are") + " archived" + (skipped ? " and cancelled posts aren't requested" : "") : ": cancelled posts aren't requested") + "."); return; }
     setStatus("Sending " + items.length + (items.length === 1 ? " post" : " posts") + " to Asset Requests…");
     arPost({ action: "push", items: items }).then(function (r) {
       /* the sheet's status wins for the ones kept: copy it into the calendar */
@@ -834,9 +840,73 @@
         });
       }, Promise.resolve()).then(function () {
         lset("xpm_cc_posts", posts); render();
-        setStatus("Sent to Asset Requests: " + (r.added || 0) + " new, " + (r.updated || 0) + " updated" + (keep.length ? ", " + keep.length + (keep.length === 1 ? " calendar status" : " calendar statuses") + " updated from the sheet" : "") + (skipped ? ", " + skipped + " cancelled skipped" : "") + ".");
+        setStatus("Sent to Asset Requests: " + (r.added || 0) + " new, " + (r.updated || 0) + " updated" + (keep.length ? ", " + keep.length + (keep.length === 1 ? " calendar status" : " calendar statuses") + " updated from the sheet" : "") + (skipped ? ", " + skipped + " cancelled skipped" : "") + (arch ? ", " + arch + " archived skipped" : "") + ".");
       });
     }).catch(function (e) { setStatus("Couldn't send to Asset Requests (" + e.message + ").", true); alert("Couldn't send to Asset Requests: " + e.message); });
+  }
+
+  /* ---------- link one post to a request already in the sheet (any Purpose that mentions "social") ----------
+     The request's Request ID becomes the post's ID, so "Request asset" then updates that row instead of adding a new one. */
+  var ARL = {}; /* post id → its linked request, as last looked up */
+  function arHere(p) { return modal.className === "on" && editing && editing.id === p.id && $("#cc-arv"); }
+  function arShow(p) {
+    var v = $("#cc-arv"); if (!v) return;
+    var pk = $("#cc-arpk"); if (pk) { pk.hidden = true; pk.innerHTML = ""; }
+    if (!arUrl()) { v.innerHTML = "<div class='cc-empty' style='padding:0'>Connect Asset Requests in Integrations to link this post to a request.</div>"; return; }
+    v.innerHTML = "<div class='cc-hint'>Checking the Asset Requests sheet…</div>";
+    arPost({ action: "lookup", ids: [p.id] }).then(function (r) {
+      var x = (r.rows || {})[p.id]; ARL[p.id] = x || null; if (!arHere(p)) return;
+      var out = String(x && x.output || "").split(/\s+/).filter(function (u) { return /^https?:\/\//i.test(u); })[0];
+      v.innerHTML = x && x.archived ? "<div class='ar-ci'><span class='nm'><b>" + esc(x.deliverables || "Untitled request") + "</b><small>Archived in the Asset Requests sheet. Move its row back to the Active tab to work on it again.</small></span>" + sheetChip(x.status) + "</div>"
+        : x ? "<div class='ar-ci'><span class='nm'><b>" + esc(x.deliverables || "Untitled request") + "</b><small>" + [x.assigned ? "Assigned to " + esc(x.assigned) : "Not assigned", out ? "<a href='" + esc(out) + "' target='_blank' rel='noopener'>Open output</a>" : ""].filter(Boolean).join(" · ") + "</small></span>" + sheetChip(x.status) + "</div>" +
+          "<div class='cc-row'><button type='button' class='btn' data-m='ar-pick1'>Change request</button><button type='button' class='btn' data-m='ar-unlink'>Unlink</button></div>"
+        : "<div class='cc-row'><span class='cc-hint' style='margin-right:auto'>Not linked to a request yet.</span><button type='button' class='btn' data-m='ar-pick1'>Link to existing request</button></div>";
+    }).catch(function (e) { if (arHere(p)) v.innerHTML = "<div class='cc-hint' style='color:var(--red)'>Couldn't reach the Asset Requests sheet: " + esc(e.message) + "</div>"; });
+  }
+  function arPick1() {
+    var p = editing, box = $("#cc-arpk"); if (!p || !box) return;
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false; box.innerHTML = "<div class='cc-hint'>Loading requests…</div>";
+    var u = arUrl();
+    fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now() + "&token=" + encodeURIComponent(XPM.token())).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      if (!arHere(p)) return;
+      var taken = {}; posts.forEach(function (q) { taken[q.id] = 1; }); /* rows already linked to a post */
+      var list = (r.rows || []).filter(function (x) { return /social/i.test(String(x.purpose || "")) && !taken[x.id]; });
+      AR1 = list;
+      box.innerHTML = "<div class='ar-pkh'><b>Requests with “social” in Purpose</b><input type='search' id='cc-arq' placeholder='Search'></div>" +
+        (list.length ? "<div class='ar-cl'>" + list.map(function (x, i) {
+          return "<button type='button' class='ar-ci' data-m='ar-pk' data-i='" + i + "' data-q='" + esc((x.deliverables + " " + x.instructions + " " + x.status + " " + x.assigned).toLowerCase()) + "'><span class='nm'><b>" + esc(x.deliverables || "Untitled") + "</b><small>" + esc([x.purpose, x.type, x.date ? longDate(x.date) : "", x.assigned].filter(Boolean).join(" · ")) + "</small></span>" + sheetChip(x.status) + "</button>";
+        }).join("") + "</div>" : "<div class='cc-empty' style='padding:0'>No unlinked requests with “social” in Purpose. Add it to Purpose in the sheet or on the Asset Requests page.</div>");
+      var q = $("#cc-arq"); if (q) { q.focus(); q.oninput = function () { var t = q.value.trim().toLowerCase(); [].forEach.call(box.querySelectorAll(".ar-ci"), function (b) { b.hidden = !!t && b.getAttribute("data-q").indexOf(t) < 0; }); }; }
+    }).catch(function (e) { if (arHere(p)) box.innerHTML = "<div class='cc-hint' style='color:var(--red)'>Couldn't load requests: " + esc(e.message) + "</div>"; });
+  }
+  var AR1 = [];
+  function arLink(x, btn) {
+    var p = editing; if (!p || !x) return;
+    var was = ARL[p.id];
+    if (was && !confirm("This post is linked to “" + (was.deliverables || "Untitled request") + "”. Link it to “" + (x.deliverables || "Untitled request") + "” instead? The old request stays in the sheet, just no longer linked.")) return;
+    if (btn) btn.disabled = true;
+    arPost({ action: "link", id: x.id, post: p.id }).then(function (r) {
+      var g = arGroup(r.row.status);
+      if (g !== stOf(p) && confirm("The request is “" + (r.row.status || "Not set") + "” in the sheet, but this post is " + STAT[stOf(p)] + ". Change the post to " + STAT[g] + "?\n\nChoose Cancel to keep " + STAT[stOf(p)] + "; you'll be asked again next time you request this asset.")) {
+        var q = Object.assign({}, p, { status: g });
+        return apiPost({ action: "calendar_save", post: q }).then(function (k) {
+          if (!k.ok) throw new Error(k.error || "Unknown error");
+          var i = posts.indexOf(p); if (i > -1) posts[i] = q; lset("xpm_cc_posts", posts); render();
+          if (editing === p) openPost(q.id);
+        });
+      }
+      if (arHere(p)) arShow(p);
+    }).then(function () { setStatus("Linked “" + (p.title || "Untitled post") + "” to “" + (x.deliverables || "Untitled request") + "”."); })
+      .catch(function (e) { if (btn) btn.disabled = false; alert("Couldn't link the request: " + e.message); });
+  }
+  function arUnlink(btn) {
+    var p = editing, x = p && ARL[p.id]; if (!p) return;
+    if (!confirm("Unlink “" + ((x && x.deliverables) || "this request") + "” from this post? The request stays in the Asset Requests sheet.")) return;
+    btn.disabled = true;
+    arPost({ action: "unlink", post: p.id }).then(function () { ARL[p.id] = null; if (arHere(p)) arShow(p); setStatus("Unlinked the request from “" + (p.title || "Untitled post") + "”."); })
+      .catch(function (e) { btn.disabled = false; alert("Couldn't unlink: " + e.message); });
   }
 
   /* ---------- image upload to the Drive folder (through Apps Script) ---------- */
@@ -938,6 +1008,9 @@
     else if (a === "save") save(el);
     else if (a === "ev-save") saveEvent(el);
     else if (a === "st") setPostStatus(el);
+    else if (a === "ar-pick1") arPick1();
+    else if (a === "ar-pk") arLink(AR1[+el.getAttribute("data-i")], el);
+    else if (a === "ar-unlink") arUnlink(el);
     else if (a === "req") { if (editing) requestPosts([editing], editing.title || "Untitled post"); }
     else if (a === "ar-over") { var n = AR.conf.length; if (confirm("Are you sure? The status of " + n + (n === 1 ? " request" : " requests") + " in the Asset Requests sheet will be replaced with the calendar's status.")) arSend(arAll()); }
     else if (a === "ar-pick") arDialog(true);

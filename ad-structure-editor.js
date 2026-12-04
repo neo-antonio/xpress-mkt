@@ -131,7 +131,7 @@
     var x = IDX.get(id); if (!x) return;
     CR = { id: id, rows: JSON.parse(JSON.stringify(x.n.cr || [])), look: {} };
     $("#xc-crt").textContent = x.n.name || "Ad"; $("#xc-crp").textContent = pathOf(id);
-    $("#xc-crmodal").hidden = false; crRender();
+    $("#xc-crmodal").hidden = false; $("#xc-pick").hidden = true; crRender();
     var ids = CR.rows.filter(function (r) { return r.sent; }).map(function (r) { return r.id; });
     if (ids.length && XPM.assetUrl && XPM.assetUrl()) arPost({ action: "lookup", ids: ids }).then(function (r) { if (CR && CR.id === id) { CR.look = r.rows || {}; crRender(); } }).catch(function () {});
   }
@@ -154,12 +154,42 @@
       return arPost({ action: "push", items: rq.map(function (r) {
         var m = r.media && r.media.url ? r.media.url : "";
         return { id: r.id, deliverables: r.del.trim(), purpose: "Ad", type: r.type || "Image", source: "Ad Structure Editor", refs: r.refs || "", output: m,
-          instructions: (r.ins ? r.ins + "\n\n" : "") + "Placement: " + where, status: have[r.id] ? "" : m ? "Done" : "Requested" };
+          instructions: (stripPlace(r.ins) ? stripPlace(r.ins) + "\n\n" : "") + "Placement: " + where, status: have[r.id] ? "" : m ? "Done" : "Requested" };
       }) });
     }).then(function (res) {
       rq.forEach(function (r) { r.sent = true; }); commit();
       $("#xc-crmodal").hidden = true; toast("Sent to Asset Requests: " + (res.added || 0) + " new, " + (res.updated || 0) + " updated.");
     }).catch(function (e) { toast("Couldn't send to Asset Requests: " + e.message); }).then(function () { btn.disabled = false; btn.textContent = "Save & send requests"; });
+  }
+  function stripPlace(t) { return String(t || "").replace(/\s*Placement: [^\n]*\s*$/, "").trim(); }
+  /* ---------- add rows from requests already in the Asset Requests sheet (Purpose "Ad") ---------- */
+  function usedIds() { var u = {}; (function w(n) { (n.cr || []).forEach(function (c) { u[c.id] = 1; }); n.kids.forEach(w); })(S.root); CR.rows.forEach(function (r) { u[r.id] = 1; }); return u; }
+  function openPick() {
+    var box = $("#xc-pick");
+    if (!XPM.assetUrl || !XPM.assetUrl()) { toast("Connect Asset Requests in Integrations first."); return; }
+    box.hidden = false; box.innerHTML = "<p class='note' style='margin:0'>Loading requests…</p>";
+    var u = XPM.assetUrl();
+    fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now() + "&token=" + encodeURIComponent(XPM.token())).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || "Unknown error");
+      var used = usedIds(), list = (r.rows || []).filter(function (x) { return /ad/i.test(String(x.purpose || "")) && !used[x.id]; });
+      CR.pick = list;
+      box.innerHTML = "<div class='xc-pkh'><b>Requests with “ad” in Purpose</b><input type='search' class='xc-in' id='xc-pq' placeholder='Search'><button type='button' class='xc-ib' data-cr='pickx' aria-label='Close'>×</button></div>" +
+        (list.length ? "<div class='xc-pkl'>" + list.map(function (x, i) {
+          return "<label class='xc-pki' data-q='" + esc((x.deliverables + " " + x.instructions + " " + x.status).toLowerCase()) + "'><input type='checkbox' data-pk='" + i + "'><span class='nm'><b>" + esc(x.deliverables || "Untitled") + "</b><small>" + esc([x.type, x.date, x.assigned].filter(Boolean).join(" · ") || "No details") + "</small></span><span class='xc-crs' style='background:" + (AR_COL[String(x.status).toLowerCase()] || "#e3e3e3") + ";color:" + (/^(posted|done|archived)$/i.test(x.status) ? "#fff" : "#1d2a33") + "'>" + esc(x.status || "Not set") + "</span></label>";
+        }).join("") + "</div><div class='xc-pkf'><button type='button' class='btn pri' data-cr='pickadd'>Add selected</button></div>" : "<p class='note' style='margin:6px 0 0'>No unlinked requests with “ad” in Purpose. Add it to Purpose in the sheet or on the Asset Requests page.</p>");
+      var q = $("#xc-pq"); if (q) q.oninput = function () { var v = q.value.trim().toLowerCase(); box.querySelectorAll(".xc-pki").forEach(function (l) { l.hidden = v && l.dataset.q.indexOf(v) < 0; }); };
+    }).catch(function (e) { box.innerHTML = "<p class='note' style='margin:0;color:var(--red)'>Couldn't load requests: " + esc(e.message) + "</p>"; });
+  }
+  function pickAdd() {
+    var sel = [].map.call(document.querySelectorAll("#xc-pick [data-pk]:checked"), function (c) { return CR.pick[+c.dataset.pk]; });
+    if (!sel.length) { toast("Tick the requests to add."); return; }
+    crSync();
+    sel.forEach(function (x) {
+      var out = String(x.output || "").split(/\s+/).filter(function (u) { return /^https?:\/\//i.test(u); })[0];
+      CR.rows.push({ id: x.id, del: x.deliverables || "", refs: x.refs || "", ins: stripPlace(x.instructions), type: CTYPES.indexOf(x.type) > -1 ? x.type : "Image", media: out ? { url: out, kind: "" } : null, sent: true });
+      CR.look[x.id] = { status: x.status, output: x.output };
+    });
+    $("#xc-pick").hidden = true; crRender(); toast("Added " + sel.length + (sel.length === 1 ? " request" : " requests") + ". Save to keep " + (sel.length === 1 ? "it" : "them") + " on this ad.");
   }
   function arPost(body) {
     body.token = XPM.token();
@@ -254,7 +284,8 @@
   }
   function sheetHTML() {
     VT = viewTotal();
-    return "<div class='xc-sheet xc-ex'><div class='xc-title'>" + esc(S.title) + "</div>" + (S.sub ? "<div class='xc-sub'>" + esc(S.sub) + "</div>" : "") + "<div class='xc-wrap'>" + HDR + "<div class='xc-chart'>" + node(S.root, 0, true) + "</div></div>" + refsExport() + "</div>";
+    return "<div class='xc-sheet xc-ex'><div class='xc-title'>" + esc(S.title) + "</div>" + (S.sub ? "<div class='xc-sub'>" + esc(S.sub) + "</div>" : "") + "<div class='xc-wrap'>" + HDR + "<div class='xc-chart'>" + node(S.root, 0, true) + "</div></div>" +
+      (String(S.note || "").trim() ? "<div class='xc-notes'><b>Note</b><div>" + esc(S.note.trim()).replace(/\n/g, "<br>") + "</div></div>" : "") + refsExport() + "</div>";
   }
 
   /* ---------- budget split checker ---------- */
@@ -329,7 +360,7 @@
 
   /* ---------- history, saving ---------- */
   var H = [], HP = -1, HT = 0;
-  function snap() { return JSON.stringify({ title: S.title, sub: S.sub, root: S.root, refs: S.refs, nid: S.nid }); }
+  function snap() { return JSON.stringify({ title: S.title, sub: S.sub, note: S.note || "", root: S.root, refs: S.refs, nid: S.nid }); }
   function persist(s) { try { localStorage.setItem(KEY, s || snap()); } catch (e) {} }
   function btns() { $("#xc-undo").disabled = HP < 1; $("#xc-redo").disabled = HP >= H.length - 1; }
   function commit() {
@@ -337,7 +368,7 @@
     H = H.slice(0, HP + 1); H.push(s); if (H.length > 80) H.shift(); HP = H.length - 1; persist(s); btns();
   }
   function touch() { clearTimeout(HT); HT = setTimeout(commit, 500); }
-  function restore(s) { var o = JSON.parse(s); S.title = o.title; S.sub = o.sub; S.root = o.root; S.refs = o.refs; S.nid = o.nid; endPick(); render(); persist(s); btns(); }
+  function restore(s) { var o = JSON.parse(s); S.title = o.title; S.sub = o.sub; S.note = o.note || ""; S.root = o.root; S.refs = o.refs; S.nid = o.nid; endPick(); render(); persist(s); btns(); }
   function undo() { commit(); if (HP > 0) { HP--; restore(H[HP]); } }
   function redo() { if (HP < H.length - 1) { HP++; restore(H[HP]); } }
 
@@ -346,6 +377,7 @@
     reindex(); syncSole(); VT = viewTotal();
     $("#xc-chart").innerHTML = node(S.root, 0, false);
     $("#xc-title").textContent = S.title; $("#xc-sub").textContent = S.sub;
+    var nt = $("#xc-notein"); if (nt && nt.value !== (S.note || "")) { nt.value = S.note || ""; noteFit(); }
     document.querySelectorAll("[data-fv]").forEach(function (b) { b.classList.toggle("on", b.dataset.fv === S.filter); });
     refs(); updateChecks();
   }
@@ -476,7 +508,7 @@
     } throw new Error("unbalanced");
   }
   function fromAI(o) {
-    S = { nid: 0, title: o.title || "Campaign Structure", sub: o.subtitle || "", filter: "all", refs: [] };
+    S = { nid: 0, title: o.title || "Campaign Structure", sub: o.subtitle || "", note: o.note || "", filter: "all", refs: [] };
     (Array.isArray(o.references) ? o.references : []).forEach(function (r) { if (r && (r.url || r.label)) S.refs.push({ label: String(r.label || ""), url: String(r.url || "") }); });
     var bud = function (b) { if (b == null || b === "") return ""; var v = pnum(b); return isFinite(v) ? peso(v) : String(b); }, arr = function (a) { return Array.isArray(a) ? a : []; };
     var fl = function (f) { var out = []; if (Array.isArray(f)) f.forEach(function (x) { if (x) out.push([String(x.label != null ? x.label : x.k != null ? x.k : x.key || ""), String(x.value != null ? x.value : x.v != null ? x.v : "")]); }); else if (f && typeof f === "object") Object.keys(f).forEach(function (k) { out.push([k, String(f[k])]); }); return out; };
@@ -491,7 +523,7 @@
   }
   function toAI() {
     var f = function (n) { return n.fields.filter(function (x) { return String(x.k).trim() || String(x.v).trim(); }).map(function (x) { return { label: x.k, value: x.v }; }); };
-    return { title: S.title, subtitle: S.sub, totalBudget: S.root.budget, references: S.refs.filter(function (r) { return r.url || r.label; }).map(function (r) { return { label: r.label, url: r.url }; }),
+    return { title: S.title, subtitle: S.sub, note: S.note || "", totalBudget: S.root.budget, references: S.refs.filter(function (r) { return r.url || r.label; }).map(function (r) { return { label: r.label, url: r.url }; }),
       channels: S.root.kids.map(function (ch) { return { name: ch.name, budget: ch.budget, color: ch.c || "", fields: f(ch), campaigns: ch.kids.map(function (c) { return { name: c.name, budget: c.budget, funnel: c.f === "aw" ? "awareness" : c.f === "ac" ? "acquisition" : "", fields: f(c), adSets: c.kids.map(function (a) { return { name: a.name, budget: a.budget, fields: f(a), ads: a.kids.map(function (x) { return { name: x.name, budget: x.budget, fields: f(x) }; }) }; }) }; }) }; }) };
   }
   var AI_SAMPLE = { title: "Campaign Structure – December 2026", subtitle: "", totalBudget: "₱100,000", references: [{ label: "Brief", url: "https://example.com/brief" }],
@@ -526,10 +558,93 @@
       "<div class=\"card\"><div class=\"row\"><b>Prompt</b><button id=\"c\" type=\"button\">Copy prompt</button></div><pre id=\"p\">" + p + "</pre></div></main><script>document.getElementById('c').onclick=function(){var t=document.getElementById('p').textContent,b=this;function ok(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy prompt'},1800)}function fb(){var r=document.createRange();r.selectNodeContents(document.getElementById('p'));var s=getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');ok()}catch(e){}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fb)}else fb()};<\/script></body></html>";
   }
 
+  /* ---------- plans in Google Drive (through Code.gs; one .json file per plan in the plans folder) ---------- */
+  var PL = ls("xpm_adstruct_plan", null), PLS = []; /* the Drive plan the editor is working on: { id, name, at } */
+  function planLink(p) { PL = p; try { if (p) localStorage.setItem("xpm_adstruct_plan", JSON.stringify(p)); else localStorage.removeItem("xpm_adstruct_plan"); } catch (e) {} planChip(); }
+  var PLICON = "<svg class='xc-plic' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M12 9.5V15.5M12 15.5L10 13.5M12 15.5L14 13.5M8.4 19C5.41766 19 3 16.6044 3 13.6493C3 11.2001 4.8 8.9375 7.5 8.5C8.34694 6.48637 10.3514 5 12.6893 5C15.684 5 18.1317 7.32251 18.3 10.25C19.8893 10.9449 21 12.6503 21 14.4969C21 16.9839 18.9853 19 16.5 19L8.4 19Z' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>";
+  function planChip() { var c = $("#xc-plchip"); if (c) c.innerHTML = PLICON + "<span>" + (PL ? esc(PL.name) : "Plans") + "</span>"; }
+  function plPost(body) {
+    body.token = XPM.token();
+    return fetch(XPM.url(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(/unknown action/i.test(r.error || "") ? "Redeploy Code.gs as a new version to use plans." : r.error || "Unknown error"); return r; });
+  }
+  function when(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); }
+  function plErr(t) { $("#xc-plerr").textContent = t || ""; }
+  function plList() {
+    var box = $("#xc-pll");
+    box.innerHTML = PLS.length ? PLS.map(function (p) {
+      var cur = PL && PL.id === p.id;
+      return "<div class='xc-plr" + (cur ? " cur" : "") + "' data-id='" + esc(p.id) + "'><span class='nm'><b data-nm>" + esc(p.name) + "</b>" + (cur ? "<em>Open now</em>" : "") + "<small>Saved " + esc(when(p.updated)) + "</small></span>" +
+        "<button type='button' class='btn' data-pl='load'>" + (cur ? "Reload" : "Open") + "</button><button type='button' class='btn' data-pl='ren'>Rename</button><button type='button' class='btn xc-dng' data-pl='del'>Delete</button></div>";
+    }).join("") : "<p class='note' style='margin:8px 0'>No plans yet. Name this one above and save it.</p>";
+  }
+  function plRefresh() { $("#xc-pll").innerHTML = "<p class='note' style='margin:8px 0'>Loading plans…</p>"; return plPost({ action: "plan_list" }).then(function (r) { PLS = r.plans || []; if (PL && !PLS.some(function (p) { return p.id === PL.id; })) planLink(null); plList(); }).catch(function (e) { $("#xc-pll").innerHTML = ""; plErr("Couldn't load plans: " + e.message); }); }
+  function openPlans() {
+    plErr(""); $("#xc-plname").value = PL ? "" : S.title || ""; $("#xc-plover").hidden = !PL; if (PL) $("#xc-plcur").textContent = PL.name;
+    $("#xc-plans").hidden = false; plRefresh();
+  }
+  function plSave(asNew, btn) {
+    commit();
+    var name = asNew ? $("#xc-plname").value.trim() || S.title || "Untitled plan" : PL && PL.name;
+    if (!name) return;
+    if (asNew && PLS.some(function (p) { return p.name.toLowerCase() === name.toLowerCase(); }) && !confirm("A plan called “" + name + "” already exists. Save another plan with the same name?")) return;
+    if (btn) { btn.disabled = true; btn.dataset.t = btn.innerHTML; btn.textContent = "Saving…"; }
+    return plPost({ action: "plan_save", id: asNew ? "" : PL.id, name: name, data: snap() }).then(function (r) {
+      planLink({ id: r.plan.id, name: r.plan.name, at: r.plan.updated }); toast("Saved “" + r.plan.name + "” to Drive.");
+      if (!$("#xc-plans").hidden) { $("#xc-plover").hidden = false; $("#xc-plcur").textContent = r.plan.name; $("#xc-plname").value = ""; plRefresh(); }
+    }).catch(function (e) { plErr("Couldn't save: " + e.message); toast("Couldn't save to Drive: " + e.message); })
+      .then(function () { if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.t; } });
+  }
+  function noteFit() { var t = $("#xc-notein"); if (!t) return; t.style.height = "auto"; t.style.height = Math.max(36, t.scrollHeight + 2) + "px"; }
+  function plInit() { /* runs once the page markup exists */
+  $("#xc-plans").addEventListener("click", function (e) {
+    var m = $("#xc-plans"); if (e.target === m) { m.hidden = true; return; }
+    var b = e.target.closest("[data-pl]"); if (!b) return;
+    var a = b.dataset.pl, row = b.closest(".xc-plr"), id = row && row.dataset.id, p = PLS.filter(function (x) { return x.id === id; })[0];
+    plErr("");
+    if (a === "close") m.hidden = true;
+    else if (a === "saveas") plSave(true, b);
+    else if (a === "save") plSave(false, b);
+    else if (a === "load" && p) {
+      if (!confirm("Open “" + p.name + "”? It replaces the plan on screen (Undo brings it back).")) return;
+      b.disabled = true; b.textContent = "Opening…";
+      plPost({ action: "plan_load", id: p.id }).then(function (r) {
+        var o = JSON.parse(r.data); if (!o.root || !Array.isArray(o.root.kids)) throw new Error("That file isn't an Ad Structure Editor plan.");
+        commit(); adopt(o); planLink({ id: p.id, name: p.name, at: p.updated }); commit(); render(); m.hidden = true; toast("Opened “" + p.name + "”. Undo brings back what was on screen.", undo);
+      }).catch(function (er) { plErr("Couldn't open: " + er.message); b.disabled = false; b.textContent = "Open"; });
+    }
+    else if (a === "ren" && p) {
+      var nm = row.querySelector("[data-nm]");
+      nm.outerHTML = "<span class='xc-plre'><input type='text' class='xc-in' value='" + esc(p.name) + "'><button type='button' class='btn pri' data-pl='rensave'>Save</button><button type='button' class='btn' data-pl='rencancel'>Cancel</button></span>";
+      var inp = row.querySelector(".xc-plre input"); inp.focus(); inp.select();
+      inp.onkeydown = function (ev) { if (ev.key === "Enter") row.querySelector("[data-pl='rensave']").click(); else if (ev.key === "Escape") { ev.stopPropagation(); plList(); } };
+    }
+    else if (a === "rencancel") plList();
+    else if (a === "rensave" && p) {
+      var v = row.querySelector(".xc-plre input").value.trim(); if (!v) return;
+      b.disabled = true;
+      plPost({ action: "plan_rename", id: p.id, name: v }).then(function (r) { p.name = r.plan.name; if (PL && PL.id === p.id) { planLink({ id: p.id, name: p.name, at: PL.at }); $("#xc-plcur").textContent = p.name; } plList(); })
+        .catch(function (er) { plErr("Couldn't rename: " + er.message); b.disabled = false; });
+    }
+    else if (a === "del" && p) {
+      if (!confirm("Delete “" + p.name + "”? It moves to the Drive trash, where it can be restored for 30 days.")) return;
+      b.disabled = true;
+      plPost({ action: "plan_delete", id: p.id }).then(function () { PLS = PLS.filter(function (x) { return x.id !== p.id; }); if (PL && PL.id === p.id) { planLink(null); $("#xc-plover").hidden = true; } plList(); toast("Deleted “" + p.name + "”."); })
+        .catch(function (er) { plErr("Couldn't delete: " + er.message); b.disabled = false; });
+    }
+  });
+  $("#xc-plopen").onclick = openPlans; $("#xc-plchip").onclick = openPlans;
+  $("#xc-plsave").onclick = function () { if (PL) plSave(false); else openPlans(); };
+  planChip();
+  /* the note under the chart grows with its text */
+  $("#xc-notein").addEventListener("input", function () { S.note = this.value; noteFit(); touch(); });
+  $("#xc-notein").addEventListener("blur", commit);
+  }
+
   /* ---------- load / start ---------- */
   function fixNode(n) { n.kids = Array.isArray(n.kids) ? n.kids : []; n.fields = Array.isArray(n.fields) ? n.fields : []; n.name = n.name == null ? "" : String(n.name); n.budget = n.budget == null ? "" : String(n.budget); n.kids.forEach(fixNode); }
   function maxId(n) { return Math.max(+String(n.id).replace(/\D/g, "") || 0, Math.max.apply(null, [0].concat(n.kids.map(maxId)))); }
-  function adopt(o) { fixNode(o.root); S = { nid: Math.max(o.nid || 0, maxId(o.root)), title: o.title || "", sub: o.sub || "", filter: "all", refs: Array.isArray(o.refs) ? o.refs : [], root: o.root }; }
+  function adopt(o) { fixNode(o.root); S = { nid: Math.max(o.nid || 0, maxId(o.root)), title: o.title || "", sub: o.sub || "", note: o.note || "", filter: "all", refs: Array.isArray(o.refs) ? o.refs : [], root: o.root }; }
   function fresh() { H = []; HP = -1; commit(); render(); }
 
   /* ---------- page markup ---------- */
@@ -538,19 +653,22 @@
   function dd(id, label, tip, items) { return "<div class='ase-dd'><button type='button' class='btn ase-ic' data-dd='" + id + "' aria-haspopup='menu' aria-expanded='false' title='" + tip + "' aria-label='" + tip + "'>" + label + "</button><div class='ase-menu' role='menu' hidden>" + items + "</div></div>"; }
   $("#main").innerHTML = "<div class='view ase'><div class='top'><div><h1>Ad Structure Editor</h1><p class='sub'>Plan channels, campaigns, ad sets and ads, check that budgets add up, then export.</p></div></div>" +
     "<div class='card ase-tools'><div class='ase-row'><div class='tabs' style='margin:0'><button type='button' data-fv='all' class='on'>All budgets</button><button type='button' data-fv='aw'>Awareness only</button><button type='button' data-fv='ac'>Acquisition only</button></div>" +
-    "<div class='btns'><button class='btn pri' type='button' id='xc-add'>+ Add channel</button><button class='btn' type='button' id='xc-undo' disabled>Undo</button><button class='btn' type='button' id='xc-redo' disabled>Redo</button></div>" +
+    "<div class='btns'><button class='btn pri' type='button' id='xc-add'>+ Add channel</button><button class='btn' type='button' id='xc-undo' disabled>Undo</button><button class='btn' type='button' id='xc-redo' disabled>Redo</button><button class='btn xc-plchip' type='button' id='xc-plchip' title='Plans saved in Google Drive'></button></div>" +
     "<div class='ase-exp'>" + dd("ai", "✦ AI", "AI helper", "<button type='button' role='menuitem' data-ai='plain'>Download instructions (.html)</button><button type='button' role='menuitem' data-ai='plan'>Instructions + my current plan</button><hr><button type='button' role='menuitem' id='xc-paste'>Paste AI result…</button>") +
     dd("exp", ICO_DL, "Export", "<button type='button' role='menuitem' data-x='html'>HTML (standalone page)</button><button type='button' role='menuitem' data-x='pdf'>PDF</button><button type='button' role='menuitem' data-x='png'>PNG image</button>") +
-    dd("set", ICO_GEAR, "Plan settings", "<button type='button' role='menuitem' id='xc-save'>Backup (.json)</button><button type='button' role='menuitem' id='xc-open'>Open backup</button><hr><button type='button' role='menuitem' id='xc-def'>Load sample</button><button type='button' role='menuitem' id='xc-blank'>Start blank</button>") + "</div></div>" +
+    dd("set", ICO_GEAR, "Plan settings", "<button type='button' role='menuitem' id='xc-plsave'>Save plan to Drive</button><button type='button' role='menuitem' id='xc-plopen'>Plans in Drive…</button><hr><button type='button' role='menuitem' id='xc-save'>Download backup (.json)</button><button type='button' role='menuitem' id='xc-open'>Open backup file</button><hr><button type='button' role='menuitem' id='xc-def'>Load sample</button><button type='button' role='menuitem' id='xc-blank'>Start blank</button>") + "</div></div>" +
     "<input type='file' id='xc-file' accept='.json,application/json' hidden>" +
     "<p class='note' style='margin:0'>Hover a card for its tools. Drag by the grip, or press and hold a card on a phone, to rearrange. Or choose Move on a card, then click where it should go. Exports leave out the + icons, tools and checker.</p></div>" +
     "<div class='card xc-checker'><div class='xc-chh'><h2>Budget split checker <span class='chip' id='xc-status'></span></h2><div class='btns' id='xc-chbtn'></div></div><div id='xc-issues'></div></div>" +
     "<div class='xc-sheet' id='xc-sheet'><div class='xc-title' id='xc-title' contenteditable='true' spellcheck='false' data-ph='Title'></div><div class='xc-sub' id='xc-sub' contenteditable='true' spellcheck='false' data-ph='Subtitle (optional)'></div>" +
-    "<div class='xc-wrap' id='xc-wrap'>" + HDR + "<div class='xc-chart' id='xc-chart'></div></div><div class='xc-refs' id='xc-refs'></div></div></div>" +
+    "<div class='xc-wrap' id='xc-wrap'>" + HDR + "<div class='xc-chart' id='xc-chart'></div></div><div class='xc-notes xc-notee'><b>Note</b><textarea id='xc-notein' rows='1' spellcheck='true' placeholder='Optional note, shown above the references in exports'></textarea></div><div class='xc-refs' id='xc-refs'></div></div></div>" +
     "<div class='xc-banner' id='xc-banner' hidden><span id='xc-bt'></span><button class='btn' type='button' id='xc-bc'>Cancel</button></div><div class='xc-toast' id='xc-toast' hidden role='status'></div>" +
     "<div class='xc-modal' id='xc-crmodal' hidden><div class='xc-mbox xc-crbox' role='dialog' aria-label='Creatives and requests'><div class='xc-crh'><div><h2>Creatives &amp; requests · <span id='xc-crt'></span></h2><p class='note' id='xc-crp'></p></div><button type='button' class='xc-ib xc-crclose' data-cr='close' aria-label='Close'>×</button></div>" +
       "<p class='note' style='margin:0'>One row per request. A row with a deliverable is sent to Asset Requests (Purpose: Ad); attach the image or video if it's already done. A row with only an image or video is kept as a creative on this ad, with no request.</p>" +
-      "<div id='xc-crl' class='xc-crl'></div><div class='xc-crf'><button type='button' class='btn' data-cr='add'>+ Add row</button><span class='note' id='xc-crsum'></span><span style='flex:1'></span><button type='button' class='btn' data-cr='close'>Cancel</button><button type='button' class='btn' data-cr='save'>Save</button><button type='button' class='btn pri' id='xc-crsend' data-cr='send'>Save &amp; send requests</button></div></div></div>" +
+      "<div id='xc-crl' class='xc-crl'></div><div class='xc-pick' id='xc-pick' hidden></div><div class='xc-crf'><button type='button' class='btn' data-cr='add'>+ Add row</button><button type='button' class='btn' data-cr='exist'>+ From existing request</button><span class='note' id='xc-crsum'></span><span style='flex:1'></span><button type='button' class='btn' data-cr='close'>Cancel</button><button type='button' class='btn' data-cr='save'>Save</button><button type='button' class='btn pri' id='xc-crsend' data-cr='send'>Save &amp; send requests</button></div></div></div>" +
+    "<div class='xc-modal' id='xc-plans' hidden><div class='xc-mbox xc-plbox' role='dialog' aria-label='Plans'><div class='xc-crh'><div><h2>Plans</h2><p class='note'>Saved in the shared Google Drive folder, so everyone signed in sees the same plans.</p></div><button type='button' class='xc-ib xc-crclose' data-pl='close' aria-label='Close'>×</button></div>" +
+      "<div class='xc-plnew'><input type='text' class='xc-in' id='xc-plname' placeholder='Plan name'><button type='button' class='btn pri' data-pl='saveas'>Save as new plan</button><button type='button' class='btn' data-pl='save' id='xc-plover' hidden>Save changes to “<span id='xc-plcur'></span>”</button></div>" +
+      "<p class='xc-perr' id='xc-plerr'></p><div id='xc-pll' class='xc-pll'></div></div></div>" +
     "<div class='xc-modal' id='xc-modal' hidden><div class='xc-mbox' role='dialog' aria-label='Paste AI result'><h2>Paste AI result</h2><p class='note'>Paste the JSON your AI chatbot returned. Code fences and text around it are fine. Undo brings the previous plan back.</p><textarea id='xc-ptext' spellcheck='false' placeholder='{ \"channels\": [ … ] }'></textarea><p class='xc-perr' id='xc-perr'></p><div class='btns'><button class='btn pri' type='button' id='xc-pgo'>Import</button><button class='btn' type='button' id='xc-pno'>Cancel</button></div></div></div>";
 
   /* ---------- events ---------- */
@@ -630,8 +748,8 @@
     var f = this.files[0], inp = this; if (!f) return;
     f.text().then(function (t) { importText(t, "Opened " + f.name); }).then(null, function () { toast("That file is not an Ad Structure Editor backup."); }).then(function () { inp.value = ""; });
   };
-  $("#xc-def").onclick = function () { if (confirm("Replace the current plan with the sample? Undo brings it back.")) { commit(); defaults(); commit(); render(); } };
-  $("#xc-blank").onclick = function () { if (confirm("Start a blank plan? Undo brings the current one back.")) { commit(); S = { nid: 0, title: "Campaign Structure", sub: "", filter: "all", refs: [] }; S.root = mk("Total Media Budget", "", [], []); commit(); render(); } };
+  $("#xc-def").onclick = function () { if (confirm("Replace the current plan with the sample? Undo brings it back.")) { commit(); defaults(); planLink(null); commit(); render(); } };
+  $("#xc-blank").onclick = function () { if (confirm("Start a blank plan? Undo brings the current one back.")) { commit(); S = { nid: 0, title: "Campaign Structure", sub: "", note: "", filter: "all", refs: [] }; S.root = mk("Total Media Budget", "", [], []); planLink(null); commit(); render(); } };
   document.querySelectorAll("[data-ai]").forEach(function (b) { b.onclick = function () { dl("ad-structure-ai-instructions.html", new Blob([aiDoc(b.dataset.ai === "plan")], { type: "text/html" })); toast("Instructions downloaded. Open the file, copy the prompt, paste it into your chatbot, then send your structure."); }; });
   $("#xc-paste").onclick = function () { $("#xc-perr").textContent = ""; $("#xc-modal").hidden = false; $("#xc-ptext").focus(); };
   $("#xc-pno").onclick = function () { $("#xc-modal").hidden = true; };
@@ -646,6 +764,9 @@
     else if (a === "rmm") { crSync(); CR.rows[i].media = null; crRender(); }
     else if (a === "useout") { crSync(); var lk = CR.look[CR.rows[i].id]; if (lk && lk.output) CR.rows[i].media = { url: String(lk.output).split(/\s+/)[0], kind: "" }; crRender(); }
     else if (a === "up") { var f = crm.querySelector("[data-file='" + i + "']"); if (f) f.click(); }
+    else if (a === "exist") openPick();
+    else if (a === "pickx") $("#xc-pick").hidden = true;
+    else if (a === "pickadd") pickAdd();
     else if (a === "save" || a === "send") { if (CR.busy) { toast("Wait for the upload to finish."); return; } crSave(a === "send"); }
   });
   crm.addEventListener("input", function (e) { var el = e.target, row = el.closest && el.closest(".xc-crr"); if (!row || !el.dataset.k) return; var r = CR.rows[+row.dataset.i]; if (el.dataset.k === "url") r._url = el.value; else r[el.dataset.k] = el.value; });
@@ -675,11 +796,13 @@
   document.addEventListener("touchmove", function (e) { if (D) e.preventDefault(); }, { passive: false });
   chart.addEventListener("contextmenu", function (e) { if (LP || D) e.preventDefault(); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { endDrag(false); endPick(); if (!crm.hidden) crm.hidden = true; return; }
+    if (e.key === "Escape") { endDrag(false); endPick(); if (!crm.hidden) crm.hidden = true; if (!$("#xc-plans").hidden) $("#xc-plans").hidden = true; return; }
     var ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)); if (typing || !(e.ctrlKey || e.metaKey)) return;
     if (e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
   });
   addEventListener("pagehide", function () { commit(); });
+
+  plInit();
 
   /* ---------- start ---------- */
   var saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}

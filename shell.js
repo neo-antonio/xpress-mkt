@@ -17,7 +17,8 @@
   /* ---------- sidebar contents ----------
      Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
   var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
-  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"], "Ad Channels"]
+  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
+    "Data", ["acquisition.html", "Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"], "Ad Channels"]
     .concat(CHANNELS.map(function (c) { return ["index.html#ch-" + c[0], c[1], ""]; })); /* no icon: labels only (the brand tiles in BRANDS are now unused) */
   var FOOT = [["index.html#integrations", "Integrations", "plug"], ["index.html#settings", "Settings", "gear"]];
 
@@ -29,6 +30,8 @@
     assets: "<rect x='5' y='4' width='14' height='17' rx='2.500'/><path d='M9 4V2.800h6V4M8.500 10.500l2 2 4-4M8.500 16.500h7'/>",
     calendar: "<rect x='3.500' y='4.500' width='17' height='16' rx='3'/><path d='M3.500 9.500h17M8 2.500v4M16 2.500v4'/>",
     structure: "<rect x='9' y='3' width='6' height='5' rx='1.500'/><rect x='3' y='16' width='6' height='5' rx='1.500'/><rect x='15' y='16' width='6' height='5' rx='1.500'/><path d='M12 8v4M6 16v-2.500a1.500 1.500 0 0 1 1.500-1.500h9a1.500 1.500 0 0 1 1.500 1.500V16'/>",
+    acquisition: "<circle cx='9.500' cy='8' r='3.500'/><path d='M3 20.500a6.500 6.500 0 0 1 13 0M19 8v6M16 11h6'/>",
+    fulfil: "<circle cx='5' cy='5.500' r='2'/><path d='M7 5.500h7.500a3.500 3.500 0 0 1 0 7h-5a3.500 3.500 0 0 0 0 7H12'/><path d='M15.500 19l2 2 4-4.500'/>",
     heatmap: "<path d='M5.7 15C4.03377 15.6353 3 16.5205 3 17.4997C3 19.4329 7.02944 21 12 21C16.9706 21 21 19.4329 21 17.4997C21 16.5205 19.9662 15.6353 18.3 15M12 9H12.01M18 9C18 13.0637 13.5 15 12 18C10.5 15 6 13.0637 6 9C6 5.68629 8.68629 3 12 3C15.3137 3 18 5.68629 18 9ZM13 9C13 9.55228 12.5523 10 12 10C11.4477 10 11 9.55228 11 9C11 8.44772 11.4477 8 12 8C12.5523 8 13 8.44772 13 9Z'/>",
     plug: "<path d='M9 3v4M15 3v4'/><path d='M6 7h12v3.500a6 6 0 0 1-12 0z'/><path d='M12 16.500V21'/>",
     gear: "<circle cx='12' cy='12' r='3'/><path d='M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z'/>",
@@ -79,7 +82,7 @@
   try { var th = JSON.parse(localStorage.getItem("xpm_theme")); if (th === "light" || th === "dark") document.documentElement.setAttribute("data-theme", th); } catch (e) {}
 
   /* ---------- public API ---------- */
-  var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th", "xpm_cc_events", "xpm_ar_rows"], booted = false;
+  var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th", "xpm_cc_events", "xpm_ar_rows", "xpm_acq", "xpm_ampreq", "xpm_map"], booted = false;
   var XPM = window.XPM = {
     locked: true,
     reentrant: false,

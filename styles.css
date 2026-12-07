@@ -661,3 +661,11 @@ details.dk-raw[open]>summary{margin-bottom:8px}
 .amp.amp-full.amp-hid .amp-cap{top:62px}
 .amp-zm #am-fs{display:grid;place-items:center}
 @media(max-width:700px){.amp.amp-full .amp-ctl{width:calc(100% - 70px);max-height:calc(100% - 24px);overflow:auto}}
+
+/* Ad Structure Editor: status icons (check / exclamation in a circle), shared requests, unsaved plan */
+.xc-chk:not([hidden]){display:flex;align-items:flex-start;gap:5px}
+.xc-si{flex:none;margin-top:1px}
+#xc-status{display:inline-flex;align-items:center;gap:5px;vertical-align:2px}
+.xc-okr span.ok{display:inline-flex;align-items:center;gap:6px}.xc-okr span.ok .xc-si{color:var(--good);margin:0}
+.xc-shr{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent);white-space:nowrap;cursor:help}
+.xc-dirty{flex:none;width:8px;height:8px;border-radius:50%;background:#e0932f;box-shadow:0 0 0 2px color-mix(in srgb,#e0932f 25%,transparent)}

@@ -522,18 +522,9 @@ a.tpen.on{opacity:.75;text-decoration:none}
 .xc-crbox{max-width:1180px;max-height:calc(100dvh - 40px);overflow:auto}
 .xc-crh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.xc-crh h2{margin:0}.xc-crh .note{margin:2px 0 0}.xc-crclose{font-size:20px}
 .xc-crl{display:flex;flex-direction:column;gap:8px}
-.xc-crr{display:grid;grid-template-columns:22px minmax(140px,1.2fr) minmax(150px,1.2fr) minmax(160px,1.4fr) 112px minmax(170px,1fr) auto;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px}
-.xc-crr label,.xc-crm{display:grid;gap:4px;min-width:0;font-size:11.5px;font-weight:600;color:var(--mut)}
-.xc-crr .xc-in{font:inherit;font-size:13px;font-weight:400;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%;box-sizing:border-box;min-width:0}
-.xc-crr textarea.xc-in{resize:vertical;min-height:38px;line-height:1.4}
-.xc-crn{font-weight:800;color:var(--mut);padding-top:24px;text-align:center}
-.xc-crp{display:flex;align-items:center;gap:8px}.xc-crp .xc-mt{width:54px;height:54px}
-.xc-cru{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.xc-cru .btn{padding:5px 11px;font-size:12.5px}.xc-upm{font-size:11.5px;font-weight:500}
-.xc-crx{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding-top:20px}
 .xc-crs{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:700;background:var(--soft);color:var(--ink);white-space:nowrap}
 .xc-lnk{border:0;background:none;padding:0;color:var(--accent);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .xc-crf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;bottom:-20px;background:var(--card);padding:12px 0 2px;border-top:1px solid var(--line)}
-@media(max-width:900px){.xc-crr{grid-template-columns:22px minmax(0,1fr) auto}.xc-crr>label,.xc-crr>.xc-crm{grid-column:2}.xc-crx{grid-column:3;grid-row:1;padding-top:0}.xc-crn{padding-top:20px}}
 .xc-crbox .xc-mt{background:var(--soft);border:1px solid var(--line)}.xc-crbox .xc-ml{color:var(--mut)}
 .xc-pick{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft);display:grid;gap:8px}.xc-pick[hidden]{display:none}
 .xc-pkh{display:flex;align-items:center;gap:10px}.xc-pkh b{flex:none}.xc-pkh .xc-in{flex:1;max-width:320px;font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px}.xc-pkh .xc-ib{margin-left:auto;font-size:18px}
@@ -670,12 +661,40 @@ details.dk-raw[open]>summary{margin-bottom:8px}
 .xc-shr{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent);white-space:nowrap;cursor:help}
 .xc-dirty{flex:none;width:8px;height:8px;border-radius:50%;background:#e0932f;box-shadow:0 0 0 2px color-mix(in srgb,#e0932f 25%,transparent)}
 
-/* Ad Structure Editor: picture popup */
-.xc-vw{z-index:90;background:rgba(3,24,38,.78)}
-.xc-vwbox{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:min(1100px,94vw);max-height:92vh}
-.xc-vwb{display:flex;align-items:center;justify-content:center;min-width:280px;min-height:160px}
-.xc-vwb img,.xc-vwb video{display:block;max-width:min(1100px,94vw);max-height:calc(92vh - 60px);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.45);background:#fff}
-.xc-vwb iframe{width:min(960px,94vw);aspect-ratio:16/9;max-height:calc(92vh - 60px);border:0;border-radius:10px;background:#000;box-shadow:0 16px 48px rgba(0,0,0,.45)}
-.xc-vwb .note{background:var(--card);color:var(--ink);padding:18px 22px;border-radius:10px;margin:0}
-.xc-vwo{color:#fff;font-weight:600;font-size:13px;text-decoration:none;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:20px}.xc-vwo:hover{background:rgba(255,255,255,.24)}
-.xc-vwx{position:absolute;top:-14px;right:-14px;z-index:2;width:32px;height:32px;border-radius:50%;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:20px}
+
+
+/* Ad Structure Editor: creatives & requests rows. Every row shares one grid, so the columns line up:
+   handle (grip, number, up/down) | preview | details | status */
+.xc-crr{position:relative;display:grid;grid-template-columns:34px 124px minmax(0,1fr) 128px;gap:14px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 8px;background:var(--card);transition:box-shadow .2s,border-color .2s}
+.xc-crr:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.xc-crr label{display:grid;gap:4px;min-width:0;font-size:11.5px;font-weight:600;color:var(--mut)}
+.xc-crr .xc-in{font:inherit;font-size:13px;font-weight:400;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%;box-sizing:border-box;min-width:0}
+.xc-crr textarea.xc-in{resize:vertical;min-height:58px;line-height:1.4}
+.xc-crg{display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:2px}
+.xc-crg .xc-grip{cursor:grab}.xc-crg .xc-ib:disabled{opacity:.25;cursor:default}
+.xc-crn{font-weight:800;color:var(--mut);font-size:13px;line-height:1.6}
+.xc-crm{display:flex;flex-direction:column;gap:6px;min-width:0}
+.xc-crpv{width:124px;height:124px;border-radius:10px;overflow:hidden;position:relative;display:block}
+.xc-crpv .xc-mt{width:100%;height:100%;border-radius:10px}
+.xc-crph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--line);background:var(--soft);color:var(--mut);font:600 12px Inter,"Inter Fallback",system-ui,sans-serif;cursor:pointer;transition:border-color .2s,color .2s}
+.xc-crph:hover{border-color:var(--accent);color:var(--accent)}
+.xc-crurl{font-size:12px!important;padding:5px 8px!important}
+.xc-crpa{display:flex;justify-content:space-between;gap:8px}
+.xc-crb{display:flex;flex-direction:column;gap:10px;min-width:0}
+.xc-cr1{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px}
+.xc-cr2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.xc-cra{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding-top:18px;min-width:0}
+.xc-cra .xc-crrm{margin-top:auto;padding-top:10px}
+.xc-crs.ns{background:color-mix(in srgb,#e0932f 18%,var(--card));color:#b86a12}
+.xc-lnk.dng{color:var(--red)}
+.xc-crr.xc-src{opacity:.45}
+@media(max-width:900px){.xc-crr{grid-template-columns:30px 96px minmax(0,1fr)}.xc-crpv{width:96px;height:96px}.xc-cra{grid-column:2 / -1;flex-direction:row;flex-wrap:wrap;align-items:center;padding-top:0}.xc-cra .xc-crrm{margin:0 0 0 auto;padding:0}.xc-cr1,.xc-cr2{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Ad Structure Editor: checkbox menu items (Show all creatives, Hide budgets, Include creatives) and target dates */
+.ase-menu button[role=menuitemcheckbox]{display:flex;align-items:center;gap:9px}
+.xc-cbx{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line);background:var(--card);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.xc-cbx.on{background:var(--good);border-color:var(--good)}
+.xc-cr1{grid-template-columns:minmax(0,1fr) 150px 120px!important}
+.xc-crr .xc-in.late{border-color:var(--red);color:var(--red)}
+@media(max-width:900px){.xc-cr1{grid-template-columns:minmax(0,1fr)!important}}

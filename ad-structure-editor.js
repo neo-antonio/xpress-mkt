@@ -76,7 +76,8 @@
      sending again updates the row). A row with only an image or video is just a creative shown on the card; no request is made.
      One request can sit on several ads: they share its id, saving it on one ad updates it on the others, and its Placement in the
      sheet lists every ad it is on. Uploads go to the shared Drive folder through Code.gs (same as the Content Calendar). */
-  var EYE = "<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg>";
+  /* the Content Calendar's "image" icon, opening an ad's creatives and requests */
+  var EYE = "<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4.5' width='18' height='15' rx='3'/><circle cx='8.5' cy='9.5' r='1.6'/><path d='M3.5 16.5l4.6-4.4a1.6 1.6 0 0 1 2.2 0l3.2 3.1 2.2-2a1.6 1.6 0 0 1 2.2 0l2.6 2.5'/></svg>";
   var RASTER = false, EMB = {}, CR = null, CTYPES = ["Image", "Video", "Carousel"];
   var AR_COL = { "requested": "#e3e3e3", "awaiting approval": "#bfe1f6", "assigned": "#ffe5a0", "doing": "#ffe5a0", "revising": "#ffe5a0", "for posting": "#d4edbc", "posted": "#11734b", "done": "#11734b", "on hold": "#ffcfc9", "archived": "#b10202" };
   function crid() { return "ad" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -91,24 +92,46 @@
   /* where a picture leads when clicked: a Drive file opens in Drive's viewer, anything else opens as it is */
   function hrefOf(u) { var id = driveId(u); return id ? "https://drive.google.com/file/d/" + id + "/view" : String(u || ""); }
   function mVid(m) { return m && (m.kind === "video" || /youtu\.?be|vimeo\.com|\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(m.url)); }
-  function mtile(m, more) {
+  /* ex = the HTML export: there a picture opens its file in a new tab. In the editor it opens a bigger preview in a popup instead. */
+  function mtile(m, more, ex) {
     var t = mThumb(m.url), raw = !t && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(m.url), h = hrefOf(m.url), pic;
     if (RASTER) pic = EMB[m.url] ? "<img src='" + EMB[m.url] + "' alt=''>" : "<span class='xc-ml'>" + (mVid(m) ? "Video" : "Image") + "</span>"; /* PNG / PDF: pictures fetched beforehand as data: URLs */
     else pic = t ? "<img src='" + esc(t) + "' alt='' loading='lazy' referrerpolicy='no-referrer' onerror=\"this.remove()\">" : raw ? "<video src='" + esc(m.url) + "#t=0.5' muted preload='metadata'></video>" : "<span class='xc-ml'>Link</span>";
-    return "<a class='xc-mt" + (more ? " more" : "") + "' href='" + esc(h) + "'" + (RASTER ? " data-href='" + esc(h) + "'" : " target='_blank' rel='noopener noreferrer'") + (more && !RASTER ? " data-act='eye'" : "") + ">" + pic +
+    return "<a class='xc-mt" + (more ? " more" : "") + "' href='" + esc(h) + "'" + (RASTER ? " data-href='" + esc(h) + "'" : " target='_blank' rel='noopener noreferrer'") + (more && !RASTER ? " data-act='eye'" : !RASTER && !ex ? " data-view='" + esc(m.url) + "' title='View larger'" : "") + ">" + pic +
       (mVid(m) && !more ? "<span class='xc-mp'>▶</span>" : "") + (more ? "<span class='xc-more'>+" + more + "</span>" : "") + "</a>";
   }
   function crStrip(n, ex) {
     var cr = n.cr || [], ms = cr.filter(function (c) { return c.media && c.media.url; }).map(function (c) { return c.media; }), rq = cr.filter(function (c) { return String(c.del || "").trim(); }).length;
     if (!cr.length) return "";
     var h = "";
-    if (ms.length) h += "<div class='xc-media' data-id='" + n.id + "'>" + ms.slice(0, 5).map(function (m, i) { return mtile(m, i === 4 && ms.length > 5 ? ms.length - 4 : 0); }).join("") + "</div>";
+    if (ms.length) h += "<div class='xc-media' data-id='" + n.id + "'>" + ms.slice(0, 5).map(function (m, i) { return mtile(m, i === 4 && ms.length > 5 ? ms.length - 4 : 0, ex); }).join("") + "</div>";
     if (rq) h += "<div class='xc-d'><i>Requests:</i> " + rq + (rq === 1 ? " deliverable" : " deliverables") + "</div>";
     return h;
   }
 
   /* every ad (other than skip) that carries the creative with this id */
   function adsWith(id, skip) { var out = []; (function w(n, d) { if (d === 4 && n.id !== skip && (n.cr || []).some(function (c) { return c.id === id; })) out.push(n.id); n.kids.forEach(function (k) { w(k, d + 1); }); })(S.root, 0); return out; }
+  /* ---------- picture popup (editor only): a bigger image, or the video playing, with a link to the file ---------- */
+  function viewHTML(u) {
+    var id = driveId(u), yt = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/.exec(u), vid = mVid({ url: u });
+    if (yt) return "<iframe src='https://www.youtube.com/embed/" + yt[1] + "?autoplay=1&rel=0' allow='autoplay; encrypted-media; picture-in-picture; fullscreen' allowfullscreen referrerpolicy='strict-origin-when-cross-origin'></iframe>";
+    if (id && (vid || /\/file\/d\//.test(u))) return "<iframe src='https://drive.google.com/file/d/" + id + "/preview' allow='autoplay; fullscreen' allowfullscreen></iframe>";
+    if (id) return "<img src='https://drive.google.com/thumbnail?id=" + id + "&sz=w1600' alt='' referrerpolicy='no-referrer' onerror=\"this.outerHTML='<p class=note>This file can\\'t be previewed here. Use the link below.</p>'\">";
+    if (/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u)) return "<video src='" + esc(u) + "' controls autoplay playsinline></video>";
+    var t = mThumb(u); return t ? "<img src='" + esc(t) + "' alt='' referrerpolicy='no-referrer'>" : "<p class='note'>This link can't be previewed here. Use the link below.</p>";
+  }
+  function openView(u) {
+    var v = $("#xc-view"); if (!v) return;
+    v.querySelector(".xc-vwb").innerHTML = viewHTML(u);
+    var a = v.querySelector(".xc-vwo"); a.href = hrefOf(u); a.textContent = driveId(u) ? "Open in Drive ↗" : "Open original ↗";
+    v.hidden = false;
+  }
+  function closeView() { var v = $("#xc-view"); if (v && !v.hidden) { v.hidden = true; v.querySelector(".xc-vwb").innerHTML = ""; return true; } return false; }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-view]"); if (!t) return;
+    e.preventDefault(); e.stopPropagation(); openView(t.getAttribute("data-view"));
+  }, true);
+
   function crRow(r, i) {
     var lk = (CR.look || {})[r.id], m = r.media && r.media.url ? r.media : null, also = adsWith(r.id, CR.id);
     var stc = lk ? "<span class='xc-crs' style='background:" + (AR_COL[String(lk.status).toLowerCase()] || "#e3e3e3") + ";color:" + (/^(posted|done|archived)$/i.test(lk.status) ? "#fff" : "#1d2a33") + "'>" + esc(lk.status || "Not set") + "</span>" + (lk.output && !m ? "<button type='button' class='xc-lnk' data-cr='useout' data-i='" + i + "'>Use output</button>" : "") : r.sent ? "<span class='xc-crs'>Sent</span>" : "";
@@ -725,6 +748,7 @@
     "<div class='xc-modal' id='xc-plans' hidden><div class='xc-mbox xc-plbox' role='dialog' aria-label='Plans'><div class='xc-crh'><div><h2>Plans</h2><p class='note'>Saved in the shared Google Drive folder, so everyone signed in sees the same plans.</p></div><button type='button' class='xc-ib xc-crclose' data-pl='close' aria-label='Close'>×</button></div>" +
       "<div class='xc-plnew'><input type='text' class='xc-in' id='xc-plname' placeholder='Plan name'><button type='button' class='btn pri' data-pl='saveas'>Save as new plan</button><button type='button' class='btn' data-pl='save' id='xc-plover' hidden>Save changes to “<span id='xc-plcur'></span>”</button></div>" +
       "<p class='xc-perr' id='xc-plerr'></p><div id='xc-pll' class='xc-pll'></div></div></div>" +
+    "<div class='xc-modal xc-vw' id='xc-view' hidden><div class='xc-vwbox' role='dialog' aria-label='Preview'><button type='button' class='xc-ib xc-vwx' aria-label='Close'>×</button><div class='xc-vwb'></div><a class='xc-vwo' target='_blank' rel='noopener noreferrer'></a></div></div>" +
     "<div class='xc-modal' id='xc-modal' hidden><div class='xc-mbox' role='dialog' aria-label='Paste AI result'><h2>Paste AI result</h2><p class='note'>Paste the JSON your AI chatbot returned. Code fences and text around it are fine. Undo brings the previous plan back.</p><textarea id='xc-ptext' spellcheck='false' placeholder='{ \"channels\": [ … ] }'></textarea><p class='xc-perr' id='xc-perr'></p><div class='btns'><button class='btn pri' type='button' id='xc-pgo'>Import</button><button class='btn' type='button' id='xc-pno'>Cancel</button></div></div></div>";
 
   /* ---------- events ---------- */
@@ -833,6 +857,7 @@
     if (el.dataset.k === "url" && /^https?:\/\//i.test(el.value.trim())) setTimeout(function () { crSync(); crRender(); }, 0);
   });
   $("#xc-modal").addEventListener("click", function (e) { if (e.target === this) this.hidden = true; });
+  $("#xc-view").addEventListener("click", function (e) { if (e.target === this || e.target.closest(".xc-vwx")) closeView(); });
   $("#xc-pgo").onclick = function () { try { importText($("#xc-ptext").value, "Imported"); $("#xc-modal").hidden = true; $("#xc-ptext").value = ""; } catch (err) { $("#xc-perr").textContent = "That does not look like the JSON from the instructions. Ask the AI to reply with the JSON block only."; } };
 
   /* drag: grip with the mouse, press and hold on touch screens */
@@ -852,7 +877,7 @@
   document.addEventListener("touchmove", function (e) { if (D) e.preventDefault(); }, { passive: false });
   chart.addEventListener("contextmenu", function (e) { if (LP || D) e.preventDefault(); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { endDrag(false); endPick(); if (!crm.hidden) crm.hidden = true; if (!$("#xc-plans").hidden) $("#xc-plans").hidden = true; return; }
+    if (e.key === "Escape") { if (closeView()) return; endDrag(false); endPick(); if (!crm.hidden) crm.hidden = true; if (!$("#xc-plans").hidden) $("#xc-plans").hidden = true; return; }
     var ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)); if (typing || !(e.ctrlKey || e.metaKey)) return;
     if (e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
   });

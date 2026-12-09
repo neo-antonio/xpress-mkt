@@ -697,4 +697,5 @@ details.dk-raw[open]>summary{margin-bottom:8px}
 .xc-cbx.on{background:var(--good);border-color:var(--good)}
 .xc-cr1{grid-template-columns:minmax(0,1fr) 150px 120px!important}
 .xc-crr .xc-in.late{border-color:var(--red);color:var(--red)}
-@media(max-width:900px){.xc-cr1{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:900px){.xc-cr1{grid-template-columns:minmax(0,1fr)!important}}/* dropdown choices with no data in the sheet */
+.ddo:disabled{opacity:.45;cursor:not-allowed}.ddo:disabled:hover{background:none}

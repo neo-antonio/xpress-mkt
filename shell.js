@@ -6,6 +6,7 @@
      XPM.reentrant       set true when the page can run its ready callback again after signing back in (otherwise the page reloads)
      XPM.url() / XPM.token() / XPM.feed("source=calendar")   the saved Apps Script connection
      XPM.assetUrl()      the Asset Requests web app (a separate Apps Script, AssetRequests.gs)
+     XPM.adsUrl() / XPM.adsFeed("source=meta")   the Ads web app (Ads.gs, the ad channel sheet)
      XPM.nav()           re-mark the active sidebar item (the shell also does this on every hash change)
      XPM.wipeOnSignOut(["key"])   localStorage keys to clear when signing out
      XPM.signOut()
@@ -74,7 +75,10 @@
   var DEFAULT_URL = "https://script.google.com/macros/s/AKfycbxxLGUxFgzBK4r_6DdqSe9ZCD9GqUIt8nESuC33rp8ozmBtoAPwbiljJGLNUkiNNqZJ/exec";
   /* The Asset Requests sheet has its own Apps Script web app (AssetRequests.gs). Paste its /exec link here once it is deployed. */
   var DEFAULT_ASSET_URL = "https://script.google.com/macros/s/AKfycbyGMB_WYORsmB29DcJyFVZ4nTCiz1jUpgfqSylpLNnPkxTtm62JjPyk1pZMwWnYAOX-rQ/exec";
+  /* The Ads sheet has its own Apps Script web app (Ads.gs). Paste its /exec link here once it is deployed. */
+  var DEFAULT_ADS_URL = "https://script.google.com/macros/s/AKfycbzMpf6ivwVU2Y5-c45yN0twRVrZVV8K7dTzYjq_HI_MWBBKA9KN2BUeDcpDOBJEsJuR/exec";
   function url() { return prefs().metaUrl || DEFAULT_URL; }
+  function adsUrl() { return prefs().adsUrl || DEFAULT_ADS_URL; }
   function assetUrl() { return prefs().assetUrl || DEFAULT_ASSET_URL; }
   function token() { return prefs().metaToken || ""; }
 
@@ -88,6 +92,8 @@
     reentrant: false,
     url: url,
     assetUrl: assetUrl,
+    adsUrl: adsUrl,
+    adsFeed: function (q) { var u = adsUrl(), t = token(); return u ? u + (u.indexOf("?") > -1 ? "&" : "?") + q + (t ? "&token=" + encodeURIComponent(t) : "") : ""; },
     token: token,
     remember: function () { return prefs().remember; },
     feed: function (q) { var u = url(), t = token(); return u + (u.indexOf("?") > -1 ? "&" : "?") + q + (t ? "&token=" + encodeURIComponent(t) : ""); },

@@ -20,13 +20,17 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
 
   /* ---------- loading ---------- */
-  function feed(src) {
-    return fetch(XPM.feed("source=" + src + "&t=" + Date.now())).then(function (r) { return r.json(); }).then(function (j) {
+  /* AF Acqui comes from the main sheet (Code.gs); ad channels and their AppsFlyer tabs from the Ads sheet (Ads.gs) */
+  function feed(src, ads) {
+    var u = ads ? (XPM.adsFeed ? XPM.adsFeed("source=" + src + "&t=" + Date.now()) : "") : XPM.feed("source=" + src + "&t=" + Date.now());
+    if (!u) return Promise.reject(new Error("add the Ads web app URL in Integrations"));
+    return fetch(u).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.ok) throw new Error((j && j.error) || "The script returned an error");
-      if (j.source !== src) throw new Error("Redeploy Code.gs as a new version");
+      if (j.source !== src) throw new Error("Redeploy " + (ads ? "Ads.gs" : "Code.gs") + " as a new version");
       return j;
     });
   }
+  function tot(r) { return !r.alone; } /* totals only: standalone (custom-targeting) areas are already inside them */
   function sync() {
     if (busy) return; busy = true; err = ""; draw();
     var errs = {}, paid = {}, spend = {}, acq = null, fx = 0;
@@ -34,12 +38,12 @@
     var jobs = [
       feed("af_acqui").then(function (j) { acq = j.rows || []; }),
       Promise.all(["google_af", "meta_af"].map(function (s) {
-        return feed(s).then(function (j) { (j.rows || []).forEach(function (r) { var o = pd(r.day); o.installs += r.installs || 0; o.signups += r.registrations || 0; o.rides += r.rides || 0; }); }, function (e) { errs[s] = e.message; });
+        return feed(s, 1).then(function (j) { (j.rows || []).filter(tot).forEach(function (r) { var o = pd(r.day); o.installs += r.installs || 0; o.signups += r.registrations || 0; o.rides += r.rides || 0; }); }, function (e) { errs[s] = e.message; });
       })),
       Promise.all(["google", "meta", "tiktok", "pokkt"].map(function (s) {
-        return feed(s).then(function (j) {
+        return feed(s, 1).then(function (j) {
           var rate = s === "pokkt" ? +j.fx || 0 : 1; if (s === "pokkt") { fx = rate; if (!rate) errs.pokkt = "USD to PHP rate unavailable, Pokkt spend left out"; }
-          (j.rows || []).forEach(function (r) { var v = s === "pokkt" ? (r.spendUsd || 0) * rate : r.spend || 0; spend[r.day] = (spend[r.day] || 0) + v; });
+          (j.rows || []).filter(tot).forEach(function (r) { var v = s === "pokkt" ? (r.spendUsd || 0) * rate : r.spend || 0; spend[r.day] = (spend[r.day] || 0) + v; });
         }, function (e) { errs[s] = e.message; });
       }))
     ];

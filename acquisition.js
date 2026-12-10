@@ -39,7 +39,11 @@
     var jobs = [
       feed("af_acqui").then(function (j) { acq = j.rows || []; }),
       Promise.all(["google_af", "meta_af"].map(function (s) {
+<<<<<<< HEAD
         return feed(s, 1).then(function (j) { (j.rows || []).filter(tot).forEach(function (r) { var o = pd(r.day); o.installs += r.installs || 0; o.signups += r.registrations || 0; o.bookings += r.requests || 0; o.rides += r.rides || 0; }); }, function (e) { errs[s] = e.message; });
+=======
+        return feed(s, 1).then(function (j) { (j.rows || []).filter(tot).forEach(function (r) { var o = pd(r.day); o.installs += r.installs || 0; o.signups += r.registrations || 0; o.rides += r.rides || 0; }); }, function (e) { errs[s] = e.message; });
+>>>>>>> 5be2fdff3c01a0d613429d40726d29065e70e758
       })),
       Promise.all(["google", "meta", "tiktok", "pokkt"].map(function (s) {
         return feed(s, 1).then(function (j) {

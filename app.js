@@ -42,7 +42,11 @@ var OBJC = {awareness:"aw", acquisition:"ac"};
 var CHOBJ = {meta:["ac","aw"], google:["ac"], tiktok:["aw"], pokkt:["ac"]}; /* used until a channel's first sync; after that the Ads sheet says which objectives have data ("avail") */
 /* Area: the main tab (Meta AC, Google AC, …) is the total of every area. Its "… Regions" tab holds Pampanga, Bataan, Boracay, …
    and Metro Manila is the total minus those regions (worked out in Ads.gs). "All areas" is the total. A main-tab row with an Area
+<<<<<<< HEAD
    value (Google AC custom targeting) is its own area, never Metro Manila: "World" is part of "All areas", any other name is standalone (x) and isn't. */
+=======
+   value (Google AC custom targeting) is a standalone area: its own choice, never part of "All areas". */
+>>>>>>> 5be2fdff3c01a0d613429d40726d29065e70e758
 var AREAS = [["all","All areas"],["metro","Metro Manila"],["pampanga","Pampanga"],["bataan","Bataan"],["boracay","Boracay"]];
 var AFCH = ["google","meta"]; /* channels with an AppsFlyer tab (Google AF, Meta AF) */
 
@@ -146,8 +150,13 @@ function series(list, s, e, g) {
 function total(aggs) { var t = Z(); aggs.forEach(function (a) { add(t, a); }); return t; }
 
 /* ---------- AppsFlyer (SSOT 7 day) ----------
+<<<<<<< HEAD
    AF rows live in AFROWS: afi installs, afr signup_completed, afb booking_created, afs ride_completed, afv revenue, afa total attributions.
    Activation = booking created (AppsFlyer booking_created). Completed Ride = rides actually completed. Failed = created minus completed. */
+=======
+   AF rows live in AFROWS: afi installs, afr signup_completed, afb ride_requested, afs ride_completed, afv revenue, afa total attributions.
+   Activation = ride requested (AppsFlyer ride_requested). Completed Ride = rides actually completed. Failed = requested minus completed. */
+>>>>>>> 5be2fdff3c01a0d613429d40726d29065e70e758
 var AFK = ["installs","regs","acts","value","cpi","cpr","cpa","roas","c1","c2","c3","cvr"];
 function afCan(ch) { return ch === "google" || ch === "meta"; }
 function shCan(ch) { return ch === "google" || ch === "meta" || ch === "tiktok" || ch === "pokkt"; }
@@ -696,7 +705,11 @@ function chan(id) {
   }
   h += "</div>";
   h += "<p class='rnote' id='note'></p>";
+<<<<<<< HEAD
   h += "<div data-p='acct'" + (tab === "acct" ? "" : " hidden") + "><div id='cards' class='grid g5'></div><div class='charts' id='charts'>" + chartsHtml() + "</div><p class='note'>" + (afp ? "Spend, impressions and clicks come from the chosen channels' own sheets; installs, registrations, activations (bookings created) and completed rides come from their AppsFlyer tabs. " : "Reach is added up across days, so frequency is an estimate on ranges longer than one day. ") + "Area: All areas is the channel's total. Pampanga, Bataan and Boracay come from the Regions tabs, and Metro Manila is the total minus those regions. An area set straight in the main tab (custom targeting) is its own choice, never Metro Manila: World counts in All areas, any other name only shows when picked. Greyed choices have no data in the sheet yet." + (id === "tiktok" ? " TikTok totals combine app and SKAN: the Android figure is app events and the iOS figure is SKAN." : "") + "</p></div>";
+=======
+  h += "<div data-p='acct'" + (tab === "acct" ? "" : " hidden") + "><div id='cards' class='grid g5'></div><div class='charts' id='charts'>" + chartsHtml() + "</div><p class='note'>" + (afp ? "Spend, impressions and clicks come from the chosen channels' own sheets; installs, registrations, activations (ride requested) and completed rides come from their AppsFlyer tabs. " : "Reach is added up across days, so frequency is an estimate on ranges longer than one day. ") + "Area: All areas is the channel's total. Pampanga, Bataan and Boracay come from the Regions tabs, and Metro Manila is the total minus those regions. An area set straight in the main tab (custom targeting) stands on its own and only shows when picked. Greyed choices have no data in the sheet yet." + (id === "tiktok" ? " TikTok totals combine app and SKAN: the Android figure is app events and the iOS figure is SKAN." : "") + "</p></div>";
+>>>>>>> 5be2fdff3c01a0d613429d40726d29065e70e758
   h += "<div data-p='raw'" + (tab === "raw" ? "" : " hidden") + "><div class='card' id='raw'></div></div>";
   h += "<p class='note chnote'>AppsFlyer uses classic attribution.</p>";
   return h;
@@ -735,7 +748,7 @@ function paintTab() {
 /* Raw tab: one row per day inside the selected date range (areas and objectives that pass the filters are added together).
    Click a header to sort. */
 var RC = [["d","Day"],["spend","Amount spent"],["impressions","Impressions"],["reach","Reach"],["clicks","Link clicks"],["installs","App installs"],["regs","Registrations"],["acts","Activations"],["value","Activation value"]];
-var RCA = [["d","Day"],["spend","Amount spent"],["impressions","Impressions"],["clicks","Link clicks"],["installs","Installs"],["regs","Registrations"],["acts","Bookings created"],["afs","Completed rides"],["value","Revenue"]];
+var RCA = [["d","Day"],["spend","Amount spent"],["impressions","Impressions"],["clicks","Link clicks"],["installs","Installs"],["regs","Registrations"],["acts","Rides requested"],["afs","Completed rides"],["value","Revenue"]];
 var RCP = [["d","Day"],["clicks","Clicks"],["installs","Installs"],["rsucc","Registrations"],["poU","PO per conversion"],["spend","Spend"]];
 function byDay(list) {
   var m = {};
@@ -1078,7 +1091,11 @@ function syncAf(ch) {
     if (!j || !j.ok) throw new Error((j && j.error) || "The script returned an error");
     if (j.source !== k) throw new Error("Redeploy Ads.gs as a new version so it can read the AF tabs");
     AFROWS = AFROWS.filter(function (r) { return r.c !== ch; });
+<<<<<<< HEAD
     /* afb = booking_created (shown as activations), afa = total attributions */
+=======
+    /* afb = ride_requested (shown as activations), afa = total attributions */
+>>>>>>> 5be2fdff3c01a0d613429d40726d29065e70e758
     j.rows.forEach(function (x) { var o = {c: ch, d: x.day, a: x.area || "metro", o: x.obj || "", afi: x.installs, afr: x.registrations, afb: x.requests, afs: x.rides, afv: x.revenue, afa: x.attributions}; if (x.alone) o.x = 1; AFROWS.push(o); });
     SY[k] = {at: Date.now(), n: j.rows.length, last: j.rows.length ? j.rows[j.rows.length - 1].day : "", err: "", avail: j.avail, areas: j.areas}; sv(); setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") render(); /* re-draws the dropdowns with what has data */
   }).catch(function (e) { sy(k).err = e.message; sv(); setSy(ch); });

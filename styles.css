@@ -701,6 +701,7 @@ details.dk-raw[open]>summary{margin-bottom:8px}
 .xc-crr .xc-in.late{border-color:var(--red);color:var(--red)}
 @media(max-width:900px){.xc-cr1{grid-template-columns:minmax(0,1fr)!important}}/* dropdown choices with no data in the sheet */
 .ddo:disabled{opacity:.45;cursor:not-allowed}.ddo:disabled:hover{background:none}
+<<<<<<< HEAD
 /* data tables: a row that breaks down the one above it (Fastest 2W / 4W) */
 .dk-t tr.dk-sub .dk-m{color:var(--mut);font-weight:500}
 /* Ads sheet CSV import (Meta Ads / AppsFlyer) */
@@ -780,3 +781,5 @@ details.dk-raw[open]>summary{margin-bottom:8px}
 .xc-rqf .xc-in{font:inherit;font-size:13.5px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;box-sizing:border-box}
 .xc-rqf textarea.xc-in{resize:vertical;line-height:1.45;min-height:0;height:auto}#rq-ins{min-height:92px}#rq-refs{min-height:56px}.xc-rqf .xc-stsel{justify-self:start;padding:7px 26px 7px 12px;font-size:12.5px}
 @media(max-width:600px){.xc-rqf{grid-template-columns:1fr}}
+=======
+>>>>>>> 5be2fdff3c01a0d613429d40726d29065e70e758

@@ -516,7 +516,16 @@ function tools(ch) {
   return "<div class='btns'><button class='btn pri' data-a='refresh' data-ch='" + (all ? "all" : ch) + "'" + (can ? "" : " disabled title='Not connected yet'") + ">" + (all ? "Refresh all" : "Refresh") + "</button>" +
     (imp ? "<label class='btn dx-file'>Import CSV<input type='file' id='adsimp' accept='.csv,text/csv'></label>" : "") + "<button class='btn' data-a='csv'>Export CSV</button></div>";
 }
-function syncAll() { return Promise.all(["meta", "google", "tiktok", "pokkt"].map(function (c) { return sync(c); })); }
+/* Syncing several channels redraws the page once, at the end, and only when the numbers actually changed, so the page
+   doesn't flicker and replay its animations as each channel comes back. */
+var BATCH = 0, PEND = false;
+function dataSig() { var t = JSON.stringify(rows) + JSON.stringify(AFROWS), h = 5381; for (var i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h + ":" + t.length; }
+var SIG = "";
+function redraw() { if (BATCH) { PEND = true; return; } var g = dataSig(); if (g === SIG && $("#main .view")) return; SIG = g; render(); }
+function syncAll() {
+  BATCH++; PEND = false;
+  return Promise.all(["meta", "google", "tiktok", "pokkt"].map(function (c) { return sync(c); })).then(function () { BATCH--; if (!BATCH && PEND) { PEND = false; redraw(); } }, function () { BATCH--; if (!BATCH) redraw(); });
+}
 function busy(b, txt, fn) {
   if (b.disabled) return; var o = b.textContent; b.disabled = true; b.textContent = txt;
   Promise.resolve().then(fn).then(null, function () {}).then(function () { b.disabled = false; b.textContent = o; });
@@ -1019,7 +1028,7 @@ function flashErr(t) { flash(t); var p = $("#main .dx-ok"); if (p) p.className =
 function render() {
   route = (location.hash || "#home").slice(1); if (route === "d-amplitude") { location.replace("demand-heatmap.html"); return; } if (route.indexOf("d-") === 0) route = "home"; killCharts(); cdef();
   var v = route.indexOf("ch-") === 0 ? chan(route.slice(3)) : route === "settings" ? settings() : route === "integrations" ? integrations() : route === "targets" ? targets() : home();
-  $("#main").innerHTML = "<div class='view'>" + v + "</div>"; nav(); wire();
+  $("#main").innerHTML = "<div class='view'>" + v + "</div>"; nav(); wire(); SIG = dataSig(); /* what's on screen now */
   if (route === "settings") { if (XPM.admin()) { var ua = $("#uadd"); if (ua) ua.onclick = function () { userForm(null); }; wireUsers(); if (!USERS) loadUsers(); } else wirePw(); }
   paint();
 }
@@ -1080,7 +1089,7 @@ function syncAf(ch) {
     AFROWS = AFROWS.filter(function (r) { return r.c !== ch; });
     /* afb = booking_created (shown as activations), afa = total attributions */
     j.rows.forEach(function (x) { var o = {c: ch, d: x.day, a: x.area || "metro", o: x.obj || "", afi: x.installs, afr: x.registrations, afb: x.requests, afs: x.rides, afv: x.revenue, afa: x.attributions}; if (x.alone) o.x = 1; AFROWS.push(o); });
-    SY[k] = {at: Date.now(), n: j.rows.length, last: j.rows.length ? j.rows[j.rows.length - 1].day : "", err: "", avail: j.avail, areas: j.areas}; sv(); setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") render(); /* re-draws the dropdowns with what has data */
+    SY[k] = {at: Date.now(), n: j.rows.length, last: j.rows.length ? j.rows[j.rows.length - 1].day : "", err: "", avail: j.avail, areas: j.areas}; sv(); setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") redraw(); /* re-draws the dropdowns with what has data */
   }).catch(function (e) { sy(k).err = e.message; sv(); setSy(ch); });
 }
 function sync(ch) {
@@ -1098,7 +1107,7 @@ function sync(ch) {
     rows = rows.filter(function (r) { return !(r.c === ch && r.sh); });
     j.rows.forEach(function (x) { var o; if (ch === "pokkt") o = pk(x, fx); else o = {c:ch, sh:1, d:x.day, a:x.area || "metro", o:x.obj || "", spend:x.spend, impressions:x.impressions, reach:x.reach, clicks:x.clicks, installs:x.installs, regs:x.registrations, acts:x.purchases, value:x.purchasesValue, ina:x.installsApp, ins:x.installsSkan, rga:x.registrationsApp, rgs:x.registrationsSkan, aca:x.purchasesApp, acs:x.purchasesSkan, vaa:x.purchasesValueApp, vas:x.purchasesValueSkan}; if (x.alone) o.x = 1; rows.push(o); });
     SY[ch] = {at:Date.now(), n:j.rows.length, last:j.rows.length ? j.rows[j.rows.length - 1].day : "", err:"", avail:j.avail, areas:j.areas}; sv();
-    if (route === "targets" || route === "home") render(); else { setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") render(); }
+    if (route === "targets" || route === "home") redraw(); else { setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") redraw(); }
   }).catch(function (e) { sy(ch).err = "Could not load the sheet (" + e.message + "). In Apps Script (Ads.gs), deploy as a web app with access set to Anyone, and paste the /exec URL in Integrations."; sv(); setSy(ch); });
   return Promise.all([afp, p]);
 }

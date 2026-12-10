@@ -57,8 +57,7 @@
     ".cc-sw .trk{position:relative;width:32px;height:18px;border-radius:10px;background:var(--line);flex:none;transition:background .2s}.cc-sw .trk b{position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s}",
     ".cc-sw.on .trk{background:var(--accent)}.cc-sw.on .trk b{transform:translateX(14px)}",
     /* drag a post to another day */
-    /* drag handle cursor: a white hand with a dark outline (the system "grab" hand can be all white on some setups) */
-    ".cc-chip[draggable],.cc-card[draggable]{cursor:url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 11V5.5a1.5 1.5 0 0 1 3 0V10m0-.5V4.5a1.5 1.5 0 0 1 3 0V10m0-.5V6a1.5 1.5 0 0 1 3 0v8.5c0 3.6-2.7 6.5-6.2 6.5h-.8c-2.1 0-3.6-.9-4.8-2.5L3.6 14.6a1.6 1.6 0 0 1 2.4-2.1L8.5 15V11' fill='white' stroke='%23111' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E\") 12 12,grab}.cc-chip[draggable]:active,.cc-card[draggable]:active,.cc-dnd,.cc-dnd *{cursor:url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8 10.5V9a1.5 1.5 0 0 1 3 0v1m0-.5V8.5a1.5 1.5 0 0 1 3 0V10m0-.5a1.5 1.5 0 0 1 3 0v1m0 0a1.5 1.5 0 0 1 3 0v3.5c0 3.6-2.7 6.5-6.2 6.5h-1.6c-2.4 0-4.2-1.3-5.1-3.4L5 14a1.6 1.6 0 0 1 3-1.2v-2.3' fill='white' stroke='%23111' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E\") 12 12,grabbing}.cc-dragging{opacity:.4}",
+    ".cc-dragging{opacity:.4}",
     ".cc-dnd .cc-day.cc-drop,.cc-dnd .cc-cb.cc-drop{background:color-mix(in srgb,var(--accent) 12%,var(--card));box-shadow:inset 0 0 0 2px var(--accent)}",
     ".cc-dnd .cc-cb.cc-drop{border-radius:10px}",
     ".cc-seg{display:inline-flex;gap:4px;background:var(--soft);border-radius:10px;padding:3px;flex-wrap:wrap}",
@@ -154,6 +153,12 @@
     ".cc-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cc-chk{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;padding:7px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}",
     ".cc-chk input{width:16px;height:16px;margin:0;accent-color:var(--red)}",
     ".cc-rq{display:inline-flex;align-items:center;gap:7px}",
+    ".cc-ib{display:inline-flex;align-items:center;justify-content:center;width:40px;padding-left:0;padding-right:0}.cc-ib .ico{margin:0}",
+    ".cc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}",
+    ".cc-dl .ddb.cc-ib{width:40px;justify-content:center}.cc-dl .ddb.busy .ico{opacity:0}.cc-dl .ddb.busy{position:relative}.cc-dl .ddb.busy::after{content:'';position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:ccspin .8s linear infinite}",
+    ".cc-st{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;min-height:26px}.cc-cnt{font-size:12px;padding:3px 10px;cursor:default}",
+    ".cc-spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:ccspin .8s linear infinite;margin-left:2px}@keyframes ccspin{to{transform:rotate(360deg)}}",
+    ".cc-note{font-size:12.5px;color:var(--mut);animation:fade .3s}.cc-note.err{color:var(--red);font-weight:600}",
     ".ar-cl{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}",
     ".ar-ci{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.ar-ci input{width:16px;height:16px;accent-color:var(--red);flex:none}",
     ".ar-ci .nm{flex:1;min-width:0;display:flex;flex-direction:column}.ar-ci .nm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ar-ci small{color:var(--mut);font-size:11.5px}",
@@ -331,18 +336,30 @@
   }
   function count() { return posts.length + (posts.length === 1 ? " post" : " posts") + (events.length ? ", " + events.length + (events.length === 1 ? " event" : " events") : ""); }
   function load() {
-    setStatus("Syncing with Google Sheet…");
+    setStatus("Syncing…");
     apiGet().then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       posts = r.posts || []; lset("xpm_cc_posts", posts);
       evSync = Array.isArray(r.events); if (evSync) { events = r.events; lset("xpm_cc_events", events); }
-      setStatus(count() + " · synced with the Calendar tab" + (evSync ? "" : ". Events need Code.gs redeployed as a new version."), !evSync);
+      setStatus(evSync ? "" : "Events need Code.gs redeployed as a new version.", !evSync);
       render();
     }).catch(function (e) {
       setStatus("Couldn't load the Calendar tab (" + e.message + "). Showing the last saved copy. Redeploy Code.gs as a new version if you haven't yet.", true);
     });
   }
-  function setStatus(t, err) { status = t; statusErr = !!err; var el = $("#cc-st"); if (el) { el.textContent = t; el.className = "sub" + (err ? " err" : ""); } }
+  /* status line: post and event counts as chips; a spinner while something is syncing or saving (messages ending in "…");
+     errors stay in red, other notes (sent to Asset Requests, exports…) fade after a few seconds */
+  var stTimer = 0;
+  function stHtml() {
+    var busy = /…$/.test(status), n = function (k, one, many) { return "<span class='chip cc-cnt'>" + k + " " + (k === 1 ? one : many) + "</span>"; };
+    return n(posts.length, "post", "posts") + n(events.length, "event", "events") +
+      (busy ? "<span class='cc-spin' role='status' aria-label='" + esc(status) + "' title='" + esc(status) + "'></span>" : status ? "<span class='cc-note" + (statusErr ? " err" : "") + "'>" + esc(status) + "</span>" : "");
+  }
+  function setStatus(t, err) {
+    status = t; statusErr = !!err; clearTimeout(stTimer);
+    var el = $("#cc-st"); if (el) el.innerHTML = stHtml();
+    if (t && !err && !/…$/.test(t)) stTimer = setTimeout(function () { if (status === t) setStatus(""); }, 6000);
+  }
 
   /* ---------- previews ---------- */
   function platform(u) {
@@ -531,19 +548,19 @@
   }
   function dlHtml() {
     var it = [["html", "code", "HTML", "Web page you can open or share"], ["pdf", "doc", "PDF", "Print-ready document"], ["png", "image", "PNG", "Picture of the calendar"]];
-    return "<div class='dd cc-dl' id='cc-dl'><button type='button' class='ddb' id='cc-dlb' data-act='dl' aria-haspopup='menu' aria-expanded='false'><span class='cc-dlt'>" + ico("dl", 16) + "<span id='cc-dll'>Download</span></span><i>▾</i></button><div class='ddl' role='menu'>" +
+    return "<div class='dd cc-dl' id='cc-dl'><button type='button' class='ddb btn cc-ib' id='cc-dlb' data-act='dl' aria-haspopup='menu' aria-expanded='false' title='Download'><span class='cc-dlt'>" + ico("dl", 18) + "<span class='cc-sr' id='cc-dll'>Download</span></span></button><div class='ddl' role='menu'>" +
       it.map(function (x) { return "<button type='button' class='ddo' role='menuitem' data-act='xp' data-fmt='" + x[0] + "'>" + ico(x[1], 18) + "<span><b>" + x[2] + "</b><small>" + x[3] + "</small></span></button>"; }).join("") + "</div></div>";
   }
   /* The page frame (title, toolbar) is built once. Switching month or week, Month/Week and the Show filters only redraw the calendar body,
      so nothing else reloads or replays its animation. */
   function frameHtml() {
-    return "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><p class='sub" + (statusErr ? " err" : "") + "' id='cc-st' style='margin-bottom:0'>" + esc(status) + "</p></div>" +
+    return "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><div class='cc-st' id='cc-st'>" + stHtml() + "</div></div>" +
       "<div class='cc-tools'><div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm'>Month</button><button type='button' data-act='vw'>Week</button></div>" +
       "<div class='cc-nav'><button type='button' class='btn' data-act='prev' aria-label='Previous'>‹</button><button type='button' class='btn' data-act='today'>Today</button><button type='button' class='btn' data-act='next' aria-label='Next'>›</button></div>" +
       "<div class='cc-cfgw' id='cc-cfgw'><button type='button' class='btn cc-gear' data-act='cfg' aria-label='Calendar settings' aria-haspopup='dialog' aria-expanded='false' title='Calendar settings'>" + ico("gear", 17) + "</button>" +
       "<div class='cc-cfgp' id='cc-cfgp' role='dialog' aria-label='Calendar settings'><div class='cc-cfgh'>Show on the calendar</div>" +
       [["posts", "Posts"], ["events", "Events"], ["holidays", "Holidays"], ["time", "Time of each post"]].map(function (x) { return "<button type='button' class='cc-sw' data-act='show' data-k='" + x[0] + "' role='switch'><span>" + x[1] + "</span><i class='trk'><b></b></i></button>"; }).join("") + "</div></div>" +
-      dlHtml() + (canEdit() ? "<button type='button' class='btn cc-rq' data-act='reqm' title='Send every post of the month on screen to Asset Requests'>" + ico("send", 15) + "Request month</button><button type='button' class='btn' data-act='newev'>New event</button><button type='button' class='btn pri' data-act='new'>New post</button>" : "") + "</div></div>" +
+      dlHtml() + (canEdit() ? "<button type='button' class='btn cc-ib' data-act='reqm' title='Request month: send every post of the month on screen to Asset Requests' aria-label='Request month'>" + ico("send", 17) + "</button><button type='button' class='btn' data-act='newev'>New event</button><button type='button' class='btn pri' data-act='new'>New post</button>" : "") + "</div></div>" +
       (canEdit() ? "" : XPM.viewBar("You can browse the calendar and open posts, but not add, move or change them.")) +
       "<div class='cc-th2'><div class='cc-title' id='cc-ttl'></div></div><div id='cc-body'></div></div>";
   }
@@ -659,7 +676,7 @@
           if (!Object.keys(f2).length) return;
           return arPost({ action: "update", id: p.id, fields: f2 }).then(function () { ARL[p.id] = Object.assign({}, x, f2); });
         }).then(function () {
-          setStatus(count() + " · status " + (ar ? "saved here and in Asset Requests" : "saved") + (fid ? " · output set as the preview" : ""));
+          setStatus("");
           render(); if (modal.className === "on") openPost(p.id);
         }).catch(function (e2) { draw(x, "Couldn't save: " + e2.message); });
       };
@@ -813,7 +830,7 @@
       var i = events.indexOf(evById(e.id)); if (i > -1) events[i] = e; else events.push(e);
       lset("xpm_cc_events", events); cur = parse(e.date) || cur;
       if (!show.events) { show.events = 1; lset("xpm_cc_show", show); }
-      setStatus(count() + " · saved to the Events tab");
+      setStatus("");
       closeModal(); render();
     }).catch(function (x) { err.textContent = "Couldn't save to the Google Sheet: " + evFail(x.message); btn.disabled = false; btn.textContent = "Save event"; });
   }
@@ -823,7 +840,7 @@
     apiPost({ action: "event_delete", id: id }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       events = events.filter(function (e) { return e.id !== id; }); lset("xpm_cc_events", events);
-      setStatus(count() + " · deleted from the Events tab");
+      setStatus("");
       closeModal(); render();
     }).catch(function (x) { btn.disabled = false; btn.textContent = "Delete"; alert("Couldn't delete: " + evFail(x.message)); });
   }
@@ -1057,7 +1074,7 @@
       lset("xpm_cc_posts", posts); cur = parse(p.date) || cur;
       var keep = idsOf(p), gone = idsOf(old).concat(upNew).filter(function (d) { return keep.indexOf(d) < 0; }); upNew = [];
       var nt = trashUnused(gone, p.id);
-      setStatus(count() + " · saved to the Calendar tab" + (nt ? " · " + nt + (nt === 1 ? " removed image" : " removed images") + " moved to the Drive trash" : ""));
+      setStatus("");
       var moved = old && stName(old) !== stName(p);
       closeModal(); render();
       if (moved && arUrl()) { openPost(p.id); statusPrompt(p, stName(p), true); } /* the status changed in the form: offer to move the request too */
@@ -1071,7 +1088,7 @@
     apiPost({ action: "calendar_delete", id: id }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       posts = posts.filter(function (p) { return p.id !== id; }); lset("xpm_cc_posts", posts);
-      setStatus(count() + " · deleted from the Calendar tab");
+      setStatus("");
       closeModal(); render();
     }).catch(function (e) { btn.disabled = false; btn.textContent = "Delete"; alert("Couldn't delete: " + e.message); });
   }
@@ -1296,7 +1313,7 @@
       pdf.save(name + ".pdf");
     });
   }
-  function setBusy(t) { var b = $("#cc-dlb"), l = $("#cc-dll"); if (b) b.disabled = !!t; if (l) l.textContent = t || "Download"; }
+  function setBusy(t) { var b = $("#cc-dlb"), l = $("#cc-dll"); if (b) { b.disabled = !!t; b.classList.toggle("busy", !!t); b.title = t || "Download"; } if (l) l.textContent = t || "Download"; }
   function exportAs(fmt) {
     if (exporting || ["html", "pdf", "png"].indexOf(fmt) < 0) return;
     var real = show, html = fmt === "html", ALL = { posts: 1, events: 1, holidays: 1 };
@@ -1346,7 +1363,7 @@
     posts[i] = q; render(); setStatus("Moving “" + (p.title || "Untitled post") + "” to " + longDate(day) + "…");
     apiPost({ action: "calendar_save", post: q }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
-      lset("xpm_cc_posts", posts); setStatus("Moved “" + (p.title || "Untitled post") + "” to " + longDate(day) + ".");
+      lset("xpm_cc_posts", posts); setStatus("");
       if (arUrl() && ARL[id] !== null) arPost({ action: "update", id: id, fields: { date: day } }).then(function () { if (ARL[id]) ARL[id].date = day; }, function () {}); /* its asset request follows, when there is one */
     }).catch(function (e) { var j = posts.indexOf(q); if (j > -1) posts[j] = p; render(); setStatus("Couldn't move the post (" + e.message + ").", true); alert("Couldn't move the post: " + e.message); });
   }

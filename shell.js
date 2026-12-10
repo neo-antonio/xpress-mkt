@@ -130,12 +130,12 @@
     var q = u + (u.indexOf("?") > -1 ? "&" : "?") + "action=ping&source=meta&t=" + Date.now() + "&token=" + encodeURIComponent(t);
     return fetch(q).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.ok) throw new Error(j && /token|password|user/i.test(j.error || "") ? "Incorrect username or password." : ((j && j.error) || "The script returned an error."));
-      return { me: j.me || { u: t.split(":")[0], name: "Admin", admin: true, cal: "edit", ads: "edit", assets: "edit" }, app: j.app || { importLock: false, share: {} } }; /* an older Code.gs only knows the admin */
+      return { me: j.me || { u: t.split(":")[0], name: "Neo", admin: true, cal: "edit", ads: "edit", assets: "edit" }, app: j.app || { importLock: false, share: {} } }; /* an older Code.gs only knows the admin */
     }, function () { throw new Error("Could not reach the server. Check the web app URL and your connection."); });
   }
 
   function unlock() {
-    XPM.locked = false; touchSeen(); document.body.classList.remove("locked"); $("#login").innerHTML = ""; drawFoot(); markActive();
+    XPM.locked = false; touchSeen(); document.body.classList.remove("locked"); $("#login").innerHTML = ""; drawFoot(); markActive(); navBack();
     if (booted && !XPM.reentrant) { location.reload(); return; } /* a page that can't restart itself starts fresh after a later sign-in */
     booted = true;
     readyFns.slice().forEach(function (fn) { fn(); });
@@ -197,10 +197,12 @@
     if (sig === FOOTSIG && $("#so")) { markActive(); return; } /* nothing changed: leave the footer alone (no flicker) */
     FOOTSIG = sig;
     $("#sbf").innerHTML = FOOT.filter(function (n) { return n[3] !== "admin" || adm; }).map(function (n) { return link(n[0], n[1], n[2]); }).join("") +
-      (m ? "<div class='who' title='" + esc(m.u) + "'><span>" + esc(adm ? "Admin" : m.name || m.u) + "</span><small>" + (adm ? "Full access" : ["cal", "ads", "assets"].some(function (k) { return m[k] === "edit"; }) ? "Can edit some tools" : "View only") + "</small></div>" : "") +
-      "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>";
+      (m ? "<div class='who' title='" + esc(m.u) + "'><span>" + esc(adm ? "Neo" : m.name || m.u) + "</span><small>" + (adm ? "Full access" : ["cal", "ads", "assets"].some(function (k) { return m[k] === "edit"; }) ? "Can edit some tools" : "View only") + "</small></div>" : "") +
+      "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>" +
+      "<div class='cred'>Xpress MKT v1.26<br>Developed by Neo Antonio<br><a href='mailto:neo.a@xpress.com.ph'>neo.a@xpress.com.ph</a></div>";
     $("#so").onclick = signOut; markActive();
   }
+  var navBack = function () {}; /* puts the menu back where it was scrolled to (set in start) */
   function closeSb() { $("#sb").classList.remove("open"); $("#scrim").classList.remove("open"); }
   function setCol(v) { document.body.classList.toggle("col", v); try { localStorage.setItem("xpm_col", v ? "1" : ""); } catch (e) {} }
 
@@ -213,8 +215,13 @@
       "<aside class='sb' id='sb' aria-label='Main menu'><div class='sbh'><a class='brand' href='index.html#home'><img class='logo l' src='icon/xpress-logo.png' alt='Xpress'><img class='logo d' src='icon/xpress-logo-dark.png' alt='Xpress'><span>Marketing</span></a><button class='ic' id='col' type='button' aria-label='Collapse sidebar'>" + icon("collapse", 20, true) + "</button></div><nav id='nav'></nav><div class='sbf' id='sbf'></div></aside>" +
       "<div class='scrim' id='scrim'></div>");
     $("#nav").innerHTML = NAV.map(function (n) { return typeof n === "string" ? "<div class='grp'>" + n + "</div>" : link(n[0], n[1], n[2]); }).join("");
+    /* the menu keeps its scroll position from page to page */
+    var nv = $("#nav"), saveNav = function () { try { sessionStorage.setItem("xpm_navy", String(nv.scrollTop)); } catch (e) {} };
+    navBack = function () { try { var y = +sessionStorage.getItem("xpm_navy") || 0; if (y && nv.scrollTop !== y) nv.scrollTop = y; } catch (e) {} };
+    navBack(); requestAnimationFrame(navBack);
+    nv.addEventListener("scroll", saveNav, { passive: true }); addEventListener("pagehide", saveNav);
     drawFoot();
-    $("#sb").addEventListener("click", function (e) { if (e.target.closest("a.nav") && innerWidth <= 860) closeSb(); });
+    $("#sb").addEventListener("click", function (e) { if (e.target.closest("a.nav")) { saveNav(); if (innerWidth <= 860) closeSb(); } });
     $("#burger").onclick = function () { if (innerWidth > 860) setCol(false); else { $("#sb").classList.add("open"); $("#scrim").classList.add("open"); } };
     $("#col").onclick = function () { if (innerWidth > 860) setCol(true); else closeSb(); };
     $("#scrim").onclick = closeSb;

@@ -538,7 +538,7 @@ function busy(b, txt, fn) {
 
 /* ---------- Home ---------- */
 function greet() { /* a plain greeting by time of day, with the person's first name when they have one */
-  var hr = new Date().getHours(), m = XPM.me && XPM.me(), nm = m && !m.admin ? String(m.name || "").trim().split(/\s+/)[0] : "";
+  var hr = new Date().getHours(), m = XPM.me && XPM.me(), nm = m ? (m.admin ? "Neo" : String(m.name || "").trim().split(/\s+/)[0]) : "";
   return (hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening") + (nm ? ", " + nm : "");
 }
 function budgetOf(c) { var b = chT(c).budget; return has(b) && +b > 0 ? +b : 0; }
@@ -875,7 +875,6 @@ function settings() {
   if (adm) h += "<div class='card'><h2>Users<span class='mu'>colleagues who sign in with their own password</span></h2><div id='usr'>" + usersHTML() + "</div><div class='btns' style='margin-top:12px'><button class='btn pri' type='button' id='uadd'>Add user</button></div></div>" + importCard();
   else h += pwCard();
   h += "<div class='card'><h2>Appearance</h2><div class='tabs' style='margin:0'>" + [["system","System"],["light","Light"],["dark","Dark"]].map(function (t) { return "<button data-th='" + t[0] + "' class='" + (theme === t[0] ? "on" : "") + "'>" + t[1] + "</button>"; }).join("") + "</div><div class='sel' style='margin-top:14px'><span>Dark map in Demand Heatmap<span class='note' style='display:block'>Keeps the heatmap map dark in any theme. Off follows the theme above.</span></span>" + swBtn("data-dm='1'", S.darkMap === false ? "off" : "on") + "</div></div>";
-  h += "<div class='card'><h2>Tool access</h2><p class='note' style='margin-top:-6px'>Marks each tool as ready or waiting on the Targets page. Tap to switch.</p><div class='btns'>" + CH.concat(DT, [["webengage","WebEngage"]]).map(function (c) { return "<button class='chip " + (acc[c[0]] ? "good" : "") + "' data-acc='" + c[0] + "'>" + c[1] + ": " + (acc[c[0]] ? "ready" : "waiting") + "</button>"; }).join("") + "</div></div>";
   return h;
 }
 function lamp(c, t) { return "<span class='lamp " + c + "'><i></i>" + t + "</span>"; }
@@ -897,11 +896,15 @@ function integrations() {
   CH.filter(function (c) { return !shCan(c[0]); }).forEach(function (c) {
     h += "<div class='card sync off'><div><b>" + c[1] + "</b>" + lamp("gray", "Not Connected") + "</div></div>";
   });
-  h += "<h2 class='gt'>Advanced</h2><div class='card sync'><div><b>Access backend Google Sheet</b><p class='note' style='margin:2px 0'>Calendar, events, heatmap and AMP requests.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing' target='_blank' rel='noopener'>Open sheet</a></div>" +
+  h += "<h2 class='gt'>Advanced</h2><div class='card sync'><div><b>Access Data Backend</b><p class='note' style='margin:2px 0'>Calendar, events, heatmap and Amplitude data requests.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing' target='_blank' rel='noopener'>Open sheet</a></div>" +
+    "<div class='card sync'><div><b>Access Asset Requests Google Sheet</b><p class='note' style='margin:2px 0'>Active and Archived requests.</p></div><a class='btn' href='" + arSheet() + "' target='_blank' rel='noopener'>Open sheet</a></div>" +
     "<div class='card sync'><div><b>Access Ads Google Sheet</b><p class='note' style='margin:2px 0'>Meta, Google, TikTok, Pokkt and their AppsFlyer and Regions tabs.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1yDX6qUPdn1uYujFMRUOOKVx1qi4Z4Q6dlh47r6QiCRk/edit' target='_blank' rel='noopener'>Open ads sheet</a></div>";
   h += "<h2 class='gt'>APIs</h2><div class='card'><p class='note' style='margin:0'>APIs coming soon.</p></div>";
   return h;
 }
+
+/* the Asset Requests sheet: the link its script last reported (cached by the Asset Requests page), else the known sheet */
+function arSheet() { try { var d = JSON.parse(localStorage.getItem("xpm_ar_rows")) || {}; if (d.sheetUrl) return String(d.sheetUrl).replace(/'/g, "%27"); } catch (e) {} return "https://docs.google.com/spreadsheets/d/1WhVB-xavWWd6nNBX5xrbtL4yPoZcrE6IIKIKWprCmNw/edit"; }
 
 /* ---------- render ---------- */
 /* ---------- CSV import into the Ads sheet (Ads.gs doPost) ----------

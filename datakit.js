@@ -95,14 +95,14 @@
     TABLES[o.id] = o;
     var t = db(), c = VW[o.view] || VW.week;
     var h = "<div class='wrap'><table class='dk-t' id='" + o.id + "'><thead><tr><th>Metric</th><th class='n'>" + c[0] + (o.curNote ? "<small>" + esc(o.curNote) + "</small>" : "") + "</th><th class='n'>" + c[1] + (o.prevNote ? "<small>" + esc(o.prevNote) + "</small>" : "") + "</th><th class='n'>" + c[2] + " Change (%)</th><th class='n'>Target</th><th>Status</th></tr></thead><tbody>";
-    /* sub rows (r.sub) fold under the row above them; the open/closed state is remembered per table and row */
+    /* sub rows (r.sub) sit under the row above them, always open */
     var fold = folds(), par = null, kids = {};
     o.rows.forEach(function (r) { if (r.sub && par) kids[par] = 1; else if (!r.sub) par = r.k; });
     par = null;
     o.rows.forEach(function (r) {
       var tv = t.t[o.tkey(r.k)], sv = t.s[o.skey(r.k)], s = ST[sv];
       if (!r.sub) par = r.k;
-      var fk = o.id + "|" + par, shut = r.sub && par && fold[fk], tog = !r.sub && kids[r.k];
+      var shut = false, tog = false; /* sub rows are always shown under their metric (no fold toggle) */
       h += "<tr data-k='" + esc(r.k) + "'" + (r.sub ? " class='dk-sub" + (shut ? " dk-shut" : "") + "' data-pk='" + esc(par) + "'" : "") + "><td class='dk-m'>" +
         esc(r.label) + (tog ? "<button type='button' class='dk-fold' data-fk='" + esc(o.id + "|" + r.k) + "' aria-expanded='" + (fold[o.id + "|" + r.k] ? "false" : "true") + "' aria-label='Show or hide the metrics under " + esc(r.label) + "' title='Show or hide the metrics under this one'>" + CHEV + "</button>" : "") +
           (tog ? "<span class='dk-cnt'>" + o.rows.filter(function (x, j) { return x.sub && j > o.rows.indexOf(r) && o.rows.slice(o.rows.indexOf(r) + 1, j).every(function (y) { return y.sub; }); }).length + "</span>" : "") + (r.info ? " <span class='dk-i' tabindex='0' role='button' aria-label='About " + esc(r.label) + "'>" + INFO + "<span class='dk-tip' role='tooltip'>" + esc(r.info) + "</span></span>" : "") + "</td>" +
@@ -155,5 +155,161 @@
     i.onblur = function () { end(1); };
   }
 
-  window.XDK = { esc: esc, N: N, fv: fv, has: has, addD: addD, pkey: pkey, pdays: pdays, prev: prev, plabel: plabel, dlab: dlab, VW: VW, dd: dd, seg: seg, picker: picker, onPick: onPick, table: table, db: db };
+
+  /* ---------- date range filter, scorecards and a line chart (Acquisition, Request Fulfilment) ---------- */
+  var RANGES = [["7", "Last 7 days"], ["14", "Last 14 days"], ["30", "Last 30 days"], ["tm", "This month"], ["lm", "Last month"], ["all", "All time"], ["c", "Custom"]];
+  function span(a, b) { var out = []; if (!a || !b || a > b) return out; for (var d = a; d <= b && out.length < 3000; d = addD(d, 1)) out.push(d); return out; }
+  function mStart(d) { return d.slice(0, 8) + "01"; }
+  function mEnd(d) { var y = +d.slice(0, 4), m = +d.slice(5, 7); return d.slice(0, 8) + ("0" + new Date(Date.UTC(y, m, 0)).getUTCDate()).slice(-2); }
+  /* days: every day with data, oldest first; p: { rng, from, to }. Returns the range and the period just before it. */
+  function range(days, p) {
+    var last = days[days.length - 1], first = days[0], r = p.rng || "30", a, b, pa, pb;
+    if (!last) return null;
+    if (/^\d+$/.test(r)) { b = last; a = addD(last, 1 - +r); }
+    else if (r === "tm") { b = last; a = mStart(last); }
+    else if (r === "lm") { b = addD(mStart(last), -1); a = mStart(b); }
+    else if (r === "c") { a = p.from || addD(last, -29); b = p.to || last; if (a > b) { var t = a; a = b; b = t; } }
+    else { a = first; b = last; }
+    var len = span(a, b).length;
+    if (r === "tm") { pa = prev(a.slice(0, 7), "month") + "-01"; pb = addD(pa, len - 1); if (pb > mEnd(pa)) pb = mEnd(pa); }
+    else if (r === "lm") { pa = prev(a.slice(0, 7), "month") + "-01"; pb = mEnd(pa); }
+    else if (r !== "all") { pb = addD(a, -1); pa = addD(a, -len); }
+    return { a: a, b: b, pa: pa, pb: pb, days: span(a, b), pdays: pa ? span(pa, pb) : [] };
+  }
+  function rlab(a, b) { return a === b ? dlab(a, 1) : dlab(a, a.slice(0, 4) !== b.slice(0, 4)) + " – " + dlab(b, 1); }
+  /* the filter row: Dates (with From/To for Custom), anything extra, and the range label on the right */
+  function rangeBar(id, p, R, extra) {
+    return "<div class='dk-bar acq-fb'><div class='dk-f'><span>Dates</span>" + dd(id + "-rg", RANGES, p.rng || "30") + "</div>" +
+      (p.rng === "c" ? "<div class='dk-f'><span>From</span><input type='date' id='" + id + "-from' value='" + esc(R.a) + "'></div><div class='dk-f'><span>To</span><input type='date' id='" + id + "-to' value='" + esc(R.b) + "'></div>" : "") +
+      (extra || "") + "<p class='acq-rl'>" + esc(rlab(R.a, R.b)) + (R.pdays.length ? " <small>vs " + esc(rlab(R.pa, R.pb)) + "</small>" : "") + "</p></div>";
+  }
+  /* wires the Dates dropdown and From/To boxes; p is saved by save() and the page redrawn by redraw() */
+  function rangeWire(id, p, save, redraw, cur) {
+    onPick(id + "-rg", function (x) { if (x === p.rng) return; p.rng = x; if (x === "c" && !p.from) { var r = cur(); p.from = r ? r.a : ""; p.to = r ? r.b : ""; } save(); redraw(); });
+    ["from", "to"].forEach(function (k) { var i = document.getElementById(id + "-" + k); if (i) i.onchange = function () { if (/^\d{4}-\d\d-\d\d$/.test(i.value) && p[k] !== i.value) { p[k] = i.value; save(); redraw(); } }; });
+  }
+  function money(v) { if (v == null || !isFinite(v)) return "—"; var a = Math.abs(v); return "₱" + (a >= 1e6 ? (v / 1e6).toFixed(1) + "M" : a >= 1e4 ? (v / 1e3).toFixed(1) + "k" : Math.round(v).toLocaleString("en-US")); }
+  /* multi-select buttons (same look as seg): every value in sel is on; XDK.onPick(id, fn) gets the value clicked */
+  function multi(id, opts, sel) {
+    return "<span class='seg dk-seg dk-multi' id='" + id + "' role='group'>" + opts.map(function (o) { var on = sel.indexOf(o[0]) > -1; return "<button type='button' data-sv='" + esc(o[0]) + "' class='" + (on ? "on" : "") + "' aria-pressed='" + on + "'>" + esc(o[1]) + "</button>"; }).join("") + "</span>";
+  }
+  /* toggles v in list, never leaving it empty */
+  function toggle(list, v) { var i = list.indexOf(v); if (i < 0) return list.concat([v]); return list.length > 1 ? list.filter(function (x) { return x !== v; }) : list; }
+  function kpi(label, u, cur, pv, lo, info, sub) {
+    var v = u === "p2" ? money(cur) : fv(u, cur), dl;
+    if (pv != null && cur != null && isFinite(pv) && isFinite(cur)) {
+      if (!pv) dl = cur ? "<em class='dl'>new vs previous period</em>" : "<em class='dl'>no change</em>";
+      else { var d = (cur - pv) / Math.abs(pv) * 100, good = lo ? d < 0 : d > 0, flat = Math.abs(d) < 0.05; dl = "<em class='dl " + (flat ? "" : good ? "good" : "bad") + "'>" + (flat ? "–" : d > 0 ? "▲" : "▼") + " " + Math.abs(d).toFixed(1) + "% vs previous</em>"; }
+    } else dl = "<em class='dl'>&nbsp;</em>";
+    return "<div class='kpi' title='" + esc((info || "") + (u === "p2" && cur != null && isFinite(cur) ? " (" + fv("p2", cur) + ")" : "")) + "'><span>" + esc(label) + "</span><b>" + v + (sub ? " <small class='dk-ks'>" + esc(sub) + "</small>" : "") + "</b>" + dl + "</div>";
+  }
+  /* a row of scorecards, as many columns as cards */
+  function kpis(list) { list = list.filter(Boolean); return "<div class='grid cmp dk-kr' style='grid-template-columns:repeat(" + list.length + ",minmax(0,1fr))'>" + list.join("") + "</div>"; }
+
+  /* line chart drawn into el at its current width. o = { labels: [x…], xl(label) → short text, series: [{ name, color, vals: [..], dash }],
+     fmt(v) → value text, yfmt(v) → axis text, height }. Hover (or touch) shows a crosshair and every series' value. */
+  function line(el, o) {
+    if (!el) return;
+    var W = Math.max(280, el.clientWidth || 600), H = o.height || 240, L = 46, R = 14, T = 12, B = 26, n = o.labels.length;
+    var mx = 0; o.series.forEach(function (s) { s.vals.forEach(function (v) { if (v != null && isFinite(v) && v > mx) mx = v; }); });
+    if (!n || !mx) { el.innerHTML = "<div class='empty'>Nothing to show for this range.</div>"; return; }
+    var st = Math.pow(10, Math.floor(Math.log10(mx / 4))), nice = [1, 2, 2.5, 5, 10].map(function (k) { return k * st; }).filter(function (k) { return mx / k <= 5; })[0] || st * 10, top = Math.ceil(mx / nice) * nice;
+    function x(i) { return L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)); }
+    function y(v) { return T + (H - T - B) * (1 - v / top); }
+    var svg = "<svg width='" + W + "' height='" + H + "' class='dk-ln' role='img' aria-label='" + esc(o.label || "Line chart") + "'>";
+    for (var g = 0; g <= top + 1e-9; g += nice) svg += "<line x1='" + L + "' x2='" + (W - R) + "' y1='" + y(g).toFixed(1) + "' y2='" + y(g).toFixed(1) + "' class='gr'/><text x='" + (L - 6) + "' y='" + (y(g) + 4).toFixed(1) + "' text-anchor='end'>" + esc((o.yfmt || o.fmt)(g)) + "</text>";
+    var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - L - R) / 64))));
+    o.labels.forEach(function (lb, i) { if (i % every === 0 || i === n - 1 && n - 1 - Math.floor((n - 1) / every) * every > every / 2) svg += "<text x='" + x(i).toFixed(1) + "' y='" + (H - 8) + "' text-anchor='middle'>" + esc(o.xl ? o.xl(lb) : lb) + "</text>"; });
+    o.series.forEach(function (s) {
+      var d = "", pen = false;
+      s.vals.forEach(function (v, i) { if (v == null || !isFinite(v)) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+      svg += "<path d='" + d + "' fill='none' stroke='" + s.color + "' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'" + (s.dash ? " stroke-dasharray='5 4'" : "") + "/>";
+    });
+    svg += "<line class='xh' y1='" + T + "' y2='" + (H - B) + "' x1='-9' x2='-9'/></svg>";
+    var lg = o.series.length > 1 ? "<div class='dk-lg'>" + o.series.map(function (s) { return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "</span>"; }).join("") + "</div>" : "";
+    el.innerHTML = lg + "<div class='dk-lw'>" + svg + "<div class='dk-tt' hidden></div></div>";
+    var sv = el.querySelector("svg"), tt = el.querySelector(".dk-tt"), xh = el.querySelector(".xh");
+    function at(ev) {
+      var r = sv.getBoundingClientRect(), px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+      var i = n === 1 ? 0 : Math.round((px - L) / ((W - L - R) / (n - 1))); i = Math.max(0, Math.min(n - 1, i));
+      xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.style.visibility = "visible";
+      tt.innerHTML = "<b>" + esc(o.tl ? o.tl(o.labels[i]) : o.labels[i]) + "</b>" + o.series.map(function (s) { var v = s.vals[i]; return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "<em>" + (v == null || !isFinite(v) ? "–" : esc(o.fmt(v))) + "</em></span>"; }).join("");
+      tt.hidden = false; var tw = tt.offsetWidth; tt.style.left = Math.min(W - tw - 4, Math.max(4, x(i) + 12 + tw > W ? x(i) - tw - 12 : x(i) + 12)) + "px";
+    }
+    sv.addEventListener("mousemove", at); sv.addEventListener("touchstart", at, { passive: true }); sv.addEventListener("touchmove", at, { passive: true });
+    sv.addEventListener("mouseleave", function () { tt.hidden = true; xh.style.visibility = ""; xh.setAttribute("x1", -9); xh.setAttribute("x2", -9); });
+  }
+
+  /* ---------- export: any card as a PNG, the whole page as a PDF ----------
+     html-to-image draws the page through the browser itself (so every CSS colour and font comes out as on screen); jsPDF builds the PDF.
+     Both load from a CDN the first time they're used. */
+  var XLIB = { img: ["https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js", function () { return window.htmlToImage; }],
+    pdf: ["https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", function () { return window.jspdf; }] }, XP = {};
+  function xlib(k) {
+    if (XLIB[k][1]()) return Promise.resolve();
+    return XP[k] || (XP[k] = new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = XLIB[k][0]; s.onload = function () { XLIB[k][1]() ? ok() : no(new Error("library missing")); };
+      s.onerror = function () { delete XP[k]; no(new Error("Couldn't load the " + (k === "pdf" ? "PDF" : "image") + " library. Check your connection.")); }; document.head.appendChild(s);
+    }));
+  }
+  var XICO = "<svg viewBox='0 0 24 24' width='15' height='15' aria-hidden='true' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg>";
+  function fname(t) { return String(t || "export").replace(/[^\w\s.-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "export"; }
+  function bg() { return getComputedStyle(document.body).backgroundColor || "#ffffff"; }
+  function keep(n) { return !(n.classList && (n.classList.contains("dk-xb") || n.classList.contains("dk-tt") || n.classList.contains("dk-xbar"))); }
+  function snap(el, o) {
+    o = o || {};
+    var opt = { pixelRatio: o.ratio || 2, backgroundColor: o.bg || getComputedStyle(el).backgroundColor || bg(), filter: keep, cacheBust: true };
+    if (o.width) { opt.width = o.width; opt.style = { width: o.width + "px" }; }
+    return xlib("img").then(function () { return window.htmlToImage.toCanvas(el, opt); })
+      .catch(function (e) { if (/library/.test(e.message)) throw e; opt.skipFonts = true; return window.htmlToImage.toCanvas(el, opt); }); /* fonts that can't be read: draw without embedding them */
+  }
+  function save(blob, name) { var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+  function cardName(c, page) { var h = c.querySelector("h2,h3"); return fname(page + " - " + (h ? h.childNodes[0] ? h.childNodes[0].textContent : h.textContent : "card")); }
+  /* adds a PNG button to every card in root (call after each redraw); page = name used in file names */
+  function exportable(root, page) {
+    if (!root) return;
+    root.classList.add("dk-exp");
+    root.querySelectorAll(".card,.chart-card").forEach(function (c) {
+      if (c.querySelector(":scope > .dk-xb") || c.closest(".chart-card,.card") !== c || c.parentNode.closest(".card,.chart-card")) return;
+      if (!c.textContent.trim()) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "dk-xb"; b.title = "Download this card as a PNG"; b.setAttribute("aria-label", "Download this card as a PNG"); b.innerHTML = XICO;
+      b.onclick = function (e) {
+        e.stopPropagation(); if (b.disabled) return; b.disabled = true; b.classList.add("busy");
+        snap(c).then(function (cv) { return new Promise(function (ok) { cv.toBlob(ok, "image/png"); }); }).then(function (bl) { save(bl, cardName(c, page) + ".png"); })
+          .catch(function (x) { alert("Couldn't make the PNG: " + x.message); }).then(function () { b.disabled = false; b.classList.remove("busy"); });
+      };
+      c.appendChild(b);
+    });
+  }
+  /* the whole view as an A4 PDF: each block (header, cards, chart rows) is drawn on its own and laid onto the pages,
+     so pages only break between cards; a block taller than a page is split across pages */
+  function pagePdf(el, page, btn) {
+    if (btn) { btn.disabled = true; btn.classList.add("busy"); }
+    var kids = [].filter.call(el.children, function (k) { return k.offsetHeight && keep(k); }), col = bg();
+    var shots = [], chain = xlib("pdf");
+    kids.forEach(function (k) { chain = chain.then(function () { return snap(k, { bg: col, ratio: 1.6 }); }).then(function (cv) { shots.push({ cv: cv, w: k.offsetWidth }); }); });
+    return chain.then(function () {
+      var pdf = new window.jspdf.jsPDF({ orientation: "p", unit: "mm", format: "a4", compress: true }), pw = 210, ph = 297, m = 8, iw = pw - 2 * m, gap = 4, y = m;
+      function paint() { pdf.setFillColor(col); pdf.rect(0, 0, pw, ph, "F"); }
+      paint();
+      shots.forEach(function (s, n) {
+        var mmPerPx = iw / s.w, k = s.cv.width / s.w, hmm = s.cv.height / k * mmPerPx;
+        if (y > m && y + hmm > ph - m && hmm <= ph - 2 * m) { pdf.addPage(); paint(); y = m; }
+        var done = 0;
+        while (done < hmm - 0.01) {
+          var room = ph - m - y; if (room < 10) { pdf.addPage(); paint(); y = m; room = ph - 2 * m; }
+          var part = Math.min(room, hmm - done), sy = Math.floor(done / mmPerPx * k), sh = Math.max(1, Math.round(part / mmPerPx * k));
+          var c = document.createElement("canvas"); c.width = s.cv.width; c.height = sh;
+          var g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, c.width, sh); g.drawImage(s.cv, 0, sy, s.cv.width, sh, 0, 0, s.cv.width, sh);
+          pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", m, y, iw, part);
+          done += part; y += part; if (done < hmm - 0.01) { pdf.addPage(); paint(); y = m; }
+        }
+        y += gap;
+      });
+      pdf.save(fname(page + " " + new Date().toISOString().slice(0, 10)) + ".pdf");
+    }).catch(function (x) { alert("Couldn't make the PDF: " + x.message); }).then(function () { if (btn) { btn.disabled = false; btn.classList.remove("busy"); } });
+  }
+  var PDFICO = "<svg viewBox='0 0 24 24' width='16' height='16' aria-hidden='true' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5M12 11v6M9 14l3 3 3-3'/></svg>";
+  function pdfBtn(id) { return "<button class='btn dk-pdf' id='" + id + "' type='button' title='Save this whole view as a PDF'>" + PDFICO + "<span>PDF</span></button>"; }
+  window.XDK = { multi: multi, toggle: toggle, exportable: exportable, pagePdf: pagePdf, pdfBtn: pdfBtn, RANGES: RANGES, range: range, rlab: rlab, rangeBar: rangeBar, rangeWire: rangeWire, money: money, kpi: kpi, kpis: kpis, line: line, span: span, esc: esc, N: N, fv: fv, has: has, addD: addD, pkey: pkey, pdays: pdays, prev: prev, plabel: plabel, dlab: dlab, VW: VW, dd: dd, seg: seg, picker: picker, onPick: onPick, table: table, db: db };
 })();

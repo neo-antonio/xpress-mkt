@@ -173,7 +173,7 @@
     apiGet().then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       D = { rows: (r.rows || []).map(function (x) { x.purpose = x.purpose || ""; x.type = x.type || ""; return x; }), statuses: r.statuses || [], assignees: r.assignees || [], types: r.types || [], purposes: r.purposes || [], sheetUrl: r.sheetUrl || "", archiveUrl: r.archiveUrl || "" }; lset("xpm_ar_rows", D);
-      setMsg(D.rows.length + (D.rows.length === 1 ? " request" : " requests") + " · synced with the Active tab"); render(); openFromHash();
+      setMsg(D.rows.length + (D.rows.length === 1 ? " request" : " requests")); render(); openFromHash();
     }).catch(function (e) { setMsg("Couldn't load the sheet (" + e.message + "). Showing the last saved copy.", true); render(); });
   }
 
@@ -207,8 +207,8 @@
   function frame() {
     var ed = canEdit();
     return "<div class='view ar'><div class='top'><div><h1>Asset Requests</h1><p class='sub" + (msgErr ? " err" : "") + "' id='ar-st'>" + esc(msg) + "</p></div>" +
-      "<div class='btns'><button type='button' class='btn' data-a='refresh'>Refresh</button><a class='btn' id='ar-open' target='_blank' rel='noopener' hidden>Open sheet</a><a class='btn' id='ar-arch' target='_blank' rel='noopener' title='Archived requests live in the Google Sheet only'>Archived tab ↗</a>" +
-      (ed ? "<button type='button' class='btn' data-a='archive'>Archive…</button><button type='button' class='btn pri' data-a='new'>New request</button>" : "") + "</div></div>" +
+      "<div class='btns'><button type='button' class='btn' data-a='refresh'>Refresh</button><a class='btn' id='ar-open' target='_blank' rel='noopener' hidden>Open sheet</a>" +
+      (ed ? "<button type='button' class='btn' data-a='archive'>Archive</button><button type='button' class='btn pri' data-a='new'>New request</button>" : "") + "</div></div>" +
       (ed ? "" : XPM.viewBar("Open any request to read it. You can change its status and output link there, but not edit, add or archive requests.")) +
       "<div class='ar-bar'><div class='ar-q' id='ar-qw'>" + ICON_SEARCH + "<input type='search' id='ar-q' placeholder='Search deliverables, instructions, captions, people…' aria-label='Search requests' autocomplete='off'><kbd>/</kbd><button type='button' id='ar-qx' aria-label='Clear search'>" + ICON_X + "</button></div>" +
       "<label class='ar-fc' id='fc-st'><span>Status</span><b></b><select id='ar-fst' aria-label='Status'></select></label>" +
@@ -239,7 +239,6 @@
       [["#ar-fst", "st"], ["#ar-fas", "as"], ["#ar-fty", "ty"], ["#ar-fpu", "pu"]].forEach(function (x) { $(x[0]).addEventListener("change", function () { F[x[1]] = this.value; lset("xpm_ar_f", F); chips(); body(); }); });
     }
     var o = $("#ar-open"); if (D.sheetUrl) { o.href = D.sheetUrl; o.hidden = false; }
-    $("#ar-arch").href = archUrl();
     $("#ar-fst").innerHTML = "<option value='open'>Open (hides Posted, Done, Archived)</option><option value='all'>All statuses</option>" + statuses().map(function (s) { return "<option" + (F.st === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
     $("#ar-fst").value = F.st; if ($("#ar-fst").value !== F.st) { F.st = "open"; $("#ar-fst").value = "open"; }
     $("#ar-fas").innerHTML = "<option value=''>Everyone</option><option value='-'>Unassigned</option>" + assignees().map(function (s) { return "<option" + (F.as === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");

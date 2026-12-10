@@ -137,7 +137,7 @@
 
   /* ---------- dashboard ---------- */
   var PKEY = "xpm_rf_prefs", PF = (function () { try { return JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) { return {}; } })();
-  PF.view = PF.view || "week"; PF.area = PF.area || "all"; PF.per = PF.per || {}; PF.uc = PF.uc || {};
+  PF.view = PF.view || "week"; PF.area = PF.area || "all"; PF.per = PF.per || {}; PF.uc = PF.uc || {}; PF.rng = PF.rng || "30"; PF.ucr = PF.ucr || "day"; PF.dsr = Array.isArray(PF.dsr) && PF.dsr.length ? PF.dsr : ["req", "comp"];
   function savePF() { try { localStorage.setItem(PKEY, JSON.stringify(PF)); } catch (e) {} }
   var VIEWS = [["day", "Daily"], ["week", "Weekly"], ["month", "Monthly"]];
   var RANK = { day: 0, week: 1, month: 2 };
@@ -196,7 +196,7 @@
   }
   function dash() {
     var M = model(), v = PF.view, pn = PERN[v], uc = M.uc, utab = KINDS["u" + uc][0];
-    if (!M.cur) return "<div class='card'><h2>Request fulfilment</h2><div class='empty'>" + (busy === "load" ? "Loading…" : "No data yet. Import the Amplitude CSVs.") + "</div></div>";
+    if (!M.cur) return top() + "<div class='card'><h2>Request fulfilment</h2><div class='empty'>" + (busy === "load" ? "Loading…" : "No data yet. Import the Amplitude CSVs.") + "</div></div>";
     function partOf(k) {
       var pd = XDK.pdays(k, v), n = pd.filter(function (d) { return M.evd[d]; }).length;
       return pd[pd.length - 1] >= TODAY ? "in progress" : v !== "day" && n && n < pd.length ? n + " of " + pd.length + " days of events" : "";
@@ -204,11 +204,9 @@
     var ctx = [PF.area === "all" ? "All areas" : label(AREAS, PF.area), label(SVCS, PF.svc), PNAME[v]].join(" · ");
     var tk = function (k) { return "rf3|" + v + "|" + PF.area + "|" + PF.svc + "|" + (/^(ureq|bf|rpu)$/.test(k) ? uc + "|" : "") + k; };
     var svcOpts = SVCS.map(function (x) { return [x[0], x[1], x[3]]; });
-    var h = "<div class='card'><h2>Request fulfilment<span class='mu'>" + XDK.esc(ctx) + "</span></h2><div class='dk-bar'>" +
+    var h = top() + "<div class='card'><h2>Comparison<span class='mu'>" + XDK.esc(ctx) + "</span></h2><div class='dk-bar'>" +
       "<div class='dk-f'><span>View</span>" + XDK.seg("rf-view", VIEWS, v) + "</div>" +
       "<div class='dk-f'><span>" + (v === "day" ? "Day" : v === "week" ? "Week" : "Month") + "</span>" + XDK.picker("rf-pp", v, M.keys, M.cur, partOf) + "</div>" +
-      "<div class='dk-f'><span>Area</span>" + XDK.seg("rf-area", AREAS, PF.area) + "</div>" +
-      "<div class='dk-f'><span>Service</span>" + XDK.dd("rf-svc", svcOpts, PF.svc) + "</div>" +
       "<div class='dk-f'><span>Unique users counted</span>" + XDK.seg("rf-uc", ucOpts(v), uc) + "</div></div>";
     var a = M.a, b = M.b;
     var noU = "No unique users for this " + pn + " in " + utab + ": import the " + PNAME[uc].toLowerCase() + " Uniques CSV.", noE = "No events for this " + pn + " in AMP Req: import the daily Totals CSV.";
@@ -259,20 +257,79 @@
     h += "<div class='card dk-disc'><h2>How unique users are counted</h2><ul class='dk-notes'>" + dis.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div>";
     return h;
   }
-  XDK.onPick("rf-view", function (x) { PF.view = x; savePF(); draw(); });
-  XDK.onPick("rf-pp", function (x) { PF.per[PF.view] = x; savePF(); draw(); });
-  XDK.onPick("rf-area", function (x) { PF.area = x; savePF(); draw(); });
-  XDK.onPick("rf-svc", function (x) { PF.svc = x; savePF(); draw(); });
-  XDK.onPick("rf-uc", function (x) { PF.uc[PF.view] = x; savePF(); draw(); });
+  /* picking the value that's already on does nothing */
+  function pickTo(key) { return function (x) { if (PF[key] === x) return; PF[key] = x; savePF(); draw(); }; }
+  XDK.onPick("rf-view", pickTo("view"));
+  XDK.onPick("rf-pp", function (x) { if (PF.per[PF.view] === x) return; PF.per[PF.view] = x; savePF(); draw(); });
+  XDK.onPick("rf-area", pickTo("area"));
+  XDK.onPick("rf-svc", pickTo("svc"));
+  XDK.onPick("rf-ucr", pickTo("ucr"));
+  XDK.onPick("rf-ds", function (x) { PF.dsr = XDK.toggle(PF.dsr, x); savePF(); draw(); });
+  XDK.onPick("rf-uc", function (x) { if (PF.uc[PF.view] === x) return; PF.uc[PF.view] = x; savePF(); draw(); });
+
+  /* ---------- top: date range, area and service, scorecards and the daily chart ---------- */
+  function evDays() { var o = {}; (D ? D.ev || [] : []).forEach(function (r) { o[r[0]] = 1; }); return Object.keys(o).sort(); }
+  function okRow(r) { return (PF.area === "all" || r[1] === PF.area) && inSvc(r[4], PF.svc); }
+  /* totals for a list of days; unique users come from the daily, weekly or monthly tab, by the day each row is dated */
+  function rsum(days) {
+    if (!days.length || !D) return null;
+    var set = {}; days.forEach(function (d) { set[d] = 1; });
+    var o = { req: 0, comp: 0, f2: 0, f4: 0, ureq: 0, ucomp: 0, hasE: 0, hasU: 0 };
+    (D.ev || []).forEach(function (r) {
+      if (!set[r[0]]) return; o.hasE = 1; if (!okRow(r)) return;
+      if (r[3] === "requested") o.req += r[5];
+      else if (r[3] === "completed") { o.comp += r[5]; var t = tnorm(r[4]); if (t === "fastest2w") o.f2 += r[5]; if (t === "fastest4w") o.f4 += r[5]; }
+    });
+    (D["u" + PF.ucr] || []).forEach(function (r) { if (!set[r[0]]) return; o.hasU = 1; if (!okRow(r)) return; if (r[3] === "requested") o.ureq += r[5]; else if (r[3] === "completed") o.ucomp += r[5]; });
+    if (!o.hasE && !o.hasU) return null;
+    o.ful = o.req ? o.comp / o.req * 100 : null;
+    o.bf = o.hasU && o.ureq ? o.req / o.ureq : null; o.rpu = o.hasU && o.ucomp ? o.comp / o.ucomp : null;
+    return o;
+  }
+  function rRange() { return XDK.range(evDays(), PF); }
+  function top() {
+    var R = rRange(), svcOpts = SVCS.map(function (x) { return [x[0], x[1], x[3]]; });
+    if (!R) return "";
+    var a = rsum(R.days), b = R.pdays.length ? rsum(R.pdays) : null, k = XDK.kpi, p = function (x) { return b ? b[x] : null; };
+    var UC = [["day", "Per day"], ["week", "Per week"], ["month", "Per month"]];
+    var h = "<div class='card'>" + XDK.rangeBar("rf", PF, R, "<div class='dk-f'><span>Area</span>" + XDK.seg("rf-area", AREAS, PF.area) + "</div><div class='dk-f'><span>Service</span>" + XDK.dd("rf-svc", svcOpts, PF.svc) + "</div>");
+    if (!a) return h + "<div class='empty'>No AMP data in " + esc(XDK.rlab(R.a, R.b)) + ".</div></div>";
+    var ks = [
+      k("Ride Requests", "n", a.req, p("req"), 0, "Every Ride requested event"),
+      k("Unique User Ride Requests", "n", a.hasU ? a.ureq : null, b && b.hasU ? b.ureq : null, 0, "Unique passengers who requested, counted " + PERN[PF.ucr === "day" ? "day" : PF.ucr] + " by " + PERN[PF.ucr === "day" ? "day" : PF.ucr]),
+      k("Ride Completed", "n", a.comp, p("comp"), 0, "Every Ride completed event"),
+      k("Fulfilment Rate", "pc", a.ful, p("ful"), 0, "Ride Completed ÷ Ride Requests"),
+      k("Booking Frequency", "x2", a.bf, p("bf"), 0, "Ride Requests ÷ Unique User Ride Requests"),
+      k("Ride per User", "x2", a.rpu, p("rpu"), 0, "Ride Completed ÷ unique users who completed a ride")
+    ].concat(PF.svc === "fastest" ? [
+      k("2W Fastest Completed", "n", a.f2, p("f2"), 0, "Completed Fastest rides on a 2W"),
+      k("4W Fastest Completed", "n", a.f4, p("f4"), 0, "Completed Fastest rides on a 4W")
+    ] : []);
+    h += ks.length > 6 ? XDK.kpis(ks.slice(0, 4)) + XDK.kpis(ks.slice(4)) : XDK.kpis(ks);
+    h += "<div class='dk-bar rf-ucb'><div class='dk-f'><span>Unique users in the scorecards</span>" + XDK.seg("rf-ucr", UC, PF.ucr) + "</div>" +
+      (a.hasU ? "" : "<p class='dk-mu' style='margin:0;align-self:center;font-size:12.5px'>No rows in " + esc(KINDS["u" + PF.ucr][0]) + " for these dates.</p>") + "</div>";
+    var DS = [["req", "Ride Requests"], ["comp", "Ride Completed"]];
+    return h + "<div class='dk-daily'><div class='dk-dh'><h3>Daily " + (PF.dsr.length > 1 ? "requests and completed rides" : PF.dsr[0] === "req" ? "ride requests" : "completed rides") + "</h3><div>" + XDK.multi("rf-ds", DS, PF.dsr) + "</div></div><div id='rf-dl'></div></div></div>";
+  }
+  function topDraw() {
+    var el = $("#rf-dl"), R = rRange(); if (!el || !R) return;
+    var per = R.days.map(function (d) { return rsum([d]); });
+    var dk = (function () { var t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; })();
+    XDK.line(el, { labels: R.days, xl: function (d) { return XDK.dlab(d); }, tl: function (d) { return XDK.plabel(d, "day"); }, height: 220, label: "Daily requests and completed rides",
+      series: [{ k: "req", name: "Ride Requests", color: dk ? "#338ced" : "#257de0", vals: per.map(function (o) { return o && o.hasE ? o.req : null; }) },
+               { k: "comp", name: "Ride Completed", color: dk ? "#e76624" : "#f47230", vals: per.map(function (o) { return o && o.hasE ? o.comp : null; }) }].filter(function (x) { return PF.dsr.indexOf(x.k) > -1; }),
+      fmt: function (v) { return N(v); } });
+  }
+  var RZ = 0, RW = innerWidth; addEventListener("resize", function () { clearTimeout(RZ); RZ = setTimeout(function () { if (innerWidth !== RW) { RW = innerWidth; topDraw(); } }, 150); });
 
   /* ---------- page ---------- */
   function draw() {
     var m = $("#main"); if (!m || XPM.locked) return;
-    if (!$("#dxv")) m.innerHTML = "<div class='view' id='dxv'></div>";
+    if (!$("#dxv")) m.innerHTML = "<div class='view' id='dxv'></div>"; else m.classList.add("dk-calm");
     var v = PF.view, uk = "u" + ucOf(v), ev = D ? D.ev || [] : [], rows = D ? D[uk] || [] : [], i, ld = busy === "load";
     function span(l) { return l.length ? XDK.dlab(l[0][0], 1) + " to " + XDK.dlab(l[l.length - 1][0], 1) : "no data"; }
     var st = ld ? "Loading the AMP tabs…" : D ? "AMP Req: " + span(ev) + " · " + KINDS[uk][0] + ": " + span(rows) + " · refreshed " + stamp(D.at) : "Press Refresh to load the AMP tabs.";
-    var h = "<div class='top'><div><h1>Request Fulfilment</h1><p class='sub'>" + esc(st) + "</p></div><div class='btns'>" +
+    var h = "<div class='top'><div><h1>Request Fulfilment</h1><p class='sub'>" + esc(st) + "</p></div><div class='btns dk-xbar'>" + (D ? XDK.pdfBtn("rf-pdf") : "") +
       (XPM.canImport() ? "<label class='btn pri dx-file'>Import CSV<input type='file' id='imp' accept='.csv,text/csv'" + (busy ? " disabled" : "") + "></label>" : "") +
       "<button class='btn' id='rf'" + (busy ? " disabled" : "") + ">" + (ld ? "Refreshing…" : "Refresh") + "</button></div></div>";
     if (err && !P) h += "<p class='dx-err'>" + esc(err) + "</p>";
@@ -288,6 +345,9 @@
     $("#dxv").innerHTML = h;
     if (open && $("#dxv details.dk-raw")) $("#dxv details.dk-raw").open = true;
     $("#rf").onclick = sync;
+    XDK.rangeWire("rf", PF, savePF, draw, rRange); topDraw();
+    XDK.exportable($("#dxv"), "Request Fulfilment");
+    if ($("#rf-pdf")) $("#rf-pdf").onclick = function () { XDK.pagePdf($("#dxv"), "Request Fulfilment", this); };
     if ($("#imp")) $("#imp").onchange = function () { var f = this.files && this.files[0]; this.value = ""; msg = ""; pick(f); };
   }
 

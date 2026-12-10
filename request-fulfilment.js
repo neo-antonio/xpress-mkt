@@ -273,7 +273,7 @@
     function span(l) { return l.length ? XDK.dlab(l[0][0], 1) + " to " + XDK.dlab(l[l.length - 1][0], 1) : "no data"; }
     var st = ld ? "Loading the AMP tabs…" : D ? "AMP Req: " + span(ev) + " · " + KINDS[uk][0] + ": " + span(rows) + " · refreshed " + stamp(D.at) : "Press Refresh to load the AMP tabs.";
     var h = "<div class='top'><div><h1>Request Fulfilment</h1><p class='sub'>" + esc(st) + "</p></div><div class='btns'>" +
-      "<label class='btn pri dx-file'>Import CSV<input type='file' id='imp' accept='.csv,text/csv'" + (busy ? " disabled" : "") + "></label>" +
+      (XPM.canImport() ? "<label class='btn pri dx-file'>Import CSV<input type='file' id='imp' accept='.csv,text/csv'" + (busy ? " disabled" : "") + "></label>" : "") +
       "<button class='btn' id='rf'" + (busy ? " disabled" : "") + ">" + (ld ? "Refreshing…" : "Refresh") + "</button></div></div>";
     if (err && !P) h += "<p class='dx-err'>" + esc(err) + "</p>";
     if (msg) h += "<p class='dx-ok'>" + esc(msg) + "</p>";
@@ -288,7 +288,7 @@
     $("#dxv").innerHTML = h;
     if (open && $("#dxv details.dk-raw")) $("#dxv details.dk-raw").open = true;
     $("#rf").onclick = sync;
-    $("#imp").onchange = function () { var f = this.files && this.files[0]; this.value = ""; msg = ""; pick(f); };
+    if ($("#imp")) $("#imp").onchange = function () { var f = this.files && this.files[0]; this.value = ""; msg = ""; pick(f); };
   }
 
   XPM.reentrant = true;

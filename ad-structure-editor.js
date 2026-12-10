@@ -10,6 +10,11 @@
   var KEY = "xpm_adstruct", LV = ["Total budget", "Channel", "Campaign", "Ad set", "Ad"], CHILD = ["channel", "campaign", "ad set", "ad"];
   var PAL = ["#1f4e79", "#b45f06", "#134f5c", "#404040", "#5b2c83", "#a61c3c", "#38761d", "#7f6000"], FN = { aw: "Awareness", ac: "Acquisition" };
   var S, IDX = new Map(), VT = 0, PICK = null;
+  /* VIEW: a view-only account. It sees the one structure the admin shares with everyone (read-only), can open requests and
+     fill in their output link, and can export. SHARE = which structure is shared and whether its budgets are hidden. */
+  var VIEW = !(XPM.can ? XPM.can("ads") : true), SHARE = (XPM.app && XPM.app().share) || {};
+  var HIDEV = ls("xpm_ase_hidev", false); /* "Hide budgets" on screen (anyone) */
+  function budHidden() { return HIDEV || (VIEW && SHARE.hideBudget); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function uid() { return "n" + (++S.nid); }
   function mk(name, budget, fields, kids, x) { return Object.assign({ id: uid(), name: name, budget: budget || "", fields: (fields || []).map(function (f) { return { k: f[0], v: f[1] }; }), kids: kids || [] }, x || {}); }
@@ -93,13 +98,21 @@
   function hrefOf(u) { var id = driveId(u); return id ? "https://drive.google.com/file/d/" + id + "/view" : String(u || ""); }
   function mVid(m) { return m && (m.kind === "video" || /youtu\.?be|vimeo\.com|\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(m.url)); }
   /* a creative is a video when its link says so, or when it is a Drive file on a row whose asset type is Video */
-  function isVid(c) { return !!(c && c.media && (mVid(c.media) || (c.type === "Video" && driveId(c.media.url)))); }
+  /* A request's output in Asset Requests (a Drive file or a direct image / video link, not a folder) shows as its picture until
+     the plan has its own, so an output added by anyone appears on every card and export. OUT = id → link, LOOK = id → request. */
+  var OUT = {}, LOOK = {}, ARST = [], ARLS = { assignees: [], types: [] };
+  function arLists(r) { if (r.statuses && r.statuses.length) ARST = r.statuses; if (r.assignees) ARLS.assignees = r.assignees; if (r.types) ARLS.types = r.types; }
+  /* Ad Structure view-only locks the structure only. Requests follow the person's Asset Requests access: editors there can
+     change every field of a request from here too; everyone else its status and output link. */
+  function reqEdit() { return XPM.can ? XPM.can("assets") : true; }
+  function mediaOf(c) { if (c && c.media && c.media.url) return c.media; var u = c && OUT[c.id]; return u ? { url: u, kind: "" } : null; }
+  function isVid(c) { var m = mediaOf(c); return !!(c && m && (mVid(m) || (c.type === "Video" && driveId(m.url)))); }
   /* the round play badge on video tiles (images get none) */
   var PLAY = "<span class='xc-play' aria-hidden='true'><svg viewBox='0 0 24 24'><path d='M9 6.8v10.4a.9.9 0 0 0 1.37.77l8.2-5.2a.9.9 0 0 0 0-1.54l-8.2-5.2A.9.9 0 0 0 9 6.8z' fill='#fff'/></svg></span>";
   /* c = the creative; key + ix = which list and position the preview popup opens on (an ad's id, or "cr" for the creatives dialog).
      Clicking opens the popup in the editor and in the HTML export alike; PNG / PDF keep a link to the file instead. */
   function mtile(c, more, ex, key, ix) {
-    var m = c.media, t = mThumb(m.url), raw = !t && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(m.url), h = hrefOf(m.url), v = isVid(c), pic;
+    var m = mediaOf(c), t = mThumb(m.url), raw = !t && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(m.url), h = hrefOf(m.url), v = isVid(c), pic;
     if (RASTER) pic = EMB[m.url] ? "<img src='" + EMB[m.url] + "' alt=''>" : "<span class='xc-ml'>" + (v ? "Video" : "Image") + "</span>"; /* PNG / PDF: pictures fetched beforehand as data: URLs */
     else pic = t ? "<img src='" + esc(t) + "' alt='' loading='lazy' referrerpolicy='no-referrer' onerror=\"this.remove()\">" : raw ? "<video src='" + esc(m.url) + "#t=0.5' muted preload='metadata'></video>" : "<span class='xc-ml'>Link</span>";
     var act = RASTER ? " data-href='" + esc(h) + "'" : more && !ex ? " data-act='eye'" : " data-lb='" + esc(key) + "' data-ix='" + ix + "' title='" + (v ? "Play" : "View larger") + "'";
@@ -107,7 +120,7 @@
       (v && !more ? PLAY : "") + (more ? "<span class='xc-more'>+" + more + "</span>" : "") + "</a>";
   }
   /* the creatives the popup steps through: those with an image or video, in the card's order */
-  function lbItems(list) { return (list || []).filter(hasMedia).map(function (c, i) { return { u: c.media.url, v: isVid(c), t: String(c.del || "").trim() || "Creative " + (i + 1) }; }); }
+  function lbItems(list) { return (list || []).filter(hasMedia).map(function (c, i) { return { u: mediaOf(c).url, v: isVid(c), t: String(c.del || "").trim() || "Creative " + (i + 1) }; }); }
   /* the Content Calendar's type icons: image, video, carousel */
   var TICO = {
     Image: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><circle cx='8.5' cy='9.5' r='1.6'/><path d='M3.5 16.5l4.6-4.4a1.6 1.6 0 0 1 2.2 0l3.2 3.1 2.2-2a1.6 1.6 0 0 1 2.2 0l2.6 2.5'/>",
@@ -116,23 +129,23 @@
   };
   function tico(t, sz) { return "<svg viewBox='0 0 24 24' width='" + (sz || 18) + "' height='" + (sz || 18) + "' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + (TICO[t] || TICO.Image) + "</svg>"; }
   function isReq(c) { return !!String(c.del || "").trim(); }
-  function hasMedia(c) { return !!(c.media && c.media.url); }
+  function hasMedia(c) { return !!mediaOf(c); }
   /* a request with nothing attached yet: a dashed outline with its type icon; an orange dot until it has been sent to Asset Requests */
   function ptile(c, more, ex, nid) {
     var tip = (c.del || "Request").trim() + " · " + (c.type || "Image") + (c.date ? " · target " + c.date : "") + " · waiting for the asset · " + (c.sent ? "sent to Asset Requests" : "not sent yet");
     var inner = tico(c.type, 18) + (c.sent || more ? "" : "<i class='xc-ns'></i>") + (more ? "<span class='xc-more'>+" + more + "</span>" : "");
     return ex || RASTER ? "<span class='xc-mt xc-pend" + (c.sent ? " sent" : "") + (more ? " more" : "") + "' title='" + esc(tip) + "'>" + inner + "</span>"
-      : "<button type='button' class='xc-mt xc-pend" + (c.sent ? " sent" : "") + (more ? " more" : "") + "' data-act='eye' data-id='" + nid + "' title='" + esc(tip) + "'>" + inner + "</button>";
+      : "<button type='button' class='xc-mt xc-pend" + (c.sent ? " sent" : "") + (more ? " more" : "") + "' data-act='" + (more ? "eye" : "req") + "' data-id='" + nid + "' data-cid='" + esc(c.id) + "' title='" + esc(tip) + "'>" + inner + "</button>";
   }
   /* cards show every creative ("Show all creatives", on by default) or 5 tiles with "+N" on the fifth. This browser only; exports follow it.
      Exports can also leave the creatives out ("Include creatives" in the Export menu) and hide every budget ("Hide budgets"). */
   var ALLCR = ls("xpm_ase_allcr", true), HIDEB = ls("xpm_ase_hidebud", false), INCCR = ls("xpm_ase_inccr", true);
   function crStrip(n, ex) {
     var cr = (n.cr || []).filter(function (c) { return hasMedia(c) || isReq(c); }); if (!cr.length) return "";
-    var lim = ALLCR ? cr.length : 5, mi = 0;
+    var all = ALLCR || VIEW, lim = all ? cr.length : 5, mi = 0;
     var rq = cr.filter(isReq), pend = rq.filter(function (c) { return !hasMedia(c); }).length, uns = rq.filter(function (c) { return !c.sent; }).length, h = "";
     if (!ex || INCCR) h += "<div class='xc-media' data-id='" + n.id + "'>" + cr.slice(0, lim).map(function (c, i) {
-      var more = !ALLCR && i === 4 && cr.length > 5 ? cr.length - 4 : 0;
+      var more = !all && i === 4 && cr.length > 5 ? cr.length - 4 : 0;
       return hasMedia(c) ? mtile(c, more, ex, n.id, mi++) : ptile(c, more, ex, n.id);
     }).join("") + "</div>";
     if (rq.length) h += "<div class='xc-d'><i>Requests:</i> " + rq.length + (pend ? " · " + pend + " pending" : " · all done") + (uns ? " · <b class='xc-uns'>" + uns + " not sent</b>" : rq.length ? " · sent" : "") + "</div>";
@@ -196,8 +209,8 @@
 
   /* One card per row, all on the same grid so rows line up: handle | preview | details | status */
   function crRow(r, i) {
-    var lk = (CR.look || {})[r.id], m = hasMedia(r) ? r.media : null, also = adsWith(r.id, CR.id), rq = isReq(r), n = CR.rows.length;
-    var st = lk ? "<span class='xc-crs' style='background:" + (AR_COL[String(lk.status).toLowerCase()] || "#e3e3e3") + ";color:" + (/^(posted|done|archived)$/i.test(lk.status) ? "#fff" : "#1d2a33") + "'>" + esc(lk.status || "Not set") + "</span>"
+    var lk = (CR.look || {})[r.id], m = r.media && r.media.url ? r.media : null, also = adsWith(r.id, CR.id), rq = isReq(r), n = CR.rows.length;
+    var st = lk && !lk.archived ? stSel(lk.status, "data-crst='" + i + "'") : lk ? "<span class='xc-crs' style='background:" + (AR_COL[String(lk.status).toLowerCase()] || "#e3e3e3") + ";color:" + (/^(posted|done|archived)$/i.test(lk.status) ? "#fff" : "#1d2a33") + "'>" + esc(lk.status || "Not set") + "</span>"
       : rq ? (r.sent ? "<span class='xc-crs'>Sent</span>" : "<span class='xc-crs ns'>Not sent yet</span>") : "<span class='xc-crs'>Creative only</span>";
     var pv = m ? "<div class='xc-crpv'>" + mtile(r, 0, false, "cr", CR.rows.slice(0, i).filter(hasMedia).length) + "</div><div class='xc-crpa'><button type='button' class='xc-lnk' data-cr='up' data-i='" + i + "'>Replace</button><button type='button' class='xc-lnk dng' data-cr='rmm' data-i='" + i + "'>Remove</button></div>"
       : "<button type='button' class='xc-crpv xc-crph' data-cr='up' data-i='" + i + "' title='Upload an image or video'>" + tico(r.type, 28) + "<span>Upload</span></button>" +
@@ -288,7 +301,7 @@
           instructions: (stripPlace(r.ins) ? stripPlace(r.ins) + "\n\n" : "") + placement(r.id), status: have[r.id] ? "" : m ? "Done" : "Requested" };
       }) });
     }).then(function (res) {
-      rq.forEach(function (r) { r.sent = true; }); spread(rq, CR.id); commit(); render(); /* the cards' sent / not sent markers update */
+      rq.forEach(function (r) { r.sent = true; }); spread(rq, CR.id); commit(); render(); refreshOut(); /* the cards' sent / not sent markers update */
       $("#xc-crmodal").hidden = true; autoPlan("Sent to Asset Requests: " + (res.added || 0) + " new, " + (res.updated || 0) + " updated" + (res.archived ? ", " + res.archived + " archived skipped" : "") + ".");
     }).catch(function (e) { toast("Couldn't send to Asset Requests: " + e.message); }).then(function () { btn.disabled = false; btn.textContent = "Save & send requests"; });
   }
@@ -384,38 +397,39 @@
     if (d > 0) h += "<input type='color' class='xc-col' data-act='color' data-id='" + n.id + "' value='" + (colorOf(n.id) || "#444444") + "' title='Change color' aria-label='Change color'>" + ib("del", n.id, "Delete");
     return h + "</div>";
   }
-  function ed(k, ph) { return " contenteditable='true' spellcheck='false' data-e='" + k + "'" + (ph ? " data-ph='" + ph + "'" : ""); }
+  function ed(k, ph) { return VIEW ? "" : " contenteditable='true' spellcheck='false' data-e='" + k + "'" + (ph ? " data-ph='" + ph + "'" : ""); }
   function linkify(v) {
     var u = v.trim(), h = /^(https?:\/\/|mailto:)/i.test(u) ? u : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(u) ? "https://" + u : "";
     return h ? "<a href='" + esc(h) + "' target='_blank' rel='noopener'>" + esc(v) + "</a>" : esc(v);
   }
   function card(n, d, ex) {
-    var h = "<div class='xc-card L" + d + (d === 4 && !ex ? " xc-hasEye" : "") + "' data-id='" + n.id + "' data-d='" + d + "'>";
-    if (!ex) h += toolbar(n, d);
-    if (!ex && d === 4) h += "<button type='button' class='xc-eye' data-act='eye' data-id='" + n.id + "' title='Creatives and requests' aria-label='Creatives and requests'>" + EYE + ((n.cr || []).length ? "<b>" + n.cr.length + "</b>" : "") + "</button>";
+    var ro = ex || VIEW; /* read-only: exports and view-only accounts */
+    var h = "<div class='xc-card L" + d + (d === 4 && !ro ? " xc-hasEye" : "") + "' data-id='" + n.id + "' data-d='" + d + "'>";
+    if (!ro) h += toolbar(n, d);
+    if (!ro && d === 4) h += "<button type='button' class='xc-eye' data-act='eye' data-id='" + n.id + "' title='Creatives and requests' aria-label='Creatives and requests'>" + EYE + ((n.cr || []).length ? "<b>" + n.cr.length + "</b>" : "") + "</button>";
     h += "<b class='xc-name'" + (ex ? "" : ed("name", "Name")) + ">" + esc(n.name) + "</b>";
     var xx = IDX.get(n.id), sole = d >= 3 && xx && xx.p && xx.p.kids.length === 1;
-    var hb = ex && HIDEB; /* export with "Hide budgets": no amounts, no splits */
+    var hb = ex ? HIDEB || (VIEW && SHARE.hideBudget) : budHidden(); /* "Hide budgets": no amounts, no splits */
     if (hb) { /* nothing */ }
     else if (d === 0 && S.filter !== "all") h += "<span class='xc-bud' data-fb='1' title='" + FN[S.filter] + " campaigns only. Switch to All budgets to edit the total.'>" + peso(fsum()[S.filter]) + "</span><span class='xc-fn'>" + FN[S.filter] + "</span>";
-    else if (!ex || n.budget) h += "<span class='xc-bud" + (sole && !ex ? " xc-auto" : "") + "'" + (ex ? "" : sole ? " title='Same as its " + LV[d - 1].toLowerCase() + ", because it is the only " + LV[d].toLowerCase() + ". Add another to set budgets separately.'" : ed("budget", "Budget")) + ">" + esc(n.budget) + "</span>";
+    else if (!ro || n.budget) h += "<span class='xc-bud" + (sole && !ro ? " xc-auto" : "") + "'" + (ro ? "" : sole ? " title='Same as its " + LV[d - 1].toLowerCase() + ", because it is the only " + LV[d].toLowerCase() + ". Add another to set budgets separately.'" : ed("budget", "Budget")) + ">" + esc(n.budget) + "</span>";
     if (d === 2) {
-      if (ex) { if (n.f) h += "<div class='xc-d'><i>Funnel:</i> " + FN[n.f] + "</div>"; }
+      if (ro) { if (n.f) h += "<div class='xc-d'><i>Funnel:</i> " + FN[n.f] + "</div>"; }
       else h += "<div class='xc-d'><i>Funnel:</i> <select class='xc-sel' data-e='f'><option value=''>Not set</option><option value='aw'" + (n.f === "aw" ? " selected" : "") + ">Awareness</option><option value='ac'" + (n.f === "ac" ? " selected" : "") + ">Acquisition</option></select></div>";
     }
-    if (d <= 1 && !hb) { var c = calcHTML(n, d); if (c || !ex) h += "<div class='xc-d' data-calc='" + n.id + "'" + (c ? "" : " hidden") + ">" + c + "</div>"; }
+    if (d <= 1 && !hb) { var c = calcHTML(n, d); if (c || !ro) h += "<div class='xc-d' data-calc='" + n.id + "'" + (c ? "" : " hidden") + ">" + c + "</div>"; }
     n.fields.forEach(function (f, i) {
-      if (ex) { if (!String(f.k).trim() && !String(f.v).trim()) return; h += "<div class='xc-d'><i>" + esc(f.k) + ":</i> " + linkify(f.v) + "</div>"; }
+      if (ro) { if (!String(f.k).trim() && !String(f.v).trim()) return; h += "<div class='xc-d'><i>" + esc(f.k) + ":</i> " + linkify(f.v) + "</div>"; }
       else h += "<div class='xc-d xc-f'><i" + ed("k:" + i, "Label") + ">" + esc(f.k) + "</i>: <span" + ed("v:" + i, "Value") + ">" + esc(f.v) + "</span><button type='button' class='xc-fx' data-act='rmf' data-id='" + n.id + "' data-i='" + i + "' title='Remove field' aria-label='Remove field'>×</button></div>";
     });
     if (d === 4) h += crStrip(n, ex);
-    if (!ex) h += "<button type='button' class='xc-addf' data-act='addf' data-id='" + n.id + "'>+ field</button><div class='xc-chk' data-chk='" + n.id + "' hidden></div>";
+    if (!ro) h += "<button type='button' class='xc-addf' data-act='addf' data-id='" + n.id + "'>+ field</button><div class='xc-chk' data-chk='" + n.id + "' hidden></div>";
     return h + "</div>";
   }
   function node(n, d, ex) {
     var ks = vis(n, d), st = n.c ? " style='--c:" + n.c + ";--on:" + onColor(n.c) + "'" : "", h = "<div class='xc-n'" + st + ">" + card(n, d, ex);
     if (ks.length) h += "<div class='xc-kids'>" + ks.map(function (k) { return "<div class='xc-kid'>" + node(k, d + 1, ex) + "</div>"; }).join("") + "</div>";
-    else if (!ex && d < 4 && !n.kids.length) h += "<div class='xc-kids'><div class='xc-kid'><button type='button' class='xc-plus' data-act='add' data-id='" + n.id + "' title='Add " + CHILD[d] + "' aria-label='Add " + CHILD[d] + "'>+</button></div></div>";
+    else if (!ex && !VIEW && d < 4 && !n.kids.length) h += "<div class='xc-kids'><div class='xc-kid'><button type='button' class='xc-plus' data-act='add' data-id='" + n.id + "' title='Add " + CHILD[d] + "' aria-label='Add " + CHILD[d] + "'>+</button></div></div>";
     return h + "</div>";
   }
   var HDR = "<div class='xc-hdr'><div>TOTAL BUDGET</div><div>CHANNEL</div><div>CAMPAIGN</div><div>AD SET</div><div>AD</div></div>";
@@ -505,7 +519,7 @@
   /* ---------- history, saving ---------- */
   var H = [], HP = -1, HT = 0;
   function snap() { return JSON.stringify({ title: S.title, sub: S.sub, note: S.note || "", root: S.root, refs: S.refs, nid: S.nid }); }
-  function persist(s) { try { localStorage.setItem(KEY, s || snap()); } catch (e) {} }
+  function persist(s) { if (VIEW) return; /* a view-only copy never replaces this browser's own draft */ try { localStorage.setItem(KEY, s || snap()); } catch (e) {} }
   function btns() { $("#xc-undo").disabled = HP < 1; $("#xc-redo").disabled = HP >= H.length - 1; }
   function commit() {
     clearTimeout(HT); syncSole(); var s = snap(); if (H[HP] === s) return;
@@ -519,6 +533,7 @@
   /* ---------- page ---------- */
   function render() {
     reindex(); syncSole(); VT = viewTotal();
+    if (VIEW && !VLOADED) { $("#xc-chart").innerHTML = "<div class='xc-vempty'>" + esc(VMSG || "Loading the shared ad structure…") + "</div>"; $("#xc-title").textContent = ""; $("#xc-sub").textContent = ""; $("#xc-refs").innerHTML = ""; return; }
     $("#xc-chart").innerHTML = node(S.root, 0, false);
     $("#xc-title").textContent = S.title; $("#xc-sub").textContent = S.sub;
     var nt = $("#xc-notein"); if (nt && nt.value !== (S.note || "")) { nt.value = S.note || ""; noteFit(); }
@@ -526,6 +541,7 @@
     refs(); updateChecks();
   }
   function refs() {
+    if (VIEW) { $("#xc-refs").outerHTML = "<div class='xc-refs' id='xc-refs'>" + refsExport().replace(/^<div class='xc-refs'>|<\/div>$/g, "") + "</div>"; var nv = $("#xc-notev"); if (nv) { nv.innerHTML = esc(String(S.note || "").trim()).replace(/\n/g, "<br>"); nv.parentNode.hidden = !String(S.note || "").trim(); } return; }
     $("#xc-refs").innerHTML = "<b>References</b>" + S.refs.map(function (r, i) {
       return "<div class='xc-refe'><input type='text' class='xc-in' data-ri='" + i + "' data-rf='label' placeholder='Label (optional)' value='" + esc(r.label) + "'><input type='text' class='xc-in wide' data-ri='" + i + "' data-rf='url' placeholder='https://…' value='" + esc(r.url) + "'><button type='button' class='xc-ib' data-act='rrm' data-i='" + i + "' title='Remove link' aria-label='Remove link'>×</button></div>";
     }).join("") + "<button type='button' class='btn' data-act='radd'>+ Add reference link</button>";
@@ -630,7 +646,7 @@
     return Promise.race([job, new Promise(function (res) { t = setTimeout(function () { res(""); }, ms || 8000); })]).then(function (v) { clearTimeout(t); return v; });
   }
   function rasterMedia() {
-    var urls = []; (function w(n) { (n.cr || []).forEach(function (c) { if (c.media && c.media.url && urls.indexOf(c.media.url) < 0) urls.push(c.media.url); }); n.kids.forEach(w); })(S.root);
+    var urls = []; (function w(n) { (n.cr || []).forEach(function (c) { var m = mediaOf(c); if (m && urls.indexOf(m.url) < 0) urls.push(m.url); }); n.kids.forEach(w); })(S.root);
     var out = {};
     return Promise.all(urls.map(function (u) { var t = mThumb(u); return t ? toData(t) : Promise.resolve(""); })).then(function (arr) {
       urls.forEach(function (u, i) { if (arr[i]) out[u] = arr[i]; });
@@ -740,12 +756,50 @@
   function planLink(p) { PL = p; try { if (p) localStorage.setItem("xpm_adstruct_plan", JSON.stringify(p)); else localStorage.removeItem("xpm_adstruct_plan"); } catch (e) {} planChip(); }
   var PLICON = "<svg class='xc-plic' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M12 9.5V15.5M12 15.5L10 13.5M12 15.5L14 13.5M8.4 19C5.41766 19 3 16.6044 3 13.6493C3 11.2001 4.8 8.9375 7.5 8.5C8.34694 6.48637 10.3514 5 12.6893 5C15.684 5 18.1317 7.32251 18.3 10.25C19.8893 10.9449 21 12.6503 21 14.4969C21 16.9839 18.9853 19 16.5 19L8.4 19Z' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>";
   function dirtyPlan() { return !!(PL && PL.h && S && S.root && hsh(snap()) !== PL.h); }
-  function planChip() { var c = $("#xc-plchip"); if (!c) return; var d = dirtyPlan(); c.innerHTML = PLICON + "<span>" + (PL ? esc(PL.name) : "Plans") + "</span>" + (d ? "<i class='xc-dirty' aria-label='Unsaved changes'></i>" : ""); c.title = PL ? (d ? "“" + PL.name + "” has changes not saved to Drive" : "“" + PL.name + "” is saved in Drive") : "Plans saved in Google Drive"; }
+  function planChip() { shallBtn(); var c = $("#xc-plchip"); if (!c) return; var d = dirtyPlan(); c.innerHTML = PLICON + "<span>" + (PL ? esc(PL.name) : "Plans") + "</span>" + (d ? "<i class='xc-dirty' aria-label='Unsaved changes'></i>" : ""); c.title = PL ? (d ? "“" + PL.name + "” has changes not saved to Drive" : "“" + PL.name + "” is saved in Drive") : "Plans saved in Google Drive"; }
   /* creatives changed: the Drive plan that is open is saved too, so its images, videos and requests are never only in this browser */
   function autoPlan(msg) {
     if (!PL) { toast(msg + " Save the plan to Drive to keep them in a plan."); return; }
     toast(msg + " Saving “" + PL.name + "” to Drive…");
     plSave(false, null, msg + " “" + PL.name + "” updated in Drive.");
+  }
+  /* ---------- the structure loaded for everyone ----------
+     The admin picks one plan (button beside the plan chip, or Share in Plans). View-only users always see it. Editors get it
+     opened for them the first time it's shared (or asked first if they have unsaved work), and the open copy follows Drive. */
+  function shallBtn() {
+    var b = $("#xc-shall"); if (!b) return;
+    var on = !!(PL && SHARE.id === PL.id);
+    b.innerHTML = on ? "<span class='dot'></span>Loaded for everyone" : "Load for everyone";
+    b.classList.toggle("on", on); b.disabled = !PL && !on;
+    b.title = !PL ? "Save this structure to Drive first (Plans), then load it for everyone" : on ? "Everyone opens “" + PL.name + "”. Click to stop." : "Make “" + PL.name + "” the structure everyone opens, view-only users included";
+  }
+  function shareSet(id, name, hb) {
+    return plPost({ action: "plan_share", id: id, name: name, hideBudget: !!hb }).then(function (r) {
+      SHARE = r.app.share; if (XPM.setApp) XPM.setApp(r.app); seenShare(SHARE.id); shallBtn(); return SHARE;
+    });
+  }
+  function seenShare(id) { try { localStorage.setItem("xpm_ase_seenshare", JSON.stringify(id || "")); } catch (e) {} }
+  function shareBar(html) { var el = $("#xc-shbar"); if (el) el.innerHTML = html ? "<div class='vo-bar xc-shnote'>" + html + "</div>" : ""; }
+  function openShared(p, quiet) {
+    return plPost({ action: "plan_load", id: p.id }).then(function (r) {
+      var o = JSON.parse(r.data); if (!o.root || !Array.isArray(o.root.kids)) throw new Error("The shared file isn't an ad structure.");
+      if (S && S.root) commit(); adopt(o); commit(); planLink({ id: p.id, name: p.name, at: p.updated, h: hsh(snap()) }); seenShare(p.id); shareBar(""); render(); refreshOut();
+      if (!quiet) toast("Opened “" + p.name + "”, the structure loaded for everyone." + (H.length > 1 ? " Undo brings back what was on screen." : ""), H.length > 1 ? undo : null);
+    });
+  }
+  /* editors: open the shared structure when it's new to this browser, and keep an untouched copy of it up to date */
+  function followShare() {
+    return plPost({ action: "plan_list" }).then(function (r) {
+      if (r.share) SHARE = r.share; shallBtn();
+      var p = (r.plans || []).filter(function (x) { return x.id === SHARE.id; })[0]; if (!p) return;
+      var seen = ls("xpm_ase_seenshare", ""), dirty = dirtyPlan();
+      if (PL && PL.id === p.id) { if (!dirty && p.updated && PL.at !== p.updated) return openShared(p, true).then(function () { toast("“" + p.name + "” was updated in Drive, so it was reloaded."); }); return; }
+      if (seen === p.id) return; /* they chose to work on something else after seeing it */
+      if (!dirty) return openShared(p);
+      shareBar("<span><b>“" + esc(p.name) + "” is loaded for everyone.</b> You have unsaved changes here, so it wasn't opened.</span><button type='button' class='btn' id='xc-shopen'>Open it</button><button type='button' class='btn' id='xc-shno'>Not now</button>");
+      $("#xc-shopen").onclick = function () { if (confirm("Open “" + p.name + "”? It replaces the plan on screen (Undo brings it back).")) openShared(p).catch(function (e) { toast("Couldn't open it: " + e.message); }); };
+      $("#xc-shno").onclick = function () { seenShare(p.id); shareBar(""); };
+    }).catch(function () {});
   }
   function plPost(body) {
     body.token = XPM.token();
@@ -758,11 +812,14 @@
     var box = $("#xc-pll");
     box.innerHTML = PLS.length ? PLS.map(function (p) {
       var cur = PL && PL.id === p.id;
-      return "<div class='xc-plr" + (cur ? " cur" : "") + "' data-id='" + esc(p.id) + "'><span class='nm'><b data-nm>" + esc(p.name) + "</b>" + (cur ? "<em>Open now</em>" : "") + "<small>Saved " + esc(when(p.updated)) + "</small></span>" +
+      var sh = SHARE.id === p.id, adm = XPM.admin && XPM.admin();
+      return "<div class='xc-plr" + (cur ? " cur" : "") + (sh ? " shared" : "") + "' data-id='" + esc(p.id) + "'><span class='nm'><b data-nm>" + esc(p.name) + "</b>" + (cur ? "<em>Open now</em>" : "") + (sh ? "<em class='sh'>Shared with everyone</em>" : "") + "<small>Saved " + esc(when(p.updated)) + "</small>" +
+        (sh && adm ? "<label class='xc-shb'><input type='checkbox' data-pl='hideb'" + (SHARE.hideBudget ? " checked" : "") + "> Hide budgets from view-only users</label>" : "") + "</span>" +
+        (adm ? "<button type='button' class='btn" + (sh ? " on" : "") + "' data-pl='share' title='" + (sh ? "Stop sharing: view-only users then see nothing" : "Everyone with view access sees this structure") + "'>" + (sh ? "Unshare" : "Share") + "</button>" : "") +
         "<button type='button' class='btn' data-pl='load'>" + (cur ? "Reload" : "Open") + "</button><button type='button' class='btn' data-pl='ren'>Rename</button><button type='button' class='btn xc-dng' data-pl='del'>Delete</button></div>";
     }).join("") : "<p class='note' style='margin:8px 0'>No plans yet. Name this one above and save it.</p>";
   }
-  function plRefresh() { $("#xc-pll").innerHTML = "<p class='note' style='margin:8px 0'>Loading plans…</p>"; return plPost({ action: "plan_list" }).then(function (r) { PLS = r.plans || []; if (PL && !PLS.some(function (p) { return p.id === PL.id; })) planLink(null); plList(); }).catch(function (e) { $("#xc-pll").innerHTML = ""; plErr("Couldn't load plans: " + e.message); }); }
+  function plRefresh() { $("#xc-pll").innerHTML = "<p class='note' style='margin:8px 0'>Loading plans…</p>"; return plPost({ action: "plan_list" }).then(function (r) { PLS = r.plans || []; if (r.share) SHARE = r.share; if (PL && !PLS.some(function (p) { return p.id === PL.id; })) planLink(null); plList(); }).catch(function (e) { $("#xc-pll").innerHTML = ""; plErr("Couldn't load plans: " + e.message); }); }
   function openPlans() {
     plErr(""); $("#xc-plname").value = PL ? "" : S.title || ""; $("#xc-plover").hidden = !PL; if (PL) $("#xc-plcur").textContent = PL.name;
     $("#xc-plans").hidden = false; plRefresh();
@@ -795,7 +852,7 @@
       b.disabled = true; b.textContent = "Opening…";
       plPost({ action: "plan_load", id: p.id }).then(function (r) {
         var o = JSON.parse(r.data); if (!o.root || !Array.isArray(o.root.kids)) throw new Error("That file isn't an Ad Structure Editor plan.");
-        commit(); adopt(o); commit(); planLink({ id: p.id, name: p.name, at: p.updated, h: hsh(snap()) }); render(); m.hidden = true; toast("Opened “" + p.name + "”. Undo brings back what was on screen.", undo);
+        commit(); adopt(o); commit(); planLink({ id: p.id, name: p.name, at: p.updated, h: hsh(snap()) }); render(); m.hidden = true; refreshOut(); toast("Opened “" + p.name + "”. Undo brings back what was on screen.", undo);
       }).catch(function (er) { plErr("Couldn't open: " + er.message); b.disabled = false; b.textContent = "Open"; });
     }
     else if (a === "ren" && p) {
@@ -805,6 +862,13 @@
       inp.onkeydown = function (ev) { if (ev.key === "Enter") row.querySelector("[data-pl='rensave']").click(); else if (ev.key === "Escape") { ev.stopPropagation(); plList(); } };
     }
     else if (a === "rencancel") plList();
+    else if ((a === "share" || a === "hideb") && p) { /* admin: the structure every view-only user sees, and whether its budgets show */
+      var on = a === "share" ? SHARE.id !== p.id : true, hb = a === "hideb" ? b.checked : SHARE.id === p.id && SHARE.hideBudget;
+      if (a === "share" && on && SHARE.id && !confirm("Share “" + p.name + "” with everyone instead of “" + (SHARE.name || "the current one") + "”? Only one structure is shared at a time.")) return;
+      b.disabled = true;
+      shareSet(on ? p.id : "", on ? p.name : "", on && hb).then(function () { plList(); toast(on ? (a === "share" ? "“" + p.name + "” is now shared with everyone." : hb ? "Budgets are hidden from view-only users." : "View-only users see the budgets.") : "Nothing is shared now."); })
+        .catch(function (er) { plErr("Couldn't change sharing: " + er.message); b.disabled = false; });
+    }
     else if (a === "rensave" && p) {
       var v = row.querySelector(".xc-plre input").value.trim(); if (!v) return;
       b.disabled = true;
@@ -819,13 +883,120 @@
     }
   });
   $("#xc-plopen").onclick = openPlans; $("#xc-plchip").onclick = openPlans;
+  if ($("#xc-shall")) $("#xc-shall").onclick = function () {
+    var b = this;
+    if (PL && SHARE.id === PL.id) { if (!confirm("Stop loading “" + PL.name + "” for everyone? View-only users will see nothing until you load another one.")) return; b.disabled = true; shareSet("", "", false).then(function () { toast("Nothing is loaded for everyone now."); }).catch(function (e) { toast("Couldn't change it: " + e.message); shallBtn(); }); return; }
+    if (!PL) { openPlans(); return; }
+    var go = function () { b.disabled = true; b.textContent = "Loading for everyone…"; return shareSet(PL.id, PL.name, SHARE.id === PL.id && SHARE.hideBudget).then(function () { toast("Everyone now opens “" + PL.name + "”."); }); };
+    if (dirtyPlan()) { if (!confirm("“" + PL.name + "” has changes not saved to Drive. Save them and load it for everyone?")) return; b.disabled = true; Promise.resolve(plSave(false, null, "Saved “" + PL.name + "” to Drive.")).then(function () { if (dirtyPlan()) throw new Error("the save didn't go through"); return go(); }).catch(function (e) { toast("Couldn't load it for everyone: " + e.message); shallBtn(); }); return; }
+    go().catch(function (e) { toast("Couldn't load it for everyone: " + e.message); shallBtn(); });
+  };
   $("#xc-plsave").onclick = function () { if (PL) plSave(false); else openPlans(); };
   planChip();
   /* the note under the chart grows with its text */
-  $("#xc-notein").addEventListener("input", function () { S.note = this.value; noteFit(); touch(); });
-  $("#xc-notein").addEventListener("blur", commit);
+  if ($("#xc-notein")) { $("#xc-notein").addEventListener("input", function () { S.note = this.value; noteFit(); touch(); }); $("#xc-notein").addEventListener("blur", commit); }
   }
 
+  /* ---------- requests: status and output from Asset Requests ---------- */
+  var AR_DEF = ["Requested", "Awaiting Approval", "Assigned", "Doing", "Revising", "For Posting", "Posted", "Done", "On Hold"];
+  function stCol(st) { var c = AR_COL[String(st || "").toLowerCase()] || "#e3e3e3", v = parseInt(c.slice(1), 16); return "background:" + c + ";color:" + ((0.299 * (v >> 16) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255)) > 150 ? "#1d2a33" : "#fff"); }
+  /* anyone, view-only included, can change a request's status here and it changes in Asset Requests */
+  function stSel(cur, attr) {
+    var l = (ARST.length ? ARST : AR_DEF).filter(function (x) { return !/^archived$/i.test(x); }); if (cur && l.indexOf(cur) < 0) l = l.concat([cur]);
+    return "<select class='xc-stsel' " + attr + " style='" + stCol(cur) + "' aria-label='Status in Asset Requests'>" + l.map(function (x) { return "<option" + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select>";
+  }
+  function setReqStatus(id, st, el) {
+    if (el) { el.disabled = true; el.setAttribute("style", stCol(st)); }
+    return arPost({ action: "update", id: id, fields: { status: st } }).then(function () {
+      LOOK[id] = Object.assign({}, LOOK[id] || {}, { status: st }); toast("Status set to “" + st + "” in Asset Requests."); render(); return LOOK[id];
+    }).catch(function (e) { toast("Couldn't change the status: " + e.message); if (el) el.disabled = false; return null; });
+  }
+  function outLink(o) { return String(o || "").split(/\s+/).filter(function (u) { return /^https?:\/\//i.test(u); })[0] || ""; }
+  function previewable(u) { return !!(driveId(u) || /\.(jpe?g|png|gif|webp|avif|mp4|mov|webm|m4v)(\?|#|$)/i.test(u)); }
+  /* every sent request in the plan: its status, and its output as the picture when it's a Drive file or a direct image / video */
+  function refreshOut() {
+    if (!XPM.assetUrl || !XPM.assetUrl()) return Promise.resolve();
+    var ids = []; (function w(n, d) { if (d === 4) (n.cr || []).forEach(function (c) { if (isReq(c) && c.sent && ids.indexOf(c.id) < 0) ids.push(c.id); }); n.kids.forEach(function (k) { w(k, d + 1); }); })(S.root, 0);
+    if (!ids.length) return Promise.resolve();
+    return arPost({ action: "lookup", ids: ids }).then(function (r) {
+      arLists(r);
+      var rows = r.rows || {}, was = JSON.stringify(OUT); OUT = {};
+      ids.forEach(function (id) { var x = rows[id]; if (!x) return; LOOK[id] = x; var u = outLink(x.output); if (u && previewable(u)) OUT[id] = u; });
+      if (JSON.stringify(OUT) !== was) render();
+    }).catch(function () {});
+  }
+  function crById(cid) { var hit = null; (function w(n, d) { if (d === 4) (n.cr || []).forEach(function (c) { if (!hit && c.id === cid) hit = c; }); if (!hit) n.kids.forEach(function (k) { w(k, d + 1); }); })(S.root, 0); return hit; }
+  /* one request, opened from its dashed tile: what it is, the ads it's on, its status and output in Asset Requests */
+  var RQ = null;
+  function reqView(nid, cid) {
+    var c = crById(cid); if (!c) return;
+    RQ = { nid: nid, cid: cid }; $("#xc-rq").hidden = false; rqDraw(c, LOOK[cid], !LOOK[cid] && c.sent);
+    if (c.sent && XPM.assetUrl && XPM.assetUrl()) arPost({ action: "lookup", ids: [cid] }).then(function (r) {
+      arLists(r);
+      var x = (r.rows || {})[cid]; if (x) LOOK[cid] = x; else delete LOOK[cid];
+      if (RQ && RQ.cid === cid && !$("#xc-rq").hidden) rqDraw(c, LOOK[cid], false);
+    }).catch(function (e) { if (RQ && RQ.cid === cid) rqDraw(c, LOOK[cid], false, "Couldn't reach Asset Requests: " + e.message); });
+  }
+  function rqDraw(c, lk, loading, err) {
+    var box = $("#xc-rq .xc-rqbox"), on = adsWith(c.id, null), refs = String(c.refs || "").split(/\s+/).filter(function (u) { return /^https?:\/\//i.test(u); });
+    var out = lk ? outLink(lk.output) : "", ins = stripPlace(c.ins);
+    var full = lk && !lk.archived && reqEdit(); /* Asset Requests editors: every field, as the sheet has it */
+    if (lk && !lk.archived) { if (lk.instructions != null && String(lk.instructions).trim()) ins = lk.instructions; if (lk.refs != null && String(lk.refs).trim()) c = Object.assign({}, c, { refs: lk.refs }); }
+    function sec(t, h) { return "<div class='xc-rqs'><h3>" + t + "</h3>" + h + "</div>"; }
+    function thumbs(list) { return list.map(function (u) { var t = mThumb(u); return t ? "<a class='xc-rqt' href='" + esc(hrefOf(u)) + "' target='_blank' rel='noopener noreferrer'><img src='" + esc(t) + "' alt='' referrerpolicy='no-referrer' onerror=\"this.parentNode.remove()\"></a>" : ""; }).join(""); }
+    var status = loading ? "<span class='note'>Checking Asset Requests…</span>" : lk ? (lk.archived ? "<span class='xc-crs' style='" + stCol(lk.status) + "'>" + esc(lk.status || "Archived") + "</span><span class='note'>Archived</span>" : stSel(lk.status, "id='xc-rqst'"))
+      : c.sent ? "<span class='note'>Not found in Asset Requests</span>" : "<span class='xc-crs ns'>Not sent yet</span>";
+    if (full) { rqForm(box, c, lk, on, err); return; }
+    box.innerHTML = "<div class='xc-crh'><div><h2>" + tico(c.type, 20) + " " + esc(String((lk && lk.deliverables) || c.del || "").trim() || "Request") + "</h2><p class='note'>" + esc([c.type || "Image", c.date ? "Target " + c.date : "No target date", lk && lk.assigned ? "Assigned to " + lk.assigned : ""].filter(Boolean).join(" · ")) + "</p></div><button type='button' class='xc-ib xc-crclose' data-rq='close' aria-label='Close'>×</button></div>" +
+      "<div class='xc-rqst'><span>Status</span>" + status + (lk ? "<a class='xc-rqar' href='asset-requests.html#req=" + encodeURIComponent(c.id) + "' target='_blank' rel='noopener'>Open in Asset Requests ↗</a>" : "") + "</div>" +
+      sec("On " + on.length + (on.length === 1 ? " ad" : " ads"), "<ul class='xc-rqon'>" + on.map(function (id) { return "<li" + (id === RQ.nid ? " class='cur'" : "") + ">" + esc(pathOf(id)) + "</li>"; }).join("") + "</ul>") +
+      sec("Instructions", ins ? "<div class='xc-rqx'>" + esc(ins) + "</div>" : "<div class='note'>No instructions.</div>") +
+      (refs.length || String(c.refs || "").trim() ? sec("References", "<div class='xc-rqth'>" + thumbs(refs) + "</div><div class='xc-rqx'>" + String(c.refs || "").split(/\n+/).map(function (l) { return linkify(l); }).join("<br>") + "</div>") : "") +
+      sec("Output", (out ? "<div class='xc-rqth'>" + thumbs([out]) + "</div><a class='xc-rqol' href='" + esc(out) + "' target='_blank' rel='noopener noreferrer'>" + esc(out) + "</a>" : "") +
+        (lk && !lk.archived ? "<div class='xc-rqo'><input type='text' class='xc-in' id='xc-rqout' value='" + esc(out) + "' placeholder='Link to the finished image or video'><button type='button' class='btn pri' data-rq='out'>Save link</button></div><p class='note' style='margin:4px 0 0'>A Google Drive <b>file</b> link (not a folder) becomes this asset's picture on the cards and in exports.</p>"
+          : !out ? "<div class='note'>" + (c.sent ? "No output yet." : "Send this request from the creatives editor first, then the output link can be added here.") + "</div>" : "")) +
+      (err ? "<p class='xc-perr'>" + esc(err) + "</p>" : "") +
+      "<div class='xc-crf'>" + (VIEW ? "" : "<button type='button' class='btn' data-rq='edit'>Edit creatives on this ad</button>") + "<span style='flex:1'></span><button type='button' class='btn' data-rq='close'>Close</button></div>";
+  }
+  /* the whole request, editable (Asset Requests editors), saved to the sheet; with Ad Structure edit the plan's copy follows */
+  function rqForm(box, c, lk, on, err) {
+    function opt(list, cur, none) { var l = (list || []).slice(); if (cur && l.indexOf(cur) < 0) l.push(cur); return (none ? "<option value=''" + (cur ? "" : " selected") + ">" + none + "</option>" : "") + l.map(function (x) { return "<option" + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>"; }).join(""); }
+    var types = ARLS.types.length ? ARLS.types : ["Image", "Video", "Carousel"], out = outLink(lk.output);
+    var refs = String(lk.refs || c.refs || ""), rl = refs.split(/\s+/).filter(function (u) { return /^https?:\/\//i.test(u); });
+    box.innerHTML = "<div class='xc-crh'><div><h2>" + tico(lk.type || c.type, 20) + " Request</h2><p class='note'>Saved to Asset Requests" + (VIEW ? "" : ", and to this plan's copy") + ".</p></div><button type='button' class='xc-ib xc-crclose' data-rq='close' aria-label='Close'>×</button></div>" +
+      "<div class='xc-rqf'><label class='w'>Deliverable<input type='text' class='xc-in' id='rq-del' value='" + esc(lk.deliverables || c.del || "") + "'></label>" +
+      "<label>Status" + stSel(lk.status, "id='rq-st'") + "</label>" +
+      "<label>Asset type<select class='xc-in' id='rq-type'>" + opt(types, lk.type || c.type) + "</select></label>" +
+      "<label>Assigned<select class='xc-in' id='rq-as'>" + opt(ARLS.assignees, lk.assigned, "Unassigned") + "</select></label>" +
+      "<label>Posting date<input type='date' class='xc-in' id='rq-date' value='" + esc(lk.date || c.date || "") + "'></label>" +
+      "<label class='w'>Instructions<textarea class='xc-in' id='rq-ins' rows='4'>" + esc(lk.instructions != null && String(lk.instructions).trim() ? lk.instructions : stripPlace(c.ins)) + "</textarea></label>" +
+      "<label class='w'>References<textarea class='xc-in' id='rq-refs' rows='2' placeholder='Links or notes, one per line'>" + esc(refs) + "</textarea></label>" +
+      (rl.length ? "<div class='w xc-rqth'>" + rl.map(function (u) { var t = mThumb(u); return t ? "<a class='xc-rqt' href='" + esc(hrefOf(u)) + "' target='_blank' rel='noopener noreferrer'><img src='" + esc(t) + "' alt='' referrerpolicy='no-referrer' onerror=\"this.parentNode.remove()\"></a>" : ""; }).join("") + "</div>" : "") +
+      "<label class='w'>Output link<input type='text' class='xc-in' id='rq-out' value='" + esc(out) + "' placeholder='Link to the finished image or video'><span class='note' style='font-weight:400'>A Google Drive <b>file</b> link (not a folder) becomes this asset's picture on the cards and in exports.</span></label></div>" +
+      "<div class='xc-rqs'><h3>On " + on.length + (on.length === 1 ? " ad" : " ads") + "</h3><ul class='xc-rqon'>" + on.map(function (id) { return "<li" + (id === RQ.nid ? " class='cur'" : "") + ">" + esc(pathOf(id)) + "</li>"; }).join("") + "</ul></div>" +
+      (err ? "<p class='xc-perr'>" + esc(err) + "</p>" : "") +
+      "<div class='xc-crf'><a class='btn' href='asset-requests.html#req=" + encodeURIComponent(c.id) + "' target='_blank' rel='noopener'>Open in Asset Requests ↗</a>" + (VIEW ? "" : "<button type='button' class='btn' data-rq='edit'>Edit creatives on this ad</button>") + "<span style='flex:1'></span><button type='button' class='btn' data-rq='close'>Cancel</button><button type='button' class='btn pri' data-rq='saveall'>Save</button></div>";
+    var sel = $("#rq-st"); if (sel) sel.onchange = function () { sel.setAttribute("style", stCol(sel.value)); };
+  }
+  function rqSaveAll(btn) {
+    var cid = RQ.cid, c = crById(cid), lk = LOOK[cid] || {}, v = function (id) { var el = $("#" + id); return el ? el.value.trim() : ""; };
+    var now = { deliverables: v("rq-del"), status: v("rq-st"), type: v("rq-type"), assigned: v("rq-as"), date: v("rq-date"), instructions: $("#rq-ins").value.trim(), refs: $("#rq-refs").value.trim(), output: v("rq-out") }, f = {};
+    if (!now.deliverables) { toast("Give the request a deliverable name."); return; }
+    if (now.output && !/^https?:\/\//i.test(now.output)) { toast("The output link must start with http:// or https://"); return; }
+    Object.keys(now).forEach(function (k) { var was = k === "output" ? outLink(lk.output) : String(lk[k] == null ? "" : lk[k]).trim(); if (now[k] !== was) f[k] = now[k]; });
+    if (!Object.keys(f).length) { $("#xc-rq").hidden = true; return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    arPost({ action: "update", id: cid, fields: f }).then(function () {
+      LOOK[cid] = Object.assign({}, lk, f);
+      if (f.hasOwnProperty("output")) { if (f.output && previewable(f.output)) OUT[cid] = f.output; else delete OUT[cid]; }
+      if (!VIEW) { /* the plan's copy of the request, on every ad that uses it */
+        var map = { deliverables: "del", type: "type", date: "date", instructions: "ins", refs: "refs" }, ch = 0;
+        (function w(n, d) { if (d === 4) (n.cr || []).forEach(function (x) { if (x.id !== cid) return; Object.keys(map).forEach(function (k) { if (f.hasOwnProperty(k)) { x[map[k]] = f[k]; ch = 1; } }); }); n.kids.forEach(function (k) { w(k, d + 1); }); })(S.root, 0);
+        if (ch) { commit(); autoPlan("Request updated."); }
+      }
+      render(); $("#xc-rq").hidden = true; toast("Saved to Asset Requests.");
+    }).catch(function (e) { btn.disabled = false; btn.textContent = "Save"; toast("Couldn't save: " + e.message); });
+  }
   /* ---------- load / start ---------- */
   function fixNode(n) { n.kids = Array.isArray(n.kids) ? n.kids : []; n.fields = Array.isArray(n.fields) ? n.fields : []; n.name = n.name == null ? "" : String(n.name); n.budget = n.budget == null ? "" : String(n.budget); n.kids.forEach(fixNode); }
   function maxId(n) { return Math.max(+String(n.id).replace(/\D/g, "") || 0, Math.max.apply(null, [0].concat(n.kids.map(maxId)))); }
@@ -836,17 +1007,22 @@
   var ICO_DL = "<svg viewBox='0 0 16 16' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M8 2v8M4.5 7 8 10.5 11.5 7M3 13h10'/></svg>";
   var ICO_GEAR = "<svg viewBox='0 0 24 24' width='17' height='17' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>";
   function dd(id, label, tip, items) { return "<div class='ase-dd'><button type='button' class='btn ase-ic' data-dd='" + id + "' aria-haspopup='menu' aria-expanded='false' title='" + tip + "' aria-label='" + tip + "'>" + label + "</button><div class='ase-menu' role='menu' hidden>" + items + "</div></div>"; }
-  $("#main").innerHTML = "<div class='view ase'><div class='top'><div><h1>Ad Structure Editor</h1><p class='sub'>Plan channels, campaigns, ad sets and ads, check that budgets add up, then export.</p></div></div>" +
+  var HIDEBTN = "<button class='btn xc-hbv' type='button' id='xc-hbv' aria-pressed='false'></button>";
+  $("#main").innerHTML = "<div class='view ase" + (VIEW ? " ase-view" : "") + "'><div class='top'><div><h1>Ad Structure" + (VIEW ? "" : " Editor") + "</h1><p class='sub'>" + (VIEW ? "The ad structure shared with the team. Click a dashed tile to see its request." : "Plan channels, campaigns, ad sets and ads, check that budgets add up, then export.") + "</p></div></div>" +
+    "<div id='xc-shbar'></div>" + (VIEW ? XPM.viewBar("You can't change budgets or the structure, or attach creatives. Open a pending asset (dashed tile) to work on its request" + (XPM.can && XPM.can("assets") ? ": every field can be edited, as in Asset Requests." : ": change its status and add the output link.")) : "") +
     "<div class='card ase-tools'><div class='ase-row'><div class='tabs' style='margin:0'><button type='button' data-fv='all' class='on'>All budgets</button><button type='button' data-fv='aw'>Awareness only</button><button type='button' data-fv='ac'>Acquisition only</button></div>" +
-    "<div class='btns'><button class='btn pri' type='button' id='xc-add'>+ Add channel</button><button class='btn' type='button' id='xc-undo' disabled>Undo</button><button class='btn' type='button' id='xc-redo' disabled>Redo</button><button class='btn xc-plchip' type='button' id='xc-plchip' title='Plans saved in Google Drive'></button></div>" +
+    (VIEW ? "<div class='btns'><span class='xc-shname' id='xc-shname'></span>" + HIDEBTN + "</div><div class='ase-exp'>" + dd("exp", ICO_DL, "Export", "<button type='button' role='menuitem' data-x='html'>HTML (standalone page)</button><button type='button' role='menuitem' data-x='pdf'>PDF</button><button type='button' role='menuitem' data-x='png'>PNG image</button><hr><button type='button' role='menuitemcheckbox' id='xc-xbud'></button><button type='button' role='menuitemcheckbox' id='xc-xcr'></button>") + "<span hidden><button id='xc-plchip'></button><button id='xc-add'></button><button id='xc-undo'></button><button id='xc-redo'></button><button id='xc-plsave'></button><button id='xc-plopen'></button><button id='xc-save'></button><button id='xc-open'></button><button id='xc-allcr'></button><button id='xc-def'></button><button id='xc-blank'></button><button id='xc-paste'></button><input type='file' id='xc-file' hidden></span></div></div></div>" :
+    "<div class='btns'><button class='btn pri' type='button' id='xc-add'>+ Add channel</button><button class='btn' type='button' id='xc-undo' disabled>Undo</button><button class='btn' type='button' id='xc-redo' disabled>Redo</button><button class='btn xc-plchip' type='button' id='xc-plchip' title='Plans saved in Google Drive'></button>" + (XPM.admin && XPM.admin() ? "<button class='btn xc-shall' type='button' id='xc-shall'></button>" : "") + HIDEBTN + "</div>" +
     "<div class='ase-exp'>" + dd("ai", "✦ AI", "AI helper", "<button type='button' role='menuitem' data-ai='plain'>Download instructions (.html)</button><button type='button' role='menuitem' data-ai='plan'>Instructions + my current plan</button><hr><button type='button' role='menuitem' id='xc-paste'>Paste AI result…</button>") +
     dd("exp", ICO_DL, "Export", "<button type='button' role='menuitem' data-x='html'>HTML (standalone page)</button><button type='button' role='menuitem' data-x='pdf'>PDF</button><button type='button' role='menuitem' data-x='png'>PNG image</button><hr><button type='button' role='menuitemcheckbox' id='xc-xbud'></button><button type='button' role='menuitemcheckbox' id='xc-xcr'></button>") +
     dd("set", ICO_GEAR, "Plan settings", "<button type='button' role='menuitem' id='xc-plsave'>Save plan to Drive</button><button type='button' role='menuitem' id='xc-plopen'>Plans in Drive…</button><hr><button type='button' role='menuitem' id='xc-save'>Download backup (.json)</button><button type='button' role='menuitem' id='xc-open'>Open backup file</button><hr><button type='button' role='menuitem' id='xc-allcr'></button><hr><button type='button' role='menuitem' id='xc-def'>Load sample</button><button type='button' role='menuitem' id='xc-blank'>Start blank</button>") + "</div></div>" +
     "<input type='file' id='xc-file' accept='.json,application/json' hidden>" +
-    "<p class='note' style='margin:0'>Hover a card for its tools. Drag by the grip, or press and hold a card on a phone, to rearrange. Or choose Move on a card, then click where it should go. Exports leave out the + icons, tools and checker.</p></div>" +
-    "<div class='card xc-checker'><div class='xc-chh'><h2>Budget split checker <span class='chip' id='xc-status'></span></h2><div class='btns' id='xc-chbtn'></div></div><div id='xc-issues'></div></div>" +
-    "<div class='xc-sheet' id='xc-sheet'><div class='xc-title' id='xc-title' contenteditable='true' spellcheck='false' data-ph='Title'></div><div class='xc-sub' id='xc-sub' contenteditable='true' spellcheck='false' data-ph='Subtitle (optional)'></div>" +
-    "<div class='xc-wrap' id='xc-wrap'>" + HDR + "<div class='xc-chart' id='xc-chart'></div></div><div class='xc-notes xc-notee'><b>Note</b><textarea id='xc-notein' rows='1' spellcheck='true' placeholder='Optional note, shown above the references in exports'></textarea></div><div class='xc-refs' id='xc-refs'></div></div></div>" +
+    "<p class='note' style='margin:0'>Hover a card for its tools. Drag by the grip, or press and hold a card on a phone, to rearrange. Or choose Move on a card, then click where it should go. Click a dashed tile to see that request. Exports leave out the + icons, tools and checker.</p></div>") +
+    "<div class='card xc-checker'" + (VIEW ? " hidden" : "") + "><div class='xc-chh'><h2>Budget split checker <span class='chip' id='xc-status'></span></h2><div class='btns' id='xc-chbtn'></div></div><div id='xc-issues'></div></div>" +
+    "<div class='xc-sheet' id='xc-sheet'><div class='xc-title' id='xc-title'" + (VIEW ? "" : " contenteditable='true' spellcheck='false' data-ph='Title'") + "></div><div class='xc-sub' id='xc-sub'" + (VIEW ? "" : " contenteditable='true' spellcheck='false' data-ph='Subtitle (optional)'") + "></div>" +
+    "<div class='xc-wrap' id='xc-wrap'>" + HDR + "<div class='xc-chart' id='xc-chart'></div></div>" + (VIEW ? "<div class='xc-notes' hidden><b>Note</b><div id='xc-notev'></div></div>" : "<div class='xc-notes xc-notee'><b>Note</b><textarea id='xc-notein' rows='1' spellcheck='true' placeholder='Optional note, shown above the references in exports'></textarea></div>") + "<div class='xc-refs' id='xc-refs'></div></div></div>" +
+    /* one request: what it is, where it's used, its status in Asset Requests and its output link */
+    "<div class='xc-modal' id='xc-rq' hidden><div class='xc-mbox xc-rqbox' role='dialog' aria-label='Request'></div></div>" +
     "<div class='xc-banner' id='xc-banner' hidden><span id='xc-bt'></span><button class='btn' type='button' id='xc-bc'>Cancel</button></div><div class='xc-toast' id='xc-toast' hidden role='status'></div>" +
     "<div class='xc-modal' id='xc-crmodal' hidden><div class='xc-mbox xc-crbox' role='dialog' aria-label='Creatives and requests'><div class='xc-crh'><div><h2>Creatives &amp; requests · <span id='xc-crt'></span></h2><p class='note' id='xc-crp'></p></div><button type='button' class='xc-ib xc-crclose' data-cr='close' aria-label='Close'>×</button></div>" +
       "<p class='note' style='margin:0'>One row per request. A row with a deliverable is sent to Asset Requests (Purpose: Ad); attach the image or video if it's already done. A row with only an image or video is kept as a creative on this ad, with no request.</p>" +
@@ -867,6 +1043,8 @@
   chart.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b || b.dataset.act === "grip" || b.dataset.act === "color") return;
     var a = b.dataset.act, id = b.dataset.id;
+    if (a === "req") { e.preventDefault(); reqView(id, b.dataset.cid); return; }
+    if (VIEW) return;
     if (a === "add") addKid(id); else if (a === "del") delNode(id); else if (a === "up") shift(id, -1); else if (a === "down") shift(id, 1); else if (a === "move") startPick(id); else if (a === "eye") { e.preventDefault(); openCr(id || b.closest(".xc-media").dataset.id); }
     else if (a === "addf") { var n = IDX.get(id).n; n.fields.push({ k: "Field", v: "" }); commit(); render(); var el = document.querySelector(".xc-card[data-id='" + id + "'] [data-e='v:" + (n.fields.length - 1) + "']"); if (el) el.focus(); }
     else if (a === "rmf") { IDX.get(id).n.fields.splice(+b.dataset.i, 1); commit(); render(); }
@@ -893,7 +1071,7 @@
     var f = e.target.closest && e.target.closest("[data-e],#xc-title,#xc-sub"); if (!f) return;
     e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text").replace(/\s*\n\s*/g, " "));
   });
-  ["title", "sub"].forEach(function (k) {
+  if (!VIEW) ["title", "sub"].forEach(function (k) {
     var el = $("#xc-" + k); el.addEventListener("input", function () { S[k] = el.textContent; touch(); }); el.addEventListener("blur", commit);
     el.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); el.blur(); } });
   });
@@ -973,6 +1151,7 @@
   document.addEventListener("pointercancel", function () { if (RD) { RD.to = RD.from; rdEnd(); } });
   crm.addEventListener("change", function (e) {
     var el = e.target, row = el.closest && el.closest(".xc-crr"); if (!row) return; var i = +row.dataset.i;
+    if (el.dataset.crst != null) { setReqStatus(CR.rows[i].id, el.value, el).then(function (lk) { if (CR && lk) { CR.look[CR.rows[i].id] = lk; crRender(); } }); return; }
     if (el.dataset.k === "type") CR.rows[i].type = el.value;
     if (el.dataset.k === "date") CR.rows[i].date = el.value;
     if (el.dataset.file != null && el.files && el.files[0]) { crSync(); crUpload(i, el.files[0]); el.value = ""; }
@@ -984,7 +1163,7 @@
 
   /* drag: grip with the mouse, press and hold on touch screens */
   chart.addEventListener("pointerdown", function (e) {
-    if (PICK || D || e.button > 0) return;
+    if (VIEW || PICK || D || e.button > 0) return;
     var card = e.target.closest(".xc-card"); if (!card || card.dataset.d === "0") return;
     var grip = !!e.target.closest("[data-act='grip']"); if (!grip && e.target.closest("[data-e],button,input,select,a,.xc-tb")) return;
     var isT = e.pointerType !== "mouse"; LP = { id: card.dataset.id, card: card, x: e.clientX, y: e.clientY, grip: grip || !isT, t: 0 };
@@ -1000,15 +1179,61 @@
   chart.addEventListener("contextmenu", function (e) { if (LP || D) e.preventDefault(); });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { endDrag(false); endPick(); if (!crm.hidden) crm.hidden = true; if (!$("#xc-plans").hidden) $("#xc-plans").hidden = true; return; }
-    var ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)); if (typing || !(e.ctrlKey || e.metaKey)) return;
+    if (e.key === "Escape" && !$("#xc-rq").hidden) $("#xc-rq").hidden = true;
+    var ae = document.activeElement, typing = ae && (ae.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)); if (VIEW || typing || !(e.ctrlKey || e.metaKey)) return;
     if (e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
   });
   addEventListener("pagehide", function () { commit(); });
+
+  /* the request popup */
+  var rqm = $("#xc-rq");
+  rqm.addEventListener("click", function (e) {
+    if (e.target === rqm) { rqm.hidden = true; return; }
+    var b = e.target.closest("[data-rq]"); if (!b || !RQ) return;
+    var a = b.dataset.rq, c = crById(RQ.cid);
+    if (a === "close") rqm.hidden = true;
+    else if (a === "edit") { rqm.hidden = true; openCr(RQ.nid); }
+    else if (a === "saveall") rqSaveAll(b);
+    else if (a === "out" && c) {
+      var v = $("#xc-rqout").value.trim(), cid = RQ.cid;
+      if (v && !/^https?:\/\//i.test(v)) { toast("The output link must start with http:// or https://"); return; }
+      b.disabled = true; b.textContent = "Saving…";
+      arPost({ action: "update", id: cid, fields: { output: v } }).then(function () {
+        LOOK[cid] = Object.assign({}, LOOK[cid] || {}, { output: v });
+        if (v && previewable(v)) OUT[cid] = v; else delete OUT[cid];
+        render(); if (RQ && RQ.cid === cid) rqDraw(c, LOOK[cid], false);
+        toast(v ? "Output saved in Asset Requests" + (OUT[cid] ? " and shown as this asset's picture." : ".") : "Output link removed.");
+      }).catch(function (er) { b.disabled = false; b.textContent = "Save link"; toast("Couldn't save the output: " + er.message); });
+    }
+  });
+  rqm.addEventListener("change", function (e) { if (e.target.id === "xc-rqst" && RQ && !$("#rq-del")) { var c = crById(RQ.cid), cid = RQ.cid; setReqStatus(cid, e.target.value, e.target).then(function () { if (RQ && RQ.cid === cid && c) rqDraw(c, LOOK[cid], false); }); } });
+  /* "Hide budgets" for this screen (exports have their own switch in the Export menu) */
+  function hbLabel() { var b = $("#xc-hbv"); if (!b) return; var forced = VIEW && SHARE.hideBudget; b.textContent = forced ? "Budgets hidden by the admin" : HIDEV ? "Show budgets" : "Hide budgets"; b.disabled = forced; b.setAttribute("aria-pressed", budHidden()); b.classList.toggle("on", budHidden()); }
+  $("#xc-hbv").onclick = function () { HIDEV = !HIDEV; try { localStorage.setItem("xpm_ase_hidev", JSON.stringify(HIDEV)); } catch (x) {} hbLabel(); render(); };
+  hbLabel();
 
   plInit();
 
   /* ---------- start ---------- */
   var saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-  if (saved && saved.root && Array.isArray(saved.root.kids)) adopt(saved); else defaults();
+  if (saved && saved.root && Array.isArray(saved.root.kids) && !VIEW) adopt(saved); else defaults();
+  var VLOADED = !VIEW, VMSG = "";
   fresh();
+  /* view-only: open the structure the admin shares with everyone */
+  function viewLoad() {
+    VMSG = ""; render();
+    plPost({ action: "plan_list" }).then(function (r) {
+      if (r.share) SHARE = r.share; hbLabel();
+      if (!SHARE.id) { VMSG = "No ad structure is shared yet. Ask the admin to share one."; render(); return; }
+      return plPost({ action: "plan_load", id: SHARE.id }).then(function (r2) {
+        var o = JSON.parse(r2.data); if (!o.root || !Array.isArray(o.root.kids)) throw new Error("The shared file isn't an ad structure.");
+        adopt(o); VLOADED = true; H = []; HP = -1; commit(); render(); var nm = $("#xc-shname"); if (nm) nm.textContent = SHARE.name || "";
+        return refreshOut();
+      });
+    }).catch(function (e) { VMSG = "Couldn't load the shared ad structure: " + e.message; render(); });
+  }
+  XPM.ready(function () {
+    if (VIEW === (XPM.can ? XPM.can("ads") : true)) { location.reload(); return; } /* access changed since the page was built */
+    if (VIEW) viewLoad(); else { refreshOut(); followShare(); }
+  });
 })();

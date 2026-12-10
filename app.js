@@ -39,8 +39,10 @@ var CHDEF = [
 var PAL = ["#5b8def","#f2a65a","#5fc4a1"];
 var OBJS = [["all","All objectives"],["awareness","Awareness"],["acquisition","Acquisition"]];
 var OBJC = {awareness:"aw", acquisition:"ac"};
-var CHOBJ = {meta:["ac","aw"], google:["ac"], tiktok:["aw"], pokkt:["ac"]}; /* which objectives each channel's sheet tabs carry (Meta AC + AW, Google AC, TikTok AW, Pokkt AC) */
-/* Area: a blank Area cell in the sheet is Metro Manila. "All areas" adds every area together. */
+var CHOBJ = {meta:["ac","aw"], google:["ac"], tiktok:["aw"], pokkt:["ac"]}; /* used until a channel's first sync; after that the Ads sheet says which objectives have data ("avail") */
+/* Area: the main tab (Meta AC, Google AC, …) is the total of every area. Its "… Regions" tab holds Pampanga, Bataan, Boracay, …
+   and Metro Manila is the total minus those regions (worked out in Ads.gs). "All areas" is the total. A main-tab row with an Area
+   value (Google AC custom targeting) is its own area, never Metro Manila: "World" is part of "All areas", any other name is standalone (x) and isn't. */
 var AREAS = [["all","All areas"],["metro","Metro Manila"],["pampanga","Pampanga"],["bataan","Bataan"],["boracay","Boracay"]];
 var AFCH = ["google","meta"]; /* channels with an AppsFlyer tab (Google AF, Meta AF) */
 
@@ -54,9 +56,9 @@ var T0 = ld("xpm_targets", {}); /* older single list of targets: its registratio
    (xpm_main, xpm_chtargets, xpm_ftargets, xpm_targets) seed the current month the first time this version runs. */
 var TGT = ld("xpm_mtargets", null);
 var theme = ld("xpm_theme", "system");
-var S = Object.assign({metaUrl:"", metaToken:"", range:"last30", cmp:"prev", obj:"all", area:"all", afSel:["google","meta"], fx:0, darkMap:true, rs:"", re:"", cs:"", ce:"", afc:{}}, ld("xpm_prefs", {}));
+var S = Object.assign({metaUrl:"", adsUrl:"", metaToken:"", range:"last30", cmp:"prev", obj:"all", area:"all", afSel:["google","meta"], fx:0, darkMap:true, rs:"", re:"", cs:"", ce:"", afc:{}}, ld("xpm_prefs", {}));
 if (!S.areaV) { S.area = "all"; S.areaV = 2; } /* area filtering is live now: start everyone on the full total */
-if (!AREAS.some(function (a) { return a[0] === S.area; })) S.area = "all"; delete S.aud;
+delete S.aud;
 window.XPM_PREF = function (k) { return S[k]; };
 var SY = ld("xpm_sync", {});
 var AFROWS = ld("xpm_afrows", []);
@@ -72,7 +74,10 @@ if (!TGT) {
 var CS = Object.assign({types:{}, ct:{}, sel:{}, view:{}, custom:[]}, ld("xpm_charts", {}));
 /* the starter "Custom chart" (spend + installs) that older versions added by default is dropped, unless it was renamed or changed */
 CS.custom = (CS.custom || []).filter(function (c) { return !(c.id === "k1" && c.title === "Custom chart" && String(c.sel) === "spend,installs"); });
-function sv() { try { localStorage.setItem("xpm_rows", JSON.stringify(rows)); localStorage.setItem("xpm_access", JSON.stringify(acc)); localStorage.setItem("xpm_mtargets", JSON.stringify(TGT)); localStorage.setItem("xpm_theme", JSON.stringify(theme)); localStorage.setItem("xpm_prefs", JSON.stringify(S)); localStorage.setItem("xpm_sync", JSON.stringify(SY)); localStorage.setItem("xpm_charts", JSON.stringify(CS)); localStorage.setItem("xpm_afrows", JSON.stringify(AFROWS)); } catch (e) {} }
+/* the sign-in fields belong to shell.js (who is signed in, their access, the token): keep whatever it last saved */
+var SHELL_KEYS = ["me", "app", "metaToken", "remember", "lastUser"];
+function prefsOut() { var cur = ld("xpm_prefs", {}), o = Object.assign({}, S); SHELL_KEYS.forEach(function (k) { if (k in cur) o[k] = cur[k]; else delete o[k]; }); S.metaToken = o.metaToken || S.metaToken; return o; }
+function sv() { try { localStorage.setItem("xpm_rows", JSON.stringify(rows)); localStorage.setItem("xpm_access", JSON.stringify(acc)); localStorage.setItem("xpm_mtargets", JSON.stringify(TGT)); localStorage.setItem("xpm_theme", JSON.stringify(theme)); localStorage.setItem("xpm_prefs", JSON.stringify(prefsOut())); localStorage.setItem("xpm_sync", JSON.stringify(SY)); localStorage.setItem("xpm_charts", JSON.stringify(CS)); localStorage.setItem("xpm_afrows", JSON.stringify(AFROWS)); } catch (e) {} }
 
 /* ---------- helpers ---------- */
 function $(s) { return document.querySelector(s); }
@@ -141,8 +146,8 @@ function series(list, s, e, g) {
 function total(aggs) { var t = Z(); aggs.forEach(function (a) { add(t, a); }); return t; }
 
 /* ---------- AppsFlyer (SSOT 7 day) ----------
-   AF rows live in AFROWS: afi installs, afr signup_completed, afb booking_created, afs ride_completed, afv revenue.
-   Activation = booking created. Completed Ride = bookings actually completed. Failed = created minus completed. */
+   AF rows live in AFROWS: afi installs, afr signup_completed, afb booking_created, afs ride_completed, afv revenue, afa total attributions.
+   Activation = booking created (AppsFlyer booking_created). Completed Ride = rides actually completed. Failed = created minus completed. */
 var AFK = ["installs","regs","acts","value","cpi","cpr","cpa","roas","c1","c2","c3","cvr"];
 function afCan(ch) { return ch === "google" || ch === "meta"; }
 function shCan(ch) { return ch === "google" || ch === "meta" || ch === "tiktok" || ch === "pokkt"; }
@@ -296,19 +301,36 @@ function typeOf(d, k) { return (CS.ct[d.id] || {})[k] || BASE[k]; }
 /* ---------- filters ----------
    Every figure (spend and conversions alike) is summed from the same filtered rows, so cost per X always divides the spend and
    the conversions of exactly the selected dates, area and objective. */
-function areaOk(r) { return S.area === "all" || (r.a || "metro") === S.area; }
-function objFor(c) { var k = OBJC[S.obj], l = CHOBJ[c]; return k && l && l.indexOf(k) > -1 ? k : ""; } /* "" = every objective */
-function objOk(r, k) { return !k || !r.o || r.o === k; }
-function afSel() { var l = (S.afSel || []).filter(function (c) { return AFCH.indexOf(c) > -1; }); return l.length ? l : AFCH.slice(); }
-function chRows(c) { var k = objFor(c); return rows.filter(function (r) { return r.c === c && areaOk(r) && objOk(r, k); }); }
-/* AppsFlyer page: AppsFlyer conversions of the chosen channels, plus those channels' spend, impressions and clicks */
-function afList() {
-  var sel = afSel(), out = [];
-  AFROWS.forEach(function (r) { if (sel.indexOf(r.c) > -1 && areaOk(r)) out.push({c:"appsflyer", d:r.d, installs:r.afi || 0, regs:r.afr || 0, acts:r.afb || 0, afb:r.afb || 0, afs:r.afs || 0, value:r.afv || 0}); });
-  rows.forEach(function (r) { if (sel.indexOf(r.c) > -1 && areaOk(r)) out.push({c:"appsflyer", d:r.d, spend:r.spend || 0, impressions:r.impressions || 0, clicks:r.clicks || 0}); });
+/* What the Ads sheet says has data for a channel (its own feed plus its AppsFlyer feed). Before the first sync, the defaults above. */
+function avl(c) {
+  var l = c === "appsflyer" ? afSel() : [c], o = {}, a = {}, any = 0, lab = {};
+  l.forEach(function (ch) { [ch, ch + "_af"].forEach(function (k) { var v = SY[k] && SY[k].avail; if (!v) return; any = 1; v.objs.forEach(function (x) { o[x] = 1; }); v.areas.forEach(function (x) { a[x] = 1; }); var L = SY[k].areas || {}; Object.keys(L).forEach(function (x) { lab[x] = L[x]; }); }); });
+  if (!any) { (CHOBJ[c] || ["ac", "aw"]).forEach(function (x) { o[x] = 1; }); AREAS.forEach(function (x) { if (x[0] !== "all") a[x[0]] = 1; }); }
+  return {objs: o, areas: a, lab: lab, synced: any};
+}
+/* Area choices: the four standard areas plus any new area the sheet sends (a custom-targeting area, a new region). Areas without data are greyed. */
+function areaOpts(c) {
+  var v = avl(c), out = AREAS.map(function (x) { return x[0] === "all" || v.areas[x[0]] ? x : [x[0], x[1], 1]; });
+  Object.keys(v.lab).concat(Object.keys(v.areas)).forEach(function (k) { if (!out.some(function (x) { return x[0] === k; })) out.push(v.areas[k] ? [k, v.lab[k] || k] : [k, v.lab[k] || k, 1]); });
   return out;
 }
-function chList() { var c = CHN(); if (c === "appsflyer") return afList(); return chRows(c).concat(AFROWS.filter(function (r) { return r.c === c && areaOk(r); })); }
+function areaLab(k) { var l = (AREAS.filter(function (x) { return x[0] === k; })[0] || [])[1]; Object.keys(SY).forEach(function (q) { if (!l && SY[q] && SY[q].areas && SY[q].areas[k]) l = SY[q].areas[k]; }); return l || k; }
+function objOpts(c) { var v = avl(c); return OBJS.map(function (o) { return o[0] === "all" || v.objs[OBJC[o[0]]] ? o : [o[0], o[1], 1]; }); }
+/* the area actually used on a page: a chosen area with no data on this channel falls back to All areas */
+function areaFor(c) { return S.area === "all" || (c && !avl(c).areas[S.area]) ? "all" : S.area; }
+function areaOk(r, a) { a = a || S.area; return a === "all" ? !r.x : (r.a || "metro") === a; } /* All areas = the total; standalone areas (x) only when picked */
+function objFor(c) { var k = OBJC[S.obj]; return k && avl(c).objs[k] ? k : ""; } /* "" = every objective */
+function objOk(r, k) { return !k || !r.o || r.o === k; }
+function afSel() { var l = (S.afSel || []).filter(function (c) { return AFCH.indexOf(c) > -1; }); return l.length ? l : AFCH.slice(); }
+function chRows(c) { var k = objFor(c), a = areaFor(c); return rows.filter(function (r) { return r.c === c && areaOk(r, a) && objOk(r, k); }); }
+/* AppsFlyer page: AppsFlyer conversions of the chosen channels, plus those channels' spend, impressions and clicks */
+function afList() {
+  var sel = afSel(), out = [], a = areaFor("appsflyer");
+  AFROWS.forEach(function (r) { if (sel.indexOf(r.c) > -1 && areaOk(r, a)) out.push({c:"appsflyer", d:r.d, installs:r.afi || 0, regs:r.afr || 0, acts:r.afb || 0, afb:r.afb || 0, afs:r.afs || 0, value:r.afv || 0}); });
+  rows.forEach(function (r) { if (sel.indexOf(r.c) > -1 && areaOk(r, a)) out.push({c:"appsflyer", d:r.d, spend:r.spend || 0, impressions:r.impressions || 0, clicks:r.clicks || 0}); });
+  return out;
+}
+function chList() { var c = CHN(); if (c === "appsflyer") return afList(); var k = objFor(c), a = areaFor(c); return chRows(c).concat(AFROWS.filter(function (r) { return r.c === c && areaOk(r, a) && objOk(r, k); })); }
 function curLv(d) { var v = CS.view[d.id] || "auto"; if (v !== "auto") return v; var R = rng(chList()); return gran(R[0], R[1]); }
 function drillHtml(d) {
   var v = CS.view[d.id] || "auto", lv = curLv(d), i = LV.indexOf(lv);
@@ -446,14 +468,14 @@ function chartForm(id) {
 /* ---------- dropdown ---------- */
 function dd(id, opts, val) {
   var c = opts.filter(function (o) { return o[0] === val; })[0] || opts[0];
-  return "<div class='dd' id='" + id + "' data-val='" + c[0] + "'><button type='button' class='ddb'><span>" + c[1] + "</span><i>▾</i></button><div class='ddl'>" + opts.map(function (o) { return "<button type='button' class='ddo" + (o[0] === c[0] ? " on" : "") + "' data-v='" + o[0] + "'>" + o[1] + "</button>"; }).join("") + "</div></div>";
+  return "<div class='dd' id='" + id + "' data-val='" + c[0] + "'><button type='button' class='ddb'><span>" + c[1] + "</span><i>▾</i></button><div class='ddl'>" + opts.map(function (o) { return "<button type='button' class='ddo" + (o[0] === c[0] ? " on" : "") + "' data-v='" + o[0] + "'" + (o[2] ? " disabled title='No data in the sheet for this yet'" : "") + ">" + o[1] + (o[2] ? "<small>No data</small>" : "") + "</button>"; }).join("") + "</div></div>";
 }
 document.addEventListener("click", function (e) {
   if (e.target.closest(".dd.ck .ddl")) return; /* ticking boxes in a checklist dropdown keeps it open */
   var b = e.target.closest(".ddb"), o = e.target.closest(".ddo");
   document.querySelectorAll(".dd.open").forEach(function (d) { if (!b || d !== b.parentNode) d.classList.remove("open"); });
   if (b) { b.parentNode.classList.toggle("open"); return; }
-  if (!o) return;
+  if (!o || o.disabled) return;
   var d = o.closest(".dd"), v = o.dataset.v;
   d.dataset.val = v; d.querySelector(".ddb span").textContent = o.textContent;
   d.querySelectorAll(".ddo").forEach(function (x) { x.classList.toggle("on", x === o); }); d.classList.remove("open");
@@ -490,7 +512,9 @@ function nav() { XPM.nav(); }
 /* ---------- pages ---------- */
 function tools(ch) {
   var all = ch == null, can = all || shCan(ch) || ch === "appsflyer";
-  return "<div class='btns'><button class='btn pri' data-a='refresh' data-ch='" + (all ? "all" : ch) + "'" + (can ? "" : " disabled title='Not connected yet'") + ">" + (all ? "Refresh all" : "Refresh") + "</button><button class='btn' data-a='csv'>Export CSV</button></div>";
+  var imp = (ch === "meta" || ch === "google" || ch === "appsflyer") && XPM.canImport(); /* Meta Ads CSV and AppsFlyer CSV import into the Ads sheet (hidden when the admin locks imports) */
+  return "<div class='btns'><button class='btn pri' data-a='refresh' data-ch='" + (all ? "all" : ch) + "'" + (can ? "" : " disabled title='Not connected yet'") + ">" + (all ? "Refresh all" : "Refresh") + "</button>" +
+    (imp ? "<label class='btn dx-file'>Import CSV<input type='file' id='adsimp' accept='.csv,text/csv'></label>" : "") + "<button class='btn' data-a='csv'>Export CSV</button></div>";
 }
 function syncAll() { return Promise.all(["meta", "google", "tiktok", "pokkt"].map(function (c) { return sync(c); })); }
 function busy(b, txt, fn) {
@@ -499,22 +523,15 @@ function busy(b, txt, fn) {
 }
 
 /* ---------- Home ---------- */
-var GREET = {
-  morning: ["Good morning. Coffee first, CPIs second.", "Morning! The ads kept working while you slept.", "Good morning. Fresh day, fresh data.", "Rise and optimise."],
-  afternoon: ["Good afternoon. How's the pacing holding up?", "Afternoon check-in: the numbers are waiting.", "Good afternoon. Merienda and metrics?", "Good afternoon. Halfway through the day, keep that CPR low."],
-  evening: ["Good evening. Let's see how today landed.", "Evening. The day's numbers are settling in.", "Good evening. One last look before you log off?", "Good evening. Time to see what the ads got up to."],
-  night: ["Burning the midnight oil?", "Still up? So are the campaigns.", "Late night, low CPMs?", "Quiet hours. The dashboards never sleep."]
-};
-function greet() { /* one line per part of the day, kept the same until the part of the day changes */
-  var hr = new Date().getHours(), k = hr < 5 ? "night" : hr < 12 ? "morning" : hr < 18 ? "afternoon" : hr < 22 ? "evening" : "night", l = GREET[k], n = 0;
-  (TODAY + k).split("").forEach(function (c) { n = (n * 31 + c.charCodeAt(0)) % 9973; });
-  return l[n % l.length];
+function greet() { /* a plain greeting by time of day, with the person's first name when they have one */
+  var hr = new Date().getHours(), m = XPM.me && XPM.me(), nm = m && !m.admin ? String(m.name || "").trim().split(/\s+/)[0] : "";
+  return (hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening") + (nm ? ", " + nm : "");
 }
 function budgetOf(c) { var b = chT(c).budget; return has(b) && +b > 0 ? +b : 0; }
 function home() {
-  var l = mtd(rows), tot = 0, tb = 0, mx = 0, exp = DAY / DIM;
+  var l = mtd(rows.filter(function (r) { return !r.x; })), tot = 0, tb = 0, mx = 0, exp = DAY / DIM;
   var by = MXCH.map(function (c) { var sp = 0; l.forEach(function (r) { if (r.c === c) sp += r.spend || 0; }); var b = budgetOf(c); tot += sp; tb += b; mx = Math.max(mx, sp); return {c: c, s: sp, b: b}; });
-  var h = "<div class='top'><div><h1 class='greet'>" + esc(greet()) + "</h1><p class='sub'>" + now.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric"}) + " · day " + DAY + " of " + DIM + " this month</p></div>" + tools() + "</div>";
+  var h = "<div class='top'><div><h1 class='greet'>" + esc(greet()) + "</h1><p class='sub'>" + now.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric"}) + "</p></div>" + tools() + "</div>";
   h += "<div class='card'><h2>Spend vs budget by channel<span class='mu'>" + now.toLocaleString("en-US", {month:"long"}) + ", month to date</span></h2>";
   h += "<div class='hsum'><div><span>Spent</span><b>" + fm("p0", tot) + "</b></div><div><span>Budget</span><b>" + (tb ? fm("p0", tb) : "Not set") + "</b></div><div><span>Used</span><b>" + (tb ? (tot / tb * 100).toFixed(1) + "%" : "—") + "</b></div><div><span>Expected by today</span><b>" + (tb ? fm("p0", tb * exp) : "—") + "</b></div></div>";
   h += by.map(function (x) {
@@ -531,7 +548,7 @@ var PEN = "<svg viewBox='0 0 24 24' width='13' height='13' fill='none' stroke='c
 var GEAR_S = "<svg viewBox='0 0 24 24' width='13' height='13' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='3'/><path d='M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1'/></svg>";
 /* a month's figures: days elapsed so far (all of them for a past month, none for a future one) */
 function mInfo(ym) { var a = ym.split("-"), dim = new Date(+a[0], +a[1], 0).getDate(); return {ym: ym, dim: dim, day: ym === YM ? DAY : ym < YM ? dim : 0}; }
-function monRows(ym) { return rows.filter(function (r) { return r.d.slice(0, 7) === ym; }); }
+function monRows(ym) { return rows.filter(function (r) { return r.d.slice(0, 7) === ym && !r.x; }); } /* totals only: standalone areas are already inside them */
 function monBy(c, ym) { var t = Z(); monRows(ym).forEach(function (r) { if (!c || r.c === c) add(t, r); }); return t; }
 function paceIn(v, mi) { return mi.day ? v / mi.day * mi.dim : null; }
 function krVal(k, a) { return k === "budget" ? a.spend : MT[k].f(a); }
@@ -649,11 +666,11 @@ var SEP = " \u00a0·\u00a0 ";
 function stamp(ms) { return new Date(ms).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}).replace(/[\s\u202f]+(AM|PM)/i, "$1"); }
 function dayLab(s) { return s ? new Date(pd(s)).toLocaleDateString("en-US", {month:"short", day:"numeric", year:"numeric", timeZone:"UTC"}) : "—"; }
 function maxDay(l) { var m = ""; l.forEach(function (r) { if (r.d > m) m = r.d; }); return m; }
-function afText(ch) { if (!afCan(ch) || !S.metaUrl) return ""; var s = sy(ch + "_af"); return s.err ? SEP + "AppsFlyer: " + s.err : s.at ? SEP + "AppsFlyer: " + dayLab(s.last || maxDay(AFROWS.filter(function (r) { return r.c === ch; }))) : ""; }
+function afText(ch) { if (!afCan(ch) || !S.adsUrl) return ""; var s = sy(ch + "_af"); return s.err ? SEP + "AppsFlyer: " + s.err : s.at ? SEP + "AppsFlyer: " + dayLab(s.last || maxDay(AFROWS.filter(function (r) { return r.c === ch; }))) : ""; }
 function syText(ch) { return syBase(ch) + afText(ch); }
 function syBase(ch) {
   ch = ch || "meta"; var st = sy(ch);
-  if (!S.metaUrl) return "Not connected. Add the Apps Script web app URL in Integrations to pull the Google Sheet.";
+  if (!S.adsUrl) return "Not connected. Add the Ads web app URL (Ads.gs) in Integrations to pull the Ads sheet.";
   if (st.err) return st.err;
   return st.at ? "Last refresh: " + stamp(st.at) + SEP + "Latest available data: " + dayLab(st.last || maxDay(rows.filter(function (r) { return r.c === ch; }))) : "Connected. Press Refresh to load data.";
 }
@@ -671,16 +688,15 @@ function chan(id) {
   h += "<div class='tabs'>" + [["acct","Performance"],["raw","Raw"]].map(function (t) { return "<button data-t='" + t[0] + "' class='" + (tab === t[0] ? "on" : "") + "'>" + t[1] + "</button>"; }).join("") + "</div>";
   h += "<div class='filters'><div class='f'><span>Date range</span>" + dd("fRange", RANGES, S.range) + "<div class='dates' id='rc'" + (S.range === "custom" ? "" : " hidden") + "><input type='date' data-f='rs' value='" + (S.rs || "") + "' aria-label='Range start'><input type='date' data-f='re' value='" + (S.re || "") + "' aria-label='Range end'></div></div>";
   h += "<div class='fx' data-only='acct'" + (tab === "acct" ? "" : " hidden") + "><div class='f'><span>Compare to</span>" + dd("fCmp", CMPS, S.cmp) + "<div class='dates' id='cc'" + (S.cmp === "custom" ? "" : " hidden") + "><input type='date' data-f='cs' value='" + (S.cs || "") + "' aria-label='Comparison start'><input type='date' data-f='ce' value='" + (S.ce || "") + "' aria-label='Comparison end'></div></div>";
-  h += "</div><div class='f'><span>Area</span>" + dd("fArea", AREAS, S.area) + "</div>";
+  h += "</div><div class='f'><span>Area</span>" + dd("fArea", areaOpts(id), areaFor(id)) + "</div>";
   if (afp) h += "<div class='f'><span>Channels</span>" + afckHtml() + "</div>";
   else {
-    var ol = CHOBJ[id] || [], ob = OBJS.filter(function (o) { return o[0] === "all" || ol.indexOf(OBJC[o[0]]) > -1; });
-    h += "<div class='f'><span>Objective</span>" + dd("fObj", ob, objFor(id) ? S.obj : "all") + "</div>";
+    h += "<div class='f'><span>Objective</span>" + dd("fObj", objOpts(id), objFor(id) ? S.obj : "all") + "</div>";
     h += "<div class='fx' data-only='acct'" + (tab === "acct" ? "" : " hidden") + "><div class='f'><span>Targets</span>" + swBtn("data-vt='1'", S.vt ? "on" : "off") + "</div><div class='f'><span>AppsFlyer data</span>" + afBtn(id) + "</div></div>";
   }
   h += "</div>";
   h += "<p class='rnote' id='note'></p>";
-  h += "<div data-p='acct'" + (tab === "acct" ? "" : " hidden") + "><div id='cards' class='grid g5'></div><div class='charts' id='charts'>" + chartsHtml() + "</div><p class='note'>" + (afp ? "Spend, impressions and clicks come from the chosen channels' own sheets; installs, registrations, activations (bookings created) and completed rides come from their AppsFlyer tabs. AppsFlyer isn't split by objective, so every objective is included. " : "Reach is added up across days, so frequency is an estimate on ranges longer than one day. ") + "Area: a blank Area cell in the sheet counts as Metro Manila, and All areas adds every area together." + (id === "tiktok" ? " TikTok totals combine app and SKAN: the Android figure is app events and the iOS figure is SKAN." : "") + "</p></div>";
+  h += "<div data-p='acct'" + (tab === "acct" ? "" : " hidden") + "><div id='cards' class='grid g5'></div><div class='charts' id='charts'>" + chartsHtml() + "</div><p class='note'>" + (afp ? "Spend, impressions and clicks come from the chosen channels' own sheets; installs, registrations, activations (bookings created) and completed rides come from their AppsFlyer tabs. " : "Reach is added up across days, so frequency is an estimate on ranges longer than one day. ") + "Area: All areas is the channel's total. Pampanga, Bataan and Boracay come from the Regions tabs, and Metro Manila is the total minus those regions. An area set straight in the main tab (custom targeting) is its own choice, never Metro Manila: World counts in All areas, any other name only shows when picked. Greyed choices have no data in the sheet yet." + (id === "tiktok" ? " TikTok totals combine app and SKAN: the Android figure is app events and the iOS figure is SKAN." : "") + "</p></div>";
   h += "<div data-p='raw'" + (tab === "raw" ? "" : " hidden") + "><div class='card' id='raw'></div></div>";
   h += "<p class='note chnote'>AppsFlyer uses classic attribution.</p>";
   return h;
@@ -700,7 +716,7 @@ function note() {
   n.textContent = fr(R[0], R[1]) + (C ? " vs " + fr(C[0], C[1]) : "");
   var cc = route.slice(3), ao = S.afc[cc] || {};
   if (afCan(cc) && Object.keys(ao).some(function (k) { return ao[k]; }) && !AFROWS.some(function (r) { return r.c === cc; })) n.textContent += " · No AppsFlyer rows yet. Press Refresh.";
-  if (objFor(cc) && cc !== "appsflyer" && S.afc[cc] && Object.keys(S.afc[cc]).some(function (k) { return S.afc[cc][k]; })) n.textContent += " · AppsFlyer figures aren't split by objective.";
+  if (S.area !== "all" && areaFor(cc) === "all") n.textContent += " · No " + areaLab(S.area) + " data here, showing All areas.";
   if (cc === "pokkt") n.textContent += fxRate() ? " · Pokkt is in USD, shown in pesos at ₱" + fxRate().toFixed(2) + " per $1." : " · USD to PHP rate unavailable. Press Refresh, or check the FX tab in the sheet.";
 }
 function paint() { if (route.indexOf("ch-") !== 0) return; dirty = {acct: 1, raw: 1}; note(); paintTab(); }
@@ -749,22 +765,115 @@ function drawRaw() {
   on("[data-sk]", function (x) { x.onclick = function () { var k = x.dataset.sk; if (sk === k) sd = -sd; else { sk = k; sd = k === "d" ? 1 : -1; } drawRaw(); }; });
 }
 
+/* ---------- Settings: accounts (Code.gs account_ actions) ---------- */
+var USERS = null, USERR = "", AREAS3 = [["cal", "Content Calendar"], ["ads", "Ad Structure"], ["assets", "Asset Requests"]];
+function acPost(body) {
+  body.token = XPM.token();
+  return fetch(XPM.url(), { method: "POST", body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) throw new Error(j && j.error === "Unknown action" ? "Redeploy Code.gs as a new version first" : (j && j.error) || "The script returned an error");
+    return j;
+  });
+}
+function accChip(v) { return "<span class='acc " + (v === "edit" ? "ed" : "vw") + "'>" + (v === "edit" ? "Edit" : "View") + "</span>"; }
+function usersHTML() {
+  if (USERR) return "<p class='dx-err' style='margin:0'>" + esc(USERR) + "</p>";
+  if (!USERS) return "<p class='note' style='margin:0'>Loading users…</p>";
+  if (!USERS.length) return "<div class='empty' style='padding:18px'>No users yet. Add your colleagues so they can sign in with their own username and password.</div>";
+  return "<div class='wrap'><table class='ut'><tr><th>User</th>" + AREAS3.map(function (a) { return "<th>" + a[1] + "</th>"; }).join("") + "<th></th></tr>" + USERS.map(function (u) {
+    return "<tr><td><b>" + esc(u.name || u.u) + "</b><small>" + esc(u.u) + "</small></td>" + AREAS3.map(function (a) { return "<td>" + accChip(u[a[0]]) + "</td>"; }).join("") +
+      "<td class='n'><button type='button' class='btn' data-ue='" + esc(u.u) + "'>Edit</button></td></tr>";
+  }).join("") + "</table></div>";
+}
+function loadUsers() {
+  USERR = ""; return acPost({ action: "user_list" }).then(function (j) { USERS = j.users || []; if (j.app) XPM.setApp(j.app); }).catch(function (e) { USERR = "Couldn't load users (" + e.message + ")."; })
+    .then(function () { var b = $("#usr"); if (b) { b.innerHTML = usersHTML(); wireUsers(); } });
+}
+function wireUsers() { on("[data-ue]", function (b) { b.onclick = function () { var u = (USERS || []).filter(function (x) { return x.u === b.dataset.ue; })[0]; if (u) userForm(u); }; }); }
+/* add or edit a user: username (fixed once made), name, password (required for a new user, optional to reset), Edit / View per tool */
+function userForm(u) {
+  var isNew = !u, v = u || { u: "", name: "", cal: "view", ads: "view", assets: "view" }, md = $("#modal");
+  md.innerHTML = "<div class='modal' id='uw'><form id='uf' autocomplete='off'><h2>" + (isNew ? "Add user" : "Edit " + esc(v.name || v.u)) + "</h2>" +
+    "<div class='two'><label>Username<input type='text' id='uu' value='" + esc(v.u) + "'" + (isNew ? "" : " disabled") + " autocapitalize='off' spellcheck='false' placeholder='e.g. maria.santos'></label>" +
+    "<label>Name<input type='text' id='un' value='" + esc(v.name) + "' placeholder='Shown in the menu'></label></div>" +
+    "<label>" + (isNew ? "Password" : "New password <span class='note' style='font-weight:500'>(leave blank to keep the current one)</span>") + "<span class='pw'><input type='password' id='upw' autocomplete='new-password' placeholder='At least 8 characters'><button type='button' id='ups'>Show</button></span></label>" +
+    "<fieldset class='ua'><legend>Access</legend>" + AREAS3.map(function (a) {
+      return "<div class='uar'><span>" + a[1] + "</span><div class='seg' role='radiogroup'>" + [["view", "View"], ["edit", "Edit"]].map(function (o) { return "<button type='button' data-ua='" + a[0] + "' data-v='" + o[0] + "' class='" + (v[a[0]] === o[0] ? "on" : "") + "' role='radio' aria-checked='" + (v[a[0]] === o[0]) + "'>" + o[1] + "</button>"; }).join("") + "</div></div>";
+    }).join("") + "<p class='note' style='margin:2px 0 0'>View can look but not change anything. Data pages and ad channels are open to everyone; CSV import follows the switch in Settings.</p></fieldset>" +
+    "<p class='dx-err' id='ue' style='margin:0;min-height:1em'></p>" +
+    "<div class='btns'><button class='btn pri' type='submit'>" + (isNew ? "Add user" : "Save") + "</button><button class='btn' type='button' id='ux'>Cancel</button>" + (isNew ? "" : "<button class='btn dang' type='button' id='ud' style='margin-left:auto'>Delete user</button>") + "</div></form></div>";
+  var acc = { cal: v.cal, ads: v.ads, assets: v.assets };
+  function close() { md.innerHTML = ""; }
+  $("#ux").onclick = close; $("#uw").onclick = function (e) { if (e.target.id === "uw") close(); };
+  $("#ups").onclick = function () { var t = $("#upw"), sh = t.type === "password"; t.type = sh ? "text" : "password"; this.textContent = sh ? "Hide" : "Show"; };
+  md.querySelectorAll("[data-ua]").forEach(function (b) { b.onclick = function () { acc[b.dataset.ua] = b.dataset.v; md.querySelectorAll("[data-ua='" + b.dataset.ua + "']").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); }; });
+  if ($("#ud")) $("#ud").onclick = function () {
+    if (!confirm("Delete " + (v.name || v.u) + "? They won't be able to sign in any more. This can't be undone.")) return;
+    var b = this; b.disabled = true; b.textContent = "Deleting…";
+    acPost({ action: "user_delete", u: v.u }).then(function () { USERS = USERS.filter(function (x) { return x.u !== v.u; }); close(); var el = $("#usr"); if (el) { el.innerHTML = usersHTML(); wireUsers(); } })
+      .catch(function (e) { $("#ue").textContent = e.message; b.disabled = false; b.textContent = "Delete user"; });
+  };
+  $("#uf").onsubmit = function (e) {
+    e.preventDefault();
+    var x = { u: $("#uu").value.trim(), name: $("#un").value.trim(), password: $("#upw").value, cal: acc.cal, ads: acc.ads, assets: acc.assets }, er = $("#ue");
+    if (!/^[a-z0-9._-]{3,40}$/i.test(x.u)) { er.textContent = "Usernames are 3 to 40 letters, numbers, dots, dashes or underscores."; return; }
+    if ((isNew || x.password) && x.password.length < 8) { er.textContent = "Passwords need at least 8 characters."; return; }
+    if (!x.password) delete x.password;
+    var b = this.querySelector("[type=submit]"); b.disabled = true; b.textContent = "Saving…"; er.textContent = "";
+    acPost({ action: "user_save", user: x, isNew: isNew }).then(function (j) {
+      USERS = (USERS || []).filter(function (y) { return y.u.toLowerCase() !== j.user.u.toLowerCase(); }).concat([j.user]).sort(function (a, c) { return a.u.localeCompare(c.u); });
+      close(); var el = $("#usr"); if (el) { el.innerHTML = usersHTML(); wireUsers(); }
+    }).catch(function (e2) { er.textContent = e2.message; b.disabled = false; b.textContent = isNew ? "Add user" : "Save"; });
+  };
+  (isNew ? $("#uu") : $("#un")).focus();
+}
+/* a person's own password (not the admin, whose password lives in the scripts) */
+function pwCard() {
+  var m = XPM.me() || {};
+  return "<div class='card'><h2>Your account<span class='mu'>" + esc(m.u || "") + "</span></h2><div class='uacc'>" + AREAS3.map(function (a) { return "<span>" + a[1] + " " + accChip(m[a[0]]) + "</span>"; }).join("") + "</div>" +
+    "<form id='pwf' class='pwf' autocomplete='on'><input type='text' name='username' value='" + esc(m.u || "") + "' autocomplete='username' hidden>" +
+    "<label>Current password<input type='password' id='pw0' autocomplete='current-password'></label><label>New password<input type='password' id='pw1' autocomplete='new-password' placeholder='At least 8 characters'></label><label>Repeat new password<input type='password' id='pw2' autocomplete='new-password'></label>" +
+    "<div class='btns'><button class='btn pri' type='submit'>Change password</button><span class='note' id='pwm'></span></div></form></div>";
+}
+function wirePw() {
+  var f = $("#pwf"); if (!f) return;
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var o = $("#pw0").value, n = $("#pw1").value, n2 = $("#pw2").value, m = $("#pwm"), b = f.querySelector("[type=submit]");
+    m.style.color = "var(--red)";
+    if (n.length < 8) { m.textContent = "Use at least 8 characters."; return; }
+    if (n !== n2) { m.textContent = "The new passwords don't match."; return; }
+    b.disabled = true; b.textContent = "Saving…"; m.textContent = "";
+    acPost({ action: "password_change", old: o, password: n }).then(function () {
+      var u = (XPM.me() || {}).u || ""; XPM.setToken(u.toLowerCase() + ":" + n); /* this device stays signed in with the new password */
+      f.reset(); m.style.color = "var(--good)"; m.textContent = "Password changed. Use it next time you sign in.";
+    }).catch(function (e2) { m.textContent = e2.message; }).then(function () { b.disabled = false; b.textContent = "Change password"; });
+  };
+}
+function importCard() {
+  var lockd = XPM.app().importLock;
+  return "<div class='card'><h2>Data imports</h2><div class='sel'><span>Let users import CSV files<span class='note' style='display:block'>Off locks Import CSV on Acquisition, Request Fulfilment, Demand Heatmap and the ad channels to the admin.</span></span>" + swBtn("data-ilock='1'", lockd ? "off" : "on") + "</div></div>";
+}
+
 /* Settings */
 function settings() {
-  var h = "<div class='top'><div><h1>Settings</h1><p class='sub'>Saved automatically in this browser.</p></div><div class='btns'><button class='btn pri' data-a='syncall'>Sync all</button></div></div>";
+  var adm = XPM.admin();
+  var h = "<div class='top'><div><h1>Settings</h1><p class='sub'>" + (adm ? "Users and app-wide switches are saved in the Google Sheet; appearance is saved in this browser." : "Appearance is saved in this browser.") + "</p></div><div class='btns'><button class='btn pri' data-a='syncall'>Sync all</button></div></div>";
+  if (adm) h += "<div class='card'><h2>Users<span class='mu'>colleagues who sign in with their own password</span></h2><div id='usr'>" + usersHTML() + "</div><div class='btns' style='margin-top:12px'><button class='btn pri' type='button' id='uadd'>Add user</button></div></div>" + importCard();
+  else h += pwCard();
   h += "<div class='card'><h2>Appearance</h2><div class='tabs' style='margin:0'>" + [["system","System"],["light","Light"],["dark","Dark"]].map(function (t) { return "<button data-th='" + t[0] + "' class='" + (theme === t[0] ? "on" : "") + "'>" + t[1] + "</button>"; }).join("") + "</div><div class='sel' style='margin-top:14px'><span>Dark map in Demand Heatmap<span class='note' style='display:block'>Keeps the heatmap map dark in any theme. Off follows the theme above.</span></span>" + swBtn("data-dm='1'", S.darkMap === false ? "off" : "on") + "</div></div>";
   h += "<div class='card'><h2>Tool access</h2><p class='note' style='margin-top:-6px'>Marks each tool as ready or waiting on the Targets page. Tap to switch.</p><div class='btns'>" + CH.concat(DT, [["webengage","WebEngage"]]).map(function (c) { return "<button class='chip " + (acc[c[0]] ? "good" : "") + "' data-acc='" + c[0] + "'>" + c[1] + ": " + (acc[c[0]] ? "ready" : "waiting") + "</button>"; }).join("") + "</div></div>";
   return h;
 }
 function lamp(c, t) { return "<span class='lamp " + c + "'><i></i>" + t + "</span>"; }
 function afAllText() {
-  if (!S.metaUrl) return "Not connected. Add the Apps Script web app URL above.";
+  if (!S.adsUrl) return "Not connected. Add the Ads web app URL above.";
   return ["google", "meta"].map(function (c) { var q = sy(c + "_af"); return NAME[c] + ": " + (q.err ? q.err : q.at ? q.n + " days, synced " + new Date(q.at).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}) : "not synced yet"); }).join(" · ");
 }
 function afSy() { var a = $("#sy-appsflyer"); if (a) { a.textContent = afAllText(); var c = a.closest(".sync"); if (c) c.classList.toggle("err", !!(sy("google_af").err || sy("meta_af").err)); } }
 function integrations() {
+  if (!XPM.admin()) return "<div class='top'><div><h1>Integrations</h1></div></div><div class='card'><p class='note' style='margin:0'>Only the admin can see and change the connections.</p></div>";
   var h = "<div class='top'><div><h1>Integrations</h1><p class='sub'>Where the data comes from. Google Sheets today, direct APIs later.</p></div></div>";
-  h += "<h2 class='gt'>Google Sheets</h2><div class='card'><h2>Connection<span class='mu'>one web app for every sheet</span></h2><div class='cf'><label>Apps Script web app URL<input type='text' data-s='metaUrl' value='" + (S.metaUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label><label>Asset Requests web app URL (AssetRequests.gs)<input type='text' data-s='assetUrl' value='" + (S.assetUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label></div><div class='btns'><button class='chip " + (S.autoSync !== false ? "good" : "") + "' data-auto='1'>Sync when the app opens: " + (S.autoSync !== false ? "on" : "off") + "</button></div></div>";
+  h += "<h2 class='gt'>Google Sheets</h2><div class='card'><h2>Connection<span class='mu'>one web app per sheet</span></h2><div class='cf'><label>Main web app URL (Code.gs: calendar, events, heatmap, AMP requests)<input type='text' data-s='metaUrl' value='" + (S.metaUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label><label>Ads web app URL (Ads.gs: ad channels and AppsFlyer)<input type='text' data-s='adsUrl' value='" + (S.adsUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label><label>Asset Requests web app URL (AssetRequests.gs)<input type='text' data-s='assetUrl' value='" + (S.assetUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label></div><div class='btns'><button class='chip " + (S.autoSync !== false ? "good" : "") + "' data-auto='1'>Sync when the app opens: " + (S.autoSync !== false ? "on" : "off") + "</button></div></div>";
   h += "<h2 class='gt'>Channels</h2>";
   [["google", "Google Ads", "green", "Automatic via Script"], ["meta", "Meta Ads", "orange", "Manual Update"], ["tiktok", "TikTok Ads", "orange", "Manual Update"], ["pokkt", "Pokkt", "orange", "Manual Update"]].forEach(function (c) {
     h += "<div class='card sync" + (sy(c[0]).err ? " err" : "") + "'><div><b>" + c[1] + "</b>" + lamp(c[2], c[3]) + "<p class='note' style='margin:2px 0' id='sy-" + c[0] + "'>" + syText(c[0]) + "</p></div><button class='btn pri' data-a='sync' data-ch='" + c[0] + "'>Sync now</button></div>";
@@ -774,16 +883,144 @@ function integrations() {
   CH.filter(function (c) { return !shCan(c[0]); }).forEach(function (c) {
     h += "<div class='card sync off'><div><b>" + c[1] + "</b>" + lamp("gray", "Not Connected") + "</div></div>";
   });
-  h += "<h2 class='gt'>Advanced</h2><div class='card sync'><div><b>Access backend Google Sheet</b><p class='note' style='margin:2px 0'>Opens the sheet the app reads from.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing' target='_blank' rel='noopener'>Open sheet</a></div>";
+  h += "<h2 class='gt'>Advanced</h2><div class='card sync'><div><b>Access backend Google Sheet</b><p class='note' style='margin:2px 0'>Calendar, events, heatmap and AMP requests.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing' target='_blank' rel='noopener'>Open sheet</a></div>" +
+    "<div class='card sync'><div><b>Access Ads Google Sheet</b><p class='note' style='margin:2px 0'>Meta, Google, TikTok, Pokkt and their AppsFlyer and Regions tabs.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1yDX6qUPdn1uYujFMRUOOKVx1qi4Z4Q6dlh47r6QiCRk/edit' target='_blank' rel='noopener'>Open ads sheet</a></div>";
   h += "<h2 class='gt'>APIs</h2><div class='card'><p class='note' style='margin:0'>APIs coming soon.</p></div>";
   return h;
 }
 
 /* ---------- render ---------- */
+/* ---------- CSV import into the Ads sheet (Ads.gs doPost) ----------
+   Meta Ads "Campaign Performance" export → Meta AC / Meta AW, or their Regions tabs.
+   AppsFlyer "my_dashboards_export…" → Meta AC AF / Meta AW AF / Google AF (and Regions).
+   Nothing is written until the person has picked the objective and where the rows go, reviewed which dates get replaced, and confirmed.
+   Dates in the file replace that tab's rows for the same dates and Area; the tab is rewritten newest date first. */
+var IMP = null;
+function parseCSVText(t) {
+  if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1);
+  var rows = [], r = [], f = "", q = false, i, c;
+  for (i = 0; i < t.length; i++) {
+    c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ",") { r.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; r.push(f); f = ""; rows.push(r); r = []; }
+    else f += c;
+  }
+  if (f !== "" || r.length) { r.push(f); rows.push(r); }
+  return rows.filter(function (x) { return x.some(function (y) { return String(y).trim() !== ""; }); });
+}
+function impDay(v) {
+  v = String(v || "").trim(); var m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+  m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return m[3] + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2);
+  return "";
+}
+var IMPF = {
+  main: [["day", [/^day$/, /^date$/, /reporting starts/]], ["spend", [/amount spent/, /spen[dt]/]], ["impressions", [/impression/]], ["reach", [/^reach$/]], ["clicks", [/link clicks/, /click/]],
+    ["installs", [/app install/, /install/]], ["registrations", [/registration/]], ["purchases", [/^purchases$/]], ["purchasesValue", [/conversion value/, /purchase.*value/]]],
+  af: [["day", [/^date$/, /^day$/]], ["installs", [/^installs/]], ["registrations", [/signup_completed/, /sign.?up|registr/]], ["requests", [/booking_created/, /ride_requested/]],
+    ["rides", [/ride_completed/]], ["revenue", [/revenue/]], ["attributions", [/attribution/]]]
+};
+var IMPL = { day: "Date", spend: "Spend", impressions: "Impr.", reach: "Reach", clicks: "Clicks", installs: "Installs", registrations: "Sign-ups", purchases: "Purchases", purchasesValue: "Value",
+  requests: "Bookings created", rides: "Rides completed", revenue: "Revenue", attributions: "Attributions" };
+function parseAdsCsv(text, name) {
+  var rows = parseCSVText(text); if (rows.length < 2) throw new Error("The file has no data rows.");
+  var h = rows[0].map(function (x) { return String(x).trim().toLowerCase(); }), j = h.join("|");
+  var kind = /appsflyer/.test(j) ? "af" : /amount spent/.test(j) ? "main" : "";
+  if (!kind) throw new Error("This isn't a Meta Ads export (no \"Amount spent\" column) or an AppsFlyer export (no \"appsflyer\" columns).");
+  var map = IMPF[kind].map(function (f) { var ix = -1; f[1].some(function (re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) { ix = i; return true; } return false; }); return [f[0], ix]; });
+  if (map[0][1] < 0) throw new Error("No Date / Day column was found.");
+  var by = {}, dup = 0, bad = 0;
+  rows.slice(1).forEach(function (r) {
+    var d = impDay(r[map[0][1]]); if (!d) { bad++; return; }
+    if (by[d]) dup++;
+    by[d] = map.map(function (m, k) { if (k === 0) return d; var v = m[1] < 0 ? "" : String(r[m[1]] == null ? "" : r[m[1]]).trim().replace(/,/g, ""); return v === "" || !isFinite(+v) ? "" : +v; });
+  });
+  var dates = Object.keys(by).sort().reverse(); if (!dates.length) throw new Error("No rows with a valid date.");
+  return { name: name, kind: kind, fields: map.map(function (m) { return m[0]; }), missing: map.filter(function (m) { return m[1] < 0; }).map(function (m) { return IMPL[m[0]]; }),
+    dates: dates, rows: dates.map(function (d) { return by[d]; }), dup: dup, bad: bad, ch: kind === "main" ? "meta" : route === "ch-google" ? "google" : route === "ch-meta" ? "meta" : "", obj: "", where: "", region: "", other: "", custom: "", chk: null, busy: "", err: "" };
+}
+function impArea() { var I = IMP; return I.where === "region" ? (I.region === "other" ? I.other.trim() : I.region) : I.where === "custom" ? I.custom.trim() : ""; }
+function impSrc() { return IMP.kind === "main" ? "meta" : IMP.ch + "_af"; }
+function impReady() { var I = IMP; return I.obj && I.where && (I.kind === "main" || I.ch) && (I.where === "total" || impArea()); }
+function impPost(action) {
+  var I = IMP, b = { token: S.metaToken, action: action, src: impSrc(), obj: I.obj, regions: I.where === "region", area: impArea() };
+  if (action === "ads_import") { b.dates = I.dates; b.rows = I.rows; }
+  return fetch(S.adsUrl, { method: "POST", body: JSON.stringify(b) }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) throw new Error(j && j.error === "Unknown action" ? "Redeploy Ads.gs as a new version so it can import" : (j && j.error) || "The script returned an error");
+    return j;
+  });
+}
+function impModal() {
+  var md = $("#modal"), I = IMP; if (!I) { md.innerHTML = ""; return; }
+  var meta = I.kind === "main", a = I.dates[I.dates.length - 1], z = I.dates[0], go = I.busy;
+  function radio(nm, v, lab, sub) { return "<label class='imr'><input type='radio' name='" + nm + "' value='" + v + "'" + (I[nm] === v ? " checked" : "") + (go ? " disabled" : "") + "><span><b>" + lab + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</span></label>"; }
+  var obj = I.obj === "ac" ? "AC" : I.obj === "aw" ? "AW" : "…", chn = meta ? "Meta" : I.ch === "google" ? "Google" : I.ch === "meta" ? "Meta" : "…";
+  var tabGuess = chn + " " + obj + (meta ? "" : " AF") + (I.where === "region" ? " Regions" : "");
+  var prev = I.rows.slice(0, 6).map(function (r) { return "<tr>" + r.map(function (v, k) { return "<td" + (k ? " class='n'" : "") + ">" + (v === "" ? "<span class='dk-mu'>–</span>" : k ? esc(v.toLocaleString("en-US")) : esc(v)) + "</td>"; }).join("") + "</tr>"; }).join("");
+  var h = "<div class='modal imw' id='imw'><form id='imf'><h2>Import " + (meta ? "Meta Ads" : "AppsFlyer") + " CSV</h2>" +
+    "<div class='dx-sum'><div><span>File</span><b>" + esc(I.name) + "</b></div><div><span>Dates</span><b>" + fmtD(a) + " to " + fmtD(z) + " (" + I.dates.length + " day" + (I.dates.length === 1 ? "" : "s") + "), sorted newest first</b></div>" +
+    (I.missing.length ? "<div><span>Not in the file</span><b>" + esc(I.missing.join(", ")) + " (left blank)</b></div>" : "") + "</div>" +
+    (I.dup ? "<p class='dx-warn'>" + I.dup + " date" + (I.dup === 1 ? " appears" : "s appear") + " more than once in the file; the last row of each is used.</p>" : "") +
+    "<div class='wrap'><table class='imt'><tr>" + I.fields.map(function (f, k) { return "<th" + (k ? " class='n'" : "") + ">" + IMPL[f] + "</th>"; }).join("") + "</tr>" + prev + "</table></div>" +
+    (I.rows.length > 6 ? "<p class='note' style='margin:2px 0 0'>Newest 6 of " + I.rows.length + " days shown.</p>" : "") +
+    (meta ? "" : "<fieldset><legend>Channel</legend>" + radio("ch", "meta", "Meta") + radio("ch", "google", "Google") + "</fieldset>") +
+    "<fieldset><legend>Objective</legend>" + radio("obj", "ac", "Acquisition (AC)") + radio("obj", "aw", "Awareness (AW)") + "</fieldset>" +
+    "<fieldset><legend>Which area is this file?</legend>" +
+    radio("where", "total", "All areas (the total)", "Main tab, Area blank. Metro Manila is worked out as this minus the regions.") +
+    radio("where", "region", "One region", "Goes into the Regions tab with the region in Area.") +
+    (I.where === "region" ? "<div class='imsub'><select id='imreg'" + (go ? " disabled" : "") + "><option value=''>Choose the region…</option>" + ["Pampanga", "Bataan", "Boracay"].map(function (x) { return "<option" + (I.region === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "<option value='other'" + (I.region === "other" ? " selected" : "") + ">Another region…</option></select>" +
+      (I.region === "other" ? "<input type='text' id='imoth' placeholder='Region name' value='" + esc(I.other) + "'>" : "") + "</div>" : "") +
+    radio("where", "custom", "A custom-targeting area", "Main tab with its own Area (e.g. World). Not subtracted from anything.") +
+    (I.where === "custom" ? "<div class='imsub'><input type='text' id='imcus' placeholder='e.g. World' value='" + esc(I.custom) + "'></div>" : "") + "</fieldset>";
+  if (I.chk) {
+    var have = {}, n = 0; I.chk.have.forEach(function (d) { have[d] = 1; }); I.dates.forEach(function (d) { if (have[d]) n++; });
+    var ar = impArea();
+    h += "<div class='imok'><b>Goes into \"" + esc(I.chk.tab) + "\"" + (ar ? ", Area \"" + esc(ar) + "\"" : ", Area blank (total)") + ".</b> " + (I.chk.exists ? "" : "That tab doesn't exist yet and will be created. ") +
+      (n ? "<b>" + n + " of " + I.dates.length + " dates already have rows" + (ar ? " for " + esc(ar) : "") + "</b> and will be replaced by this file; " + (I.dates.length - n) + " are new." : "None of these dates are there yet, so every row is added.") +
+      " Other dates" + (I.where === "total" ? "" : " and areas") + " are left alone. The tab is re-sorted newest date first.</div>";
+  }
+  if (I.err) h += "<p class='dx-err'>" + esc(I.err) + "</p>";
+  var ready = impReady();
+  h += "<div class='btns'>" + (I.chk ? "<button class='btn pri' type='submit'" + (go ? " disabled" : "") + ">" + (go === "import" ? "Importing…" : "Confirm: import into " + esc(I.chk.tab)) + "</button>" :
+    "<button class='btn pri' type='submit'" + (!ready || go ? " disabled" : "") + " title='" + (ready ? "" : "Choose " + (meta || I.ch ? "" : "the channel, ") + "the objective and the area first") + "'>" + (go === "check" ? "Checking…" : ready ? "Review: " + esc(tabGuess) : "Choose where it goes") + "</button>") +
+    "<button class='btn' type='button' id='imx'" + (go ? " disabled" : "") + ">Cancel</button></div></form></div>";
+  md.innerHTML = h;
+  function close() { if (IMP && IMP.busy) return; IMP = null; md.innerHTML = ""; }
+  $("#imx").onclick = close;
+  $("#imw").onclick = function (e) { if (e.target.id === "imw") close(); };
+  md.querySelectorAll("input[type=radio]").forEach(function (x) { x.onchange = function () { I[x.name] = x.value; I.chk = null; I.err = ""; impModal(); }; });
+  if ($("#imreg")) $("#imreg").onchange = function () { I.region = this.value; I.chk = null; impModal(); };
+  [["#imoth", "other"], ["#imcus", "custom"]].forEach(function (p) { var el = $(p[0]); if (el) { el.oninput = function () { I[p[1]] = el.value; if (I.chk) { I.chk = null; impModal(); var e2 = $(p[0]); e2.focus(); e2.setSelectionRange(e2.value.length, e2.value.length); } else { var b = $("#imf .btn.pri"); if (b) { b.disabled = !impReady(); b.textContent = impReady() ? "Review" : "Choose where it goes"; } } }; } });
+  $("#imf").onsubmit = function (e) {
+    e.preventDefault(); if (I.busy || !impReady()) return;
+    if (!S.adsUrl) { I.err = NOADS; impModal(); return; }
+    I.busy = I.chk ? "import" : "check"; I.err = ""; impModal();
+    if (I.busy === "check") impPost("ads_check").then(function (j) { I.chk = j; }).catch(function (x) { I.err = x.message; }).then(function () { I.busy = ""; impModal(); });
+    else impPost("ads_import").then(function (j) {
+      var ch = IMP.kind === "main" ? "meta" : IMP.ch;
+      IMP = null; md.innerHTML = "";
+      var m = "Imported " + j.dates + " day" + (j.dates === 1 ? "" : "s") + " into " + j.tab + (j.area ? " (" + j.area + ")" : "") + ": " + j.newDates + " new, " + j.replacedDates + " replaced. The tab now has " + j.total + " rows, newest first.";
+      flash(m);
+      return Promise.resolve(j.tab.indexOf(" AF") > -1 ? syncAf(ch) : sync(ch)).then(function () { if (!$("#main .dx-ok")) flash(m); }); /* the refresh redraws the page */
+    }).catch(function (x) { I.busy = ""; I.err = "Import failed (" + x.message + "). Nothing was changed if the sheet couldn't be reached."; impModal(); });
+  };
+}
+function fmtD(d) { var a = d.split("-"); return new Date(Date.UTC(+a[0], +a[1] - 1, +a[2])).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }); }
+function flash(t) { var v = $("#main .view"); if (!v) return; var p = document.createElement("p"); p.className = "dx-ok"; p.textContent = t; var top = v.querySelector(".top"); if (top) top.insertAdjacentElement("afterend", p); else v.prepend(p); }
+function impPick(file) {
+  if (!file) return;
+  var rd = new FileReader();
+  rd.onload = function () { try { IMP = parseAdsCsv(String(rd.result || ""), file.name); impModal(); } catch (e) { IMP = null; flashErr(file.name + ": " + e.message); } };
+  rd.onerror = function () { flashErr("Could not read " + file.name + "."); };
+  rd.readAsText(file);
+}
+function flashErr(t) { flash(t); var p = $("#main .dx-ok"); if (p) p.className = "dx-err"; }
+
 function render() {
   route = (location.hash || "#home").slice(1); if (route === "d-amplitude") { location.replace("demand-heatmap.html"); return; } if (route.indexOf("d-") === 0) route = "home"; killCharts(); cdef();
   var v = route.indexOf("ch-") === 0 ? chan(route.slice(3)) : route === "settings" ? settings() : route === "integrations" ? integrations() : route === "targets" ? targets() : home();
   $("#main").innerHTML = "<div class='view'>" + v + "</div>"; nav(); wire();
+  if (route === "settings") { if (XPM.admin()) { var ua = $("#uadd"); if (ua) ua.onclick = function () { userForm(null); }; wireUsers(); if (!USERS) loadUsers(); } else wirePw(); }
   paint();
 }
 function wire() {
@@ -792,10 +1029,15 @@ function wire() {
     if (a === "refresh") busy(b, "Refreshing…", function () { var c = b.dataset.ch; return c === "all" ? syncAll() : c === "appsflyer" ? Promise.all(afSel().map(sync)) : sync(c); }); else if (a === "syncall") busy(b, "Syncing…", syncAll);
     else if (a === "csv") csv(); else if (a === "sync") sync(b.dataset.ch || "meta");
   }; });
+  var ai = $("#adsimp"); if (ai) ai.onchange = function () { var f = this.files && this.files[0]; this.value = ""; impPick(f); };
   on("[data-t]", function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
   on("[data-th]", function (b) { b.onclick = function () { theme = b.dataset.th; applyTheme(); sv(); render(); }; });
   on("[data-acc]", function (b) { b.onclick = function () { var k = b.dataset.acc; acc[k] = acc[k] ? 0 : 1; sv(); b.className = "chip " + (acc[k] ? "good" : ""); b.textContent = NAME[k] + ": " + (acc[k] ? "ready" : "waiting"); }; });
   on("[data-s]", function (i) { i.oninput = function () { S[i.dataset.s] = i.value.trim(); sv(); ["meta", "google", "tiktok", "pokkt"].forEach(setSy); }; });
+  on("[data-ilock]", function (b) { b.onclick = function () { /* the switch is "users may import": on = unlocked */
+    var lockd = !XPM.app().importLock; b.disabled = true;
+    acPost({ action: "settings_save", importLock: lockd }).then(function (j) { XPM.setApp(j.app); swSet(b, lockd ? "off" : "on"); }).catch(function (e) { alert("Couldn't save: " + e.message); }).then(function () { b.disabled = false; });
+  }; });
   on("[data-dm]", function (b) { b.onclick = function () { S.darkMap = S.darkMap === false; sv(); swSet(b, S.darkMap === false ? "off" : "on"); }; });
   on("[data-vt]", function (b) { b.onclick = function () { S.vt = !S.vt; sv(); swSet(b, S.vt ? "on" : "off"); var c = $("#cards"); if (c) c.classList.toggle("vt", !!S.vt); }; });
   on("[data-bt]", function (b) { b.onclick = function () { var p = b.dataset.bt.split("|"); CS.types[p[0]] = p[1]; sv(); b.parentNode.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); }; });
@@ -826,15 +1068,19 @@ function fxRate() { return has(S.fx) && +S.fx > 0 ? +S.fx : 0; }
 function fxText() { return fxRate() ? "USD to PHP: ₱" + fxRate().toFixed(4) + ". Read from Google Sheets (GOOGLEFINANCE) at the last Pokkt refresh." : "The USD to PHP rate loads on the next Pokkt refresh."; }
 /* Pokkt reports in USD: usd = spend, poU = PO price per conversion. Both are shown in pesos at the sheet's current rate. */
 function pk(x, fx) { var u = x.spendUsd || 0; return {c:"pokkt", sh:1, d:x.day, a:x.area || "metro", o:x.obj || "", clicks:x.clicks, installs:x.installs, regs:x.registrationSuccess, rsucc:x.registrationSuccess, poU:x.po || 0, usd:u, spend:u * fx}; }
+function adsQ(src) { return S.adsUrl + (S.adsUrl.indexOf("?") > -1 ? "&" : "?") + "source=" + src + "&t=" + Date.now() + (S.metaToken ? "&token=" + encodeURIComponent(S.metaToken) : ""); }
+var NOADS = "Add the Ads web app URL (Ads.gs) in Integrations first.";
 function syncAf(ch) {
-  if (!S.metaUrl) return Promise.resolve();
-  var k = ch + "_af", u = S.metaUrl + (S.metaUrl.indexOf("?") > -1 ? "&" : "?") + "source=" + k + "&t=" + Date.now() + (S.metaToken ? "&token=" + encodeURIComponent(S.metaToken) : "");
+  var k = ch + "_af";
+  if (!S.adsUrl) { sy(k).err = NOADS; sv(); setSy(ch); return Promise.resolve(); }
+  var u = adsQ(k);
   return fetch(u).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.ok) throw new Error((j && j.error) || "The script returned an error");
-    if (j.source !== k) throw new Error("Redeploy Code.gs as a new version so it can read the AF tabs");
+    if (j.source !== k) throw new Error("Redeploy Ads.gs as a new version so it can read the AF tabs");
     AFROWS = AFROWS.filter(function (r) { return r.c !== ch; });
-    j.rows.forEach(function (x) { AFROWS.push({c: ch, d: x.day, a: x.area || "metro", afi: x.installs, afr: x.registrations, afb: x.bookings, afs: x.rides, afv: x.revenue}); });
-    SY[k] = {at: Date.now(), n: j.rows.length, last: j.rows.length ? j.rows[j.rows.length - 1].day : "", err: ""}; sv(); setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") paint();
+    /* afb = booking_created (shown as activations), afa = total attributions */
+    j.rows.forEach(function (x) { var o = {c: ch, d: x.day, a: x.area || "metro", o: x.obj || "", afi: x.installs, afr: x.registrations, afb: x.requests, afs: x.rides, afv: x.revenue, afa: x.attributions}; if (x.alone) o.x = 1; AFROWS.push(o); });
+    SY[k] = {at: Date.now(), n: j.rows.length, last: j.rows.length ? j.rows[j.rows.length - 1].day : "", err: "", avail: j.avail, areas: j.areas}; sv(); setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") render(); /* re-draws the dropdowns with what has data */
   }).catch(function (e) { sy(k).err = e.message; sv(); setSy(ch); });
 }
 function sync(ch) {
@@ -842,18 +1088,18 @@ function sync(ch) {
   ch = ch || "meta";
   if (!shCan(ch)) return Promise.resolve();
   var afp = afCan(ch) ? syncAf(ch) : Promise.resolve();
-  if (!S.metaUrl) { sy(ch).err = "Add the Apps Script web app URL in Integrations first."; sv(); setSy(ch); return afp; }
+  if (!S.adsUrl) { sy(ch).err = NOADS; sv(); setSy(ch); return afp; }
   var s = $("#sy-" + ch); if (s) s.textContent = "Syncing…";
-  var u = S.metaUrl + (S.metaUrl.indexOf("?") > -1 ? "&" : "?") + "source=" + ch + "&t=" + Date.now() + (S.metaToken ? "&token=" + encodeURIComponent(S.metaToken) : "");
+  var u = adsQ(ch);
   var p = fetch(u).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.ok) throw new Error((j && j.error) || "The script returned an error");
-    if (j.source !== ch) throw new Error("Redeploy Code.gs as a new version so it can read the " + NAME[ch] + " tab");
+    if (j.source !== ch) throw new Error("Redeploy Ads.gs as a new version so it can read the " + NAME[ch] + " tabs");
     var fx = 0; if (ch === "pokkt") { if (j.fx > 0) S.fx = j.fx; fx = fxRate(); }
     rows = rows.filter(function (r) { return !(r.c === ch && r.sh); });
-    j.rows.forEach(function (x) { if (ch === "pokkt") { rows.push(pk(x, fx)); return; } rows.push({c:ch, sh:1, d:x.day, a:x.area || "metro", o:x.obj || "", spend:x.spend, impressions:x.impressions, reach:x.reach, clicks:x.clicks, installs:x.installs, regs:x.registrations, acts:x.purchases, value:x.purchasesValue, ina:x.installsApp, ins:x.installsSkan, rga:x.registrationsApp, rgs:x.registrationsSkan, aca:x.purchasesApp, acs:x.purchasesSkan, vaa:x.purchasesValueApp, vas:x.purchasesValueSkan}); });
-    SY[ch] = {at:Date.now(), n:j.rows.length, last:j.rows.length ? j.rows[j.rows.length - 1].day : "", err:""}; sv();
-    if (route === "targets" || route === "home") render(); else { setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") paint(); }
-  }).catch(function (e) { sy(ch).err = "Could not load the sheet (" + e.message + "). In Apps Script, deploy as a web app with access set to Anyone, and paste the /exec URL."; sv(); setSy(ch); });
+    j.rows.forEach(function (x) { var o; if (ch === "pokkt") o = pk(x, fx); else o = {c:ch, sh:1, d:x.day, a:x.area || "metro", o:x.obj || "", spend:x.spend, impressions:x.impressions, reach:x.reach, clicks:x.clicks, installs:x.installs, regs:x.registrations, acts:x.purchases, value:x.purchasesValue, ina:x.installsApp, ins:x.installsSkan, rga:x.registrationsApp, rgs:x.registrationsSkan, aca:x.purchasesApp, acs:x.purchasesSkan, vaa:x.purchasesValueApp, vas:x.purchasesValueSkan}; if (x.alone) o.x = 1; rows.push(o); });
+    SY[ch] = {at:Date.now(), n:j.rows.length, last:j.rows.length ? j.rows[j.rows.length - 1].day : "", err:"", avail:j.avail, areas:j.areas}; sv();
+    if (route === "targets" || route === "home") render(); else { setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") render(); }
+  }).catch(function (e) { sy(ch).err = "Could not load the sheet (" + e.message + "). In Apps Script (Ads.gs), deploy as a web app with access set to Anyone, and paste the /exec URL in Integrations."; sv(); setSy(ch); });
   return Promise.all([afp, p]);
 }
 function setSy(ch) { afSy(); var s = $("#sy-" + ch); if (s) { s.textContent = syText(ch); if (s.classList.contains("sub")) s.classList.toggle("err", !!sy(ch).err); var fn = $("#fxn"); if (fn) fn.textContent = fxText(); var c = s.closest(".sync"); if (c) c.classList.toggle("err", !!sy(ch).err); } }
@@ -872,8 +1118,8 @@ XPM.onLock(function (o) {
 addEventListener("hashchange", function () { if (!locked) { render(); scrollTo(0, 0); } });
 applyTheme();
 XPM.ready(function () {
-  locked = false; S.metaUrl = XPM.url(); S.assetUrl = XPM.assetUrl(); S.metaToken = XPM.token(); S.remember = XPM.remember();
+  locked = false; S.metaUrl = XPM.url(); S.assetUrl = XPM.assetUrl(); S.adsUrl = XPM.adsUrl ? XPM.adsUrl() : S.adsUrl || ""; S.metaToken = XPM.token(); S.remember = XPM.remember();
   render();
-  if (S.metaUrl && S.autoSync !== false) syncAll();
+  if (S.adsUrl && S.autoSync !== false) syncAll();
 });
 })();

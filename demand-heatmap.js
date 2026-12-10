@@ -273,7 +273,7 @@
   var FSX = "<svg viewBox='0 0 24 24' width='17' height='17' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'/></svg>";
   function html() {
     return "<div class='card amp' id='am-card'><div class='amp-ctl' id='am-ctl'><div class='amp-head'><h2>Location heatmap<span class='mu' id='am-range'></span></h2>" +
-      "<div class='btns'><button class='btn amp-fsh' type='button' id='am-hide' hidden>Hide details</button><button class='btn pri' type='button' data-am='import'>Import CSV</button></div></div>" +
+      "<div class='btns'><button class='btn amp-fsh' type='button' id='am-hide' hidden>Hide details</button>" + (XPM.canImport() ? "<button class='btn pri' type='button' data-am='import'>Import CSV</button>" : "") + "</div></div>" +
       "<input type='file' id='am-file' accept='.csv,text/csv' multiple hidden>" +
       "<div class='amp-row'><div class='tabs' id='am-modes'>" + MODES.map(function (m) { return "<button type='button' data-m='" + m[0] + "'>" + m[1] + "</button>"; }).join("") + "</div><div class='amp-df' id='am-df' hidden></div></div>" +
       "<div class='amp-meta' id='am-meta'></div><p class='note amp-msg' id='am-msg' role='status'></p>" +

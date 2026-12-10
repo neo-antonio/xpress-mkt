@@ -13,17 +13,54 @@
   /* ---------- styles (built on the tool's own variables) ---------- */
   var css = [
     ".ar .top{margin-bottom:4px}.ar .sub.err{color:var(--red)}",
-    ".ar-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:6px 0 12px}",
-    ".ar-f{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mut)}",
-    ".ar-f select,.ar-f input{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-weight:500;min-width:170px}",
-    ".ar-f input{min-width:230px}",
+    /* filter bar: one search field and compact filter chips (a native select laid over each chip keeps it keyboard and screen-reader friendly) */
+    ".ar-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 12px}",
+    ".ar-q{position:relative;flex:1 1 300px;max-width:460px}",
+    ".ar-q svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}",
+    ".ar-q input{width:100%;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 64px 10px 38px;font:inherit;font-size:13.5px;transition:border-color .2s,box-shadow .2s}",
+    ".ar-q input::-webkit-search-cancel-button{display:none}",
+    ".ar-q input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}",
+    ".ar-q kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px Inter,system-ui,sans-serif;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--soft)}",
+    ".ar-q button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:var(--soft);color:var(--mut);width:22px;height:22px;border-radius:50%;cursor:pointer;display:none;place-items:center;padding:0}",
+    ".ar-q.has button{display:grid}.ar-q.has kbd{display:none}.ar-q button:hover{color:var(--ink)}",
+    ".ar-fc{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;box-sizing:border-box;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13px;color:var(--mut);white-space:nowrap;transition:border-color .2s,background .2s,box-shadow .2s}",
+    ".ar-fc b{color:var(--ink);font-weight:600;max-width:190px;overflow:hidden;text-overflow:ellipsis}",
+    ".ar-fc::after{content:'';position:absolute;right:12px;top:50%;width:6px;height:6px;border:solid var(--mut);border-width:0 1.6px 1.6px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}",
+    ".ar-fc select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font:inherit}",
+    ".ar-fc:hover{border-color:color-mix(in srgb,var(--line) 50%,var(--mut))}.ar-fc:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}",
+    ".ar-fc.set{background:color-mix(in srgb,var(--accent) 8%,var(--card));border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}.ar-fc.set b{color:var(--accent)}",
+    ".ar-fc i{width:10px;height:10px;border-radius:50%;background:var(--sc);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}",
+    ".ar-clr{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 4px}.ar-clr[hidden]{display:none}",
+    ".ar-cnt{margin-left:auto;font-size:12.5px;color:var(--mut)}",
     ".ar-sum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
-    ".ar-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:4px 11px 4px 6px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}",
+    ".ar-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:4px 11px 4px 6px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}.ar-pill:hover{transform:translateY(-1px)}",
     ".ar-pill i{width:12px;height:12px;border-radius:50%;background:var(--sc);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.ar-pill b{color:var(--mut);font-weight:600}.ar-pill.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}",
     ".ar-tw{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}",
     ".ar-t{width:100%;border-collapse:collapse;font-size:13px;min-width:980px}",
     ".ar-t th{position:sticky;top:0;z-index:1;background:var(--soft);color:var(--mut);font-size:11.5px;font-weight:700;text-align:left;padding:9px 10px;white-space:nowrap}",
-    ".ar-t td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:middle}.ar-t tr:hover td{background:color-mix(in srgb,var(--soft) 55%,transparent)}",
+    ".ar-t td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:middle;transition:background .18s}.ar-t tr:hover td{background:color-mix(in srgb,var(--soft) 55%,transparent)}",
+    /* smoother motion: rows ease in after a filter or refresh, saved rows glow briefly, dialogs fade out as they close */
+    "@keyframes arIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}",
+    ".ar-t tbody tr{animation:arIn .28s cubic-bezier(.2,.7,.2,1) both}.ar-t.still tbody tr{animation:none}",
+    "@keyframes arGlow{0%{background:color-mix(in srgb,var(--good) 18%,transparent)}100%{background:transparent}}.ar-t tr.ar-saved td{animation:arGlow 1.2s ease-out}",
+    "@keyframes arOut{to{opacity:0}}@keyframes arDown{to{opacity:0;transform:translateY(8px) scale(.98)}}",
+    "#ar-modal .modal.closing{animation:arOut .16s ease-in forwards}#ar-modal .modal.closing form{animation:arDown .16s ease-in forwards}",
+    ".ar-busy{opacity:.55;pointer-events:none;transition:opacity .2s}",
+    "@media (prefers-reduced-motion:reduce){.ar-t tbody tr,.ar-t tr.ar-saved td,#ar-modal .modal.closing,#ar-modal .modal.closing form{animation:none}}",
+    /* title opens the read-only details; edit button */
+    ".ar-n .ar-open{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;line-height:1.35}.ar-n .ar-open:hover{color:var(--accent);text-decoration:underline;text-underline-offset:2px}",
+    ".ar-t .ar-eb{display:inline-flex;align-items:center;gap:6px}.ar-t .ar-eb svg{flex:none}",
+    ".ar-chip{display:inline-block;border-radius:20px;padding:4px 11px;font-size:12.5px;font-weight:700;background:var(--sc);color:var(--so);white-space:nowrap}",
+    /* details popup */
+    "#ar-modal .modal form.ar-dv{max-width:680px;gap:14px}",
+    ".ar-dvh{display:flex;align-items:flex-start;gap:12px}.ar-dvh h2{margin:0;flex:1;font-size:19px;line-height:1.3}",
+    ".ar-dvx{border:0;background:var(--soft);width:30px;height:30px;border-radius:50%;cursor:pointer;color:var(--mut);display:grid;place-items:center;flex:none;transition:background .2s,color .2s}.ar-dvx:hover{color:var(--ink);background:var(--line)}",
+    ".ar-dvm{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12.5px;color:var(--mut)}.ar-dvm b{color:var(--ink);font-weight:600}",
+    ".ar-dvs h3{margin:0 0 6px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}",
+    ".ar-dvs .tx{white-space:pre-wrap;font-size:14px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}.ar-dvs .tx.mu{color:var(--mut)}",
+    ".ar-dvp{display:flex;gap:8px;flex-wrap:wrap}.ar-dvp .ar-pv{width:150px;height:112px}",
+    ".ar-dvq{border-top:1px solid var(--line);padding-top:12px}.ar-dvqr{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:10px}.ar-dvqr label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mut)}",
+    ".ar-dvqr input{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}.ar-dvqr .ar-st{width:100%;padding:8px 26px 8px 12px}",
     ".ar-n{font-weight:600;max-width:340px}.ar-n small{display:block;font-weight:500;color:var(--mut);font-size:11.5px;margin-top:2px}",
     ".ar-src{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:var(--accent);background:var(--soft);border-radius:10px;padding:1px 7px;vertical-align:1px}",
     ".ar-st{appearance:none;-webkit-appearance:none;border:0;border-radius:20px;padding:5px 26px 5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--sc) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23555' stroke-width='1.6'/%3E%3C/svg%3E\") no-repeat right 10px center;color:var(--so)}",
@@ -33,7 +70,6 @@
     ".ar-o a{color:var(--accent);font-weight:600;text-decoration:none}.ar-o a:hover{text-decoration:underline}.ar-o span{color:var(--mut)}",
     ".ar-t .btn{padding:5px 11px;font-size:12.5px}",
     ".ar-empty{padding:40px 16px;text-align:center;color:var(--mut)}",
-    ".ar-busy{opacity:.55;pointer-events:none}",
     "#ar-modal .modal form{max-width:640px;grid-template-columns:minmax(0,1fr)}#ar-modal .modal form>*,#ar-modal .modal label{min-width:0}#ar-modal .modal .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}",
     "#ar-modal input,#ar-modal select,#ar-modal textarea{max-width:100%;min-width:0}#ar-modal .note{overflow-wrap:anywhere}",
     "@media(max-width:560px){#ar-modal .modal .two{grid-template-columns:minmax(0,1fr)}}",
@@ -137,11 +173,15 @@
     apiGet().then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       D = { rows: (r.rows || []).map(function (x) { x.purpose = x.purpose || ""; x.type = x.type || ""; return x; }), statuses: r.statuses || [], assignees: r.assignees || [], types: r.types || [], purposes: r.purposes || [], sheetUrl: r.sheetUrl || "", archiveUrl: r.archiveUrl || "" }; lset("xpm_ar_rows", D);
-      setMsg(D.rows.length + (D.rows.length === 1 ? " request" : " requests") + " · synced with the Active tab"); render();
+      setMsg(D.rows.length + (D.rows.length === 1 ? " request" : " requests") + " · synced with the Active tab"); render(); openFromHash();
     }).catch(function (e) { setMsg("Couldn't load the sheet (" + e.message + "). Showing the last saved copy.", true); render(); });
   }
 
   /* ---------- page ---------- */
+  function canEdit() { return XPM.can ? XPM.can("assets") : true; }
+  var ICON_SEARCH = "<svg viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><circle cx='11' cy='11' r='7'/><path d='m20 20-3.5-3.5'/></svg>";
+  var ICON_X = "<svg viewBox='0 0 24 24' width='12' height='12' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' aria-hidden='true'><path d='M6 6l12 12M18 6 6 18'/></svg>";
+  var ICON_PEN = "<svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z'/><path d='m13.5 6.5 4 4'/></svg>";
   function filtered() {
     var q = F.q.trim().toLowerCase();
     return D.rows.filter(function (r) {
@@ -165,18 +205,38 @@
   function purposes() { var l = D.purposes.length ? D.purposes.slice() : ["Socials", "Ad"]; uniq("purpose").forEach(function (a) { if (l.indexOf(a) < 0) l.push(a); }); return l; }
 
   function frame() {
+    var ed = canEdit();
     return "<div class='view ar'><div class='top'><div><h1>Asset Requests</h1><p class='sub" + (msgErr ? " err" : "") + "' id='ar-st'>" + esc(msg) + "</p></div>" +
-      "<div class='btns'><button type='button' class='btn' data-a='refresh'>Refresh</button><a class='btn' id='ar-open' target='_blank' rel='noopener' hidden>Open sheet</a><a class='btn' id='ar-arch' target='_blank' rel='noopener' title='Archived requests live in the Google Sheet only'>Archived tab ↗</a><button type='button' class='btn' data-a='archive'>Archive…</button><button type='button' class='btn pri' data-a='new'>New request</button></div></div>" +
-      "<div class='ar-bar'><label class='ar-f'>Search<input type='search' id='ar-q' placeholder='Deliverable, instructions, caption…'></label>" +
-      "<label class='ar-f'>Status<select id='ar-fst'></select></label><label class='ar-f'>Assigned<select id='ar-fas'></select></label><label class='ar-f'>Purpose<select id='ar-fpu'></select></label><label class='ar-f'>Asset type<select id='ar-fty'></select></label></div>" +
+      "<div class='btns'><button type='button' class='btn' data-a='refresh'>Refresh</button><a class='btn' id='ar-open' target='_blank' rel='noopener' hidden>Open sheet</a><a class='btn' id='ar-arch' target='_blank' rel='noopener' title='Archived requests live in the Google Sheet only'>Archived tab ↗</a>" +
+      (ed ? "<button type='button' class='btn' data-a='archive'>Archive…</button><button type='button' class='btn pri' data-a='new'>New request</button>" : "") + "</div></div>" +
+      (ed ? "" : XPM.viewBar("Open any request to read it. You can change its status and output link there, but not edit, add or archive requests.")) +
+      "<div class='ar-bar'><div class='ar-q' id='ar-qw'>" + ICON_SEARCH + "<input type='search' id='ar-q' placeholder='Search deliverables, instructions, captions, people…' aria-label='Search requests' autocomplete='off'><kbd>/</kbd><button type='button' id='ar-qx' aria-label='Clear search'>" + ICON_X + "</button></div>" +
+      "<label class='ar-fc' id='fc-st'><span>Status</span><b></b><select id='ar-fst' aria-label='Status'></select></label>" +
+      "<label class='ar-fc' id='fc-as'><span>Assigned</span><b></b><select id='ar-fas' aria-label='Assigned'></select></label>" +
+      "<label class='ar-fc' id='fc-pu'><span>Purpose</span><b></b><select id='ar-fpu' aria-label='Purpose'></select></label>" +
+      "<label class='ar-fc' id='fc-ty'><span>Type</span><b></b><select id='ar-fty' aria-label='Asset type'></select></label>" +
+      "<button type='button' class='ar-clr' id='ar-clr' hidden>Clear filters</button><span class='ar-cnt' id='ar-cnt'></span></div>" +
       "<div class='ar-sum' id='ar-sum'></div><div id='ar-body'></div></div>";
+  }
+  /* each filter chip shows its current choice; chips that narrow the list are tinted */
+  function chips() {
+    [["st", "#ar-fst", "open"], ["as", "#ar-fas", ""], ["pu", "#ar-fpu", ""], ["ty", "#ar-fty", ""]].forEach(function (x) {
+      var sel = $(x[1]), w = sel.parentNode, o = sel.options[sel.selectedIndex];
+      w.querySelector("b").textContent = o ? o.textContent.replace(/ \(.*\)$/, "") : "";
+      w.classList.toggle("set", F[x[0]] !== x[2]);
+      var dot = w.querySelector("i"); if (x[0] === "st" && F.st !== "open" && F.st !== "all") { if (!dot) { dot = document.createElement("i"); w.insertBefore(dot, w.querySelector("b")); } w.setAttribute("style", stStyle(F.st)); } else if (dot) { dot.remove(); w.removeAttribute("style"); }
+    });
+    var any = F.q || F.st !== "open" || F.as || F.pu || F.ty; $("#ar-clr").hidden = !any;
+    $("#ar-qw").classList.toggle("has", !!F.q);
   }
   function render() {
     if (!$("#ar-body")) {
       $("#main").innerHTML = frame();
       $("#ar-q").value = F.q;
-      $("#ar-q").addEventListener("input", function () { F.q = this.value; lset("xpm_ar_f", F); body(); });
-      [["#ar-fst", "st"], ["#ar-fas", "as"], ["#ar-fty", "ty"], ["#ar-fpu", "pu"]].forEach(function (x) { $(x[0]).addEventListener("change", function () { F[x[1]] = this.value; lset("xpm_ar_f", F); body(); }); });
+      var qt; $("#ar-q").addEventListener("input", function () { F.q = this.value; lset("xpm_ar_f", F); chips(); clearTimeout(qt); qt = setTimeout(body, 120); });
+      $("#ar-qx").onclick = function () { F.q = ""; $("#ar-q").value = ""; lset("xpm_ar_f", F); chips(); body(); $("#ar-q").focus(); };
+      $("#ar-clr").onclick = function () { F.q = ""; F.st = "open"; F.as = F.pu = F.ty = ""; lset("xpm_ar_f", F); render(); };
+      [["#ar-fst", "st"], ["#ar-fas", "as"], ["#ar-fty", "ty"], ["#ar-fpu", "pu"]].forEach(function (x) { $(x[0]).addEventListener("change", function () { F[x[1]] = this.value; lset("xpm_ar_f", F); chips(); body(); }); });
     }
     var o = $("#ar-open"); if (D.sheetUrl) { o.href = D.sheetUrl; o.hidden = false; }
     $("#ar-arch").href = archUrl();
@@ -188,43 +248,92 @@
     $("#ar-fty").value = F.ty;
     $("#ar-fpu").innerHTML = "<option value=''>All purposes</option>" + purposes().map(function (s) { return "<option" + (F.pu === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
     $("#ar-fpu").value = F.pu;
-    body();
+    chips(); body();
   }
   function body() {
     var cnt = {}; D.rows.forEach(function (r) { cnt[r.status] = (cnt[r.status] || 0) + 1; });
     $("#ar-sum").innerHTML = statuses().filter(function (s) { return cnt[s]; }).map(function (s) { return "<button type='button' class='ar-pill" + (F.st === s ? " on" : "") + "' data-pill='" + esc(s) + "' style='" + stStyle(s) + "'><i></i>" + esc(s) + " <b>" + cnt[s] + "</b></button>"; }).join("");
     if (!base()) { $("#ar-body").innerHTML = "<div class='card ar-empty'><b>Connect the Asset Requests sheet</b><br>Deploy AssetRequests.gs from that sheet as a web app, then paste its /exec link in <a href='index.html#integrations'>Integrations</a>.</div>"; return; }
     var rs = filtered(), t = today();
+    $("#ar-cnt").textContent = rs.length + " of " + D.rows.length + (D.rows.length === 1 ? " request" : " requests");
     if (!rs.length) { $("#ar-body").innerHTML = "<div class='card ar-empty'>" + (D.rows.length ? "No requests match these filters." : "No requests yet. Send posts from the Content Calendar, or press New request.") + "</div>"; return; }
-    var stl = statuses(), asl = assignees();
+    var stl = statuses(), asl = assignees(), ed = canEdit();
     var HD = [["deliverables", "Deliverables"], ["purpose", "Purpose"], ["type", "Asset type"], ["status", "Status"], ["assigned", "Assigned"], ["date", "Posting date"], ["output", "Output"]];
-    $("#ar-body").innerHTML = "<div class='ar-tw'><table class='ar-t'><thead><tr>" + HD.map(function (h) {
+    $("#ar-body").innerHTML = "<div class='ar-tw'><table class='ar-t" + (QUIET ? " still" : "") + "'><thead><tr>" + HD.map(function (h) {
       var on = F.sort === h[0], tip = h[0] === "date" ? (on && F.dir > 0 ? "Newest first" : "Oldest first") : (on && F.dir > 0 ? "Z to A" : "A to Z");
       return "<th><button type='button' data-sort='" + h[0] + "' class='" + (on ? "on" : "") + "' title='Sort: " + tip + "'>" + h[1] + "<i>" + (on ? (F.dir > 0 ? "▲" : "▼") : "▲▼") + "</i></button></th>";
     }).join("") + "<th></th></tr></thead><tbody>" + rs.map(function (r) {
-      var late = r.date && r.date < t && !isClosed(r.status), out = links(r.output)[0];
-      return "<tr data-id='" + esc(r.id) + "'><td class='ar-n'>" + (out ? "<a class='ar-go' href='" + esc(out) + "' target='_blank' rel='noopener noreferrer' title='Open the output'>" + esc(r.deliverables || "Untitled") + "</a>" : esc(r.deliverables || "Untitled")) + (/calendar/i.test(r.source) ? "<span class='ar-src' title='Sent from the Content Calendar'>Calendar</span>" : /ad structure/i.test(r.source) ? "<span class='ar-src' title='Sent from the Ad Structure Editor'>Ad plan</span>" : "") + (r.instructions ? "<small>" + esc(r.instructions.length > 90 ? r.instructions.slice(0, 89) + "…" : r.instructions) + "</small>" : "") + "</td>" +
+      var late = r.date && r.date < t && !isClosed(r.status);
+      return "<tr data-id='" + esc(r.id) + "'" + (r.id === SAVED ? " class='ar-saved'" : "") + "><td class='ar-n'><button type='button' class='ar-open' data-a='view' title='Show the full request'>" + esc(r.deliverables || "Untitled") + "</button>" + (/calendar/i.test(r.source) ? "<span class='ar-src' title='Sent from the Content Calendar'>Calendar</span>" : /ad structure/i.test(r.source) ? "<span class='ar-src' title='Sent from the Ad Structure Editor'>Ad plan</span>" : "") + (r.instructions ? "<small>" + esc(r.instructions.length > 90 ? r.instructions.slice(0, 89) + "…" : r.instructions) + "</small>" : "") + "</td>" +
         "<td>" + esc(r.purpose || "—") + "</td><td>" + esc(r.type || "—") + "</td>" +
-        "<td><select class='ar-st" + (onCol(col(r.status)) === "#fff" ? " dk" : "") + "' data-f='status' style='" + stStyle(r.status) + "' aria-label='Status'>" + opts(stl, r.status, r.status ? "" : "<option value='' selected>Not set</option>") + "</select></td>" +
-        "<td><select class='ar-as' data-f='assigned' aria-label='Assigned'>" + opts(asl, r.assigned, "<option value=''" + (r.assigned ? "" : " selected") + ">Unassigned</option>") + "</select></td>" +
+        (ed ? "<td><select class='ar-st" + (onCol(col(r.status)) === "#fff" ? " dk" : "") + "' data-f='status' style='" + stStyle(r.status) + "' aria-label='Status'>" + opts(stl, r.status, r.status ? "" : "<option value='' selected>Not set</option>") + "</select></td>" +
+        "<td><select class='ar-as' data-f='assigned' aria-label='Assigned'>" + opts(asl, r.assigned, "<option value=''" + (r.assigned ? "" : " selected") + ">Unassigned</option>") + "</select></td>"
+          : "<td><span class='ar-chip' style='" + stStyle(r.status) + "'>" + esc(r.status || "Not set") + "</span></td><td>" + esc(r.assigned || "Unassigned") + "</td>") +
         "<td class='ar-d" + (late ? " late" : "") + "'" + (late ? " title='Posting date has passed'" : "") + ">" + (r.date ? esc(nice(r.date).replace(/, \d{4}$/, "")) + "<small>" + r.date.slice(0, 4) + "</small>" : "<span style='color:var(--mut)'>—</span>") + "</td>" +
         "<td class='ar-o'>" + (links(r.output).length ? "<div class='ar-ow'>" + (prev(links(r.output)[0], "ar-pv sm") || "") + links(r.output).map(function (u, i) { return "<a href='" + esc(u) + "' target='_blank' rel='noopener noreferrer'>Open" + (links(r.output).length > 1 ? " " + (i + 1) : "") + " ↗</a>"; }).join(" ") + "</div>" : r.output ? esc(r.output) : "<span>Not yet</span>") + "</td>" +
-        "<td><button type='button' class='btn' data-a='edit'>Details</button></td></tr>";
+        "<td>" + (ed ? "<button type='button' class='btn ar-eb' data-a='edit' aria-label='Edit " + esc(r.deliverables || "request") + "'>" + ICON_PEN + "Edit</button>" : "") + "</td></tr>";
     }).join("") + "</tbody></table></div>";
   }
+  var SAVED = "", QUIET = false; /* QUIET: redraw after a save without easing every row in again */
   function byId(id) { for (var i = 0; i < D.rows.length; i++) if (D.rows[i].id === id) return D.rows[i]; return null; }
   function update(r, fields, el) {
     var old = {}; Object.keys(fields).forEach(function (k) { old[k] = r[k]; r[k] = fields[k]; });
     if (el) el.classList.add("ar-busy");
     return apiPost({ action: "update", id: r.id, fields: fields }).then(function (x) {
       if (!x.ok) throw new Error(x.error || "Unknown error");
-      lset("xpm_ar_rows", D); setMsg("Saved to the sheet"); render();
+      lset("xpm_ar_rows", D); setMsg("Saved to the sheet"); SAVED = r.id; QUIET = true; render(); SAVED = ""; QUIET = false;
     }).catch(function (e) { Object.keys(old).forEach(function (k) { r[k] = old[k]; }); render(); alert("Couldn't save: " + e.message); });
   }
 
   /* ---------- details / new request ---------- */
   var md = document.createElement("div"); md.id = "ar-modal"; document.body.appendChild(md);
-  function closeForm() { md.innerHTML = ""; }
+  function closeForm() { /* fade out, then clear */
+    var m = md.querySelector(".modal"); if (!m || m.classList.contains("closing")) { if (!m) md.innerHTML = ""; return; }
+    m.classList.add("closing"); setTimeout(function () { if (m.parentNode === md) md.innerHTML = ""; }, 170);
+  }
+  /* read-only details: everything about a request, with previews of the references and the output */
+  function openView(r) {
+    function sec(t, inner) { return "<div class='ar-dvs'><h3>" + t + "</h3>" + inner + "</div>"; }
+    function txt(v, empty) { return v && String(v).trim() ? "<div class='tx'>" + esc(v) + "</div>" : "<div class='tx mu'>" + empty + "</div>"; }
+    var refs = links(r.refs), outs = links(r.output), refPv = refs.map(function (u) { return prev(u); }).join("");
+    var refTxt = String(r.refs || "").split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^https?:\/\//i.test(l); }).join("\n");
+    md.innerHTML = "<div class='modal' id='ar-back'><form class='ar-dv' id='ardv' onsubmit='return false'>" +
+      "<div class='ar-dvh'><h2>" + esc(r.deliverables || "Untitled") + "</h2><button type='button' class='ar-dvx' id='a-x' aria-label='Close'>" + ICON_X + "</button></div>" +
+      "<div class='ar-dvm'><span class='ar-chip' style='" + stStyle(r.status) + "'>" + esc(r.status || "Not set") + "</span>" +
+      (r.purpose ? "<span>Purpose <b>" + esc(r.purpose) + "</b></span>" : "") + (r.type ? "<span>Type <b>" + esc(r.type) + "</b></span>" : "") +
+      "<span>Assigned <b>" + esc(r.assigned || "Unassigned") + "</b></span>" + (r.date ? "<span>Posting <b>" + esc(nice(r.date)) + "</b></span>" : "") + "</div>" +
+      sec("Instructions", txt(r.instructions, "No instructions.")) +
+      sec("References", (refPv ? "<div class='ar-dvp'>" + refPv + "</div>" : "") + (refs.length ? "<div class='ar-links' style='margin-top:6px'>" + refs.map(function (u) { return "<a href='" + esc(u) + "' target='_blank' rel='noopener noreferrer'>" + esc(u) + "</a>"; }).join("") + "</div>" : "") + (refTxt ? txt(refTxt) : "") + (!refs.length && !refTxt ? txt("", "No references.") : "")) +
+      (r.captions ? sec("Captions", txt(r.captions)) : "") +
+      sec("Output", outs.length ? "<div class='ar-dvp'>" + outs.map(function (u) { return prev(u); }).join("") + "</div><div class='ar-links' style='margin-top:6px'>" + outs.map(function (u) { return "<a href='" + esc(u) + "' target='_blank' rel='noopener noreferrer'>" + esc(u) + "</a>"; }).join("") + "</div>" : txt(r.output, "Not delivered yet.")) +
+      /* view-only accounts can still move a request along: its status and output link */
+      (canEdit() ? "" : "<div class='ar-dvs ar-dvq'><h3>Update</h3><div class='ar-dvqr'><label>Status<select id='dv-st' class='ar-st' style='" + stStyle(r.status) + "'>" + opts(statuses(), r.status, r.status ? "" : "<option value='' selected>Not set</option>") + "</select></label>" +
+        "<label>Output link<input type='text' id='dv-out' value='" + esc(r.output || "") + "' placeholder='Link to the finished asset'></label></div><p class='ar-err' id='dv-err'></p><div class='btns'><button type='button' class='btn pri' id='dv-save'>Save</button></div></div>") +
+      "</form></div>";
+    $("#a-x").onclick = closeForm; $("#ar-back").onclick = function (e) { if (e.target.id === "ar-back") closeForm(); };
+    if ($("#dv-st")) {
+      $("#dv-st").onchange = function () { this.setAttribute("style", stStyle(this.value)); };
+      $("#dv-save").onclick = function () {
+        var f = {}, st = $("#dv-st").value, out = $("#dv-out").value.trim(), b = this;
+        if (st !== (r.status || "")) f.status = st; if (out !== String(r.output || "").trim()) f.output = out;
+        if (out && !/^https?:\/\//i.test(out.split(/\s+/)[0])) { $("#dv-err").textContent = "The output link must start with http:// or https://"; return; }
+        if (!Object.keys(f).length) { closeForm(); return; }
+        b.disabled = true; b.textContent = "Saving…";
+        apiPost({ action: "update", id: r.id, fields: f }).then(function (x) {
+          if (!x.ok) throw new Error(x.error || "Unknown error");
+          Object.keys(f).forEach(function (k) { r[k] = f[k]; }); lset("xpm_ar_rows", D); setMsg("Saved to the sheet"); closeForm(); SAVED = r.id; QUIET = true; render(); SAVED = ""; QUIET = false;
+        }).catch(function (e) { b.disabled = false; b.textContent = "Save"; $("#dv-err").textContent = "Couldn't save: " + e.message; });
+      };
+    }
+    $("#a-x").focus();
+  }
+  /* asset-requests.html#req=<id> (from the Ad Structure and the calendar) opens that request: the editor for editors, details for others */
+  function openFromHash() {
+    var m = /[#&]req=([^&]+)/.exec(location.hash); if (!m || !D) return;
+    var r = byId(decodeURIComponent(m[1])); if (!r) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    if (canEdit()) openForm(r); else openView(r);
+  }
   function openForm(r) {
     var v = r || { deliverables: "", purpose: purposes()[0] || "Socials", type: "", status: statuses()[0] || "Requested", assigned: "", date: "", output: "", instructions: "", refs: "", captions: "" };
     function ta(id, lb, val, ph) { return "<label>" + lb + "<textarea id='" + id + "' placeholder='" + (ph || "") + "'>" + esc(val) + "</textarea></label>"; }
@@ -239,7 +348,7 @@
       ta("a-ins", "Instructions", v.instructions, "Shot list, look and feel, what to avoid…") +
       ta("a-ref", "References", v.refs, "One link per line") + "<div class='ar-upr'><button type='button' class='btn' data-up='ref'>Upload image or video</button><span class='ar-upm' id='a-upm-ref'>Saved to the shared Drive folder. Pick several at once if you like.</span></div><input type='file' id='a-fref' accept='image/*,video/mp4,video/quicktime,video/webm' multiple hidden><div class='ar-links' id='a-refl'></div>" +
       ta("a-cap", "Captions", v.captions) +
-      "<p class='ar-err' id='a-err'></p><div class='btns'><button class='btn pri' type='submit'>" + (r ? "Save" : "Add request") + "</button><button class='btn' type='button' id='a-x'>Cancel</button>" + (D.sheetUrl ? "<a class='btn' href='" + esc(D.sheetUrl) + "' target='_blank' rel='noopener' style='margin-left:auto'>Open sheet</a>" : "") + "</div></form></div>";
+      "<p class='ar-err' id='a-err'></p><div class='btns'><button class='btn pri' type='submit'>" + (r ? "Save" : "Add request") + "</button><button class='btn' type='button' id='a-x'>Cancel</button>" + (r ? "<button class='btn dang' type='button' id='a-del-r' style='margin-left:auto'>Delete</button>" : D.sheetUrl ? "<a class='btn' href='" + esc(D.sheetUrl) + "' target='_blank' rel='noopener' style='margin-left:auto'>Open sheet</a>" : "") + "</div></form></div>";
     function refl() {
       var ls = links($("#a-ref").value);
       $("#a-refl").innerHTML = (ls.some(thumbOf) ? "<div class='ar-pvs'>" + ls.map(function (u) { return prev(u); }).join("") + "</div>" : "") + ls.map(function (u) { return "<a href='" + esc(u) + "' target='_blank' rel='noopener noreferrer'>" + esc(u) + "</a>"; }).join("");
@@ -266,6 +375,14 @@
     $("#a-fout").onchange = function () { var f = [].slice.call(this.files || []).slice(0, 1); this.value = ""; if (f.length) up("out", f); };
     $("#a-fref").onchange = function () { var f = [].slice.call(this.files || []); this.value = ""; if (f.length) up("ref", f); };
     $("#a-x").onclick = closeForm; $("#ar-back").onclick = function (e) { if (e.target.id === "ar-back") closeForm(); };
+    if ($("#a-del-r")) $("#a-del-r").onclick = function () {
+      if (!confirm("Delete “" + (r.deliverables || "this request") + "”?\n\nIt's removed from the Active tab of the Google Sheet for good. To keep a copy, use Archive instead." + (/calendar|ad structure/i.test(r.source) ? "\n\nIt was sent from the " + (/calendar/i.test(r.source) ? "Content Calendar" : "Ad Structure Editor") + "; sending it from there again would add it back." : ""))) return;
+      var b = this; b.disabled = true; b.textContent = "Deleting…";
+      apiPost({ action: "delete", id: r.id }).then(function (x) {
+        if (!x.ok) throw new Error(x.error === "Unknown action" ? "The Asset Requests script needs redeploying as a new version first." : x.error || "Unknown error");
+        D.rows = D.rows.filter(function (y) { return y.id !== r.id; }); lset("xpm_ar_rows", D); closeForm(); setMsg("Deleted “" + (r.deliverables || "request") + "” from the sheet."); render();
+      }).catch(function (e) { b.disabled = false; b.textContent = "Delete"; $("#a-err").textContent = "Couldn't delete: " + e.message; });
+    };
     $("#arf").onsubmit = function (e) {
       e.preventDefault();
       var f = { deliverables: $("#a-del").value.trim(), purpose: $("#a-pu").value.trim(), type: $("#a-ty").value, status: $("#a-st").value, assigned: $("#a-as").value, date: $("#a-date").value, output: $("#a-out").value.trim(), instructions: $("#a-ins").value, refs: $("#a-ref").value.trim(), captions: $("#a-cap").value };
@@ -280,7 +397,10 @@
     };
     $("#a-del").focus();
   }
-  addEventListener("keydown", function (e) { if (e.key === "Escape" && md.innerHTML) closeForm(); });
+  addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && md.innerHTML) closeForm();
+    else if (e.key === "/" && !md.innerHTML && $("#ar-q") && !/^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || "")) { e.preventDefault(); $("#ar-q").focus(); }
+  });
 
   /* ---------- archive: pick by posting date and status, review the list, confirm, then the rows move to the Archived tab ---------- */
   var AX = null;
@@ -348,13 +468,14 @@
     if (!a) return;
     var k = a.getAttribute("data-a");
     if (k === "refresh") load();
-    else if (k === "new") openForm(null);
-    else if (k === "archive") openArchive();
-    else if (k === "edit") { var r = byId(a.closest("tr").getAttribute("data-id")); if (r) openForm(r); }
+    else if (k === "new" && canEdit()) openForm(null);
+    else if (k === "archive" && canEdit()) openArchive();
+    else if (k === "edit" && canEdit()) { var r = byId(a.closest("tr").getAttribute("data-id")); if (r) openForm(r); }
+    else if (k === "view") { var r2 = byId(a.closest("tr").getAttribute("data-id")); if (r2) openView(r2); }
   });
   $("#main").addEventListener("change", function (e) {
     var el = e.target, f = el.getAttribute && el.getAttribute("data-f"); if (!f) return;
-    var r = byId(el.closest("tr").getAttribute("data-id")); if (!r) return;
+    var r = byId(el.closest("tr").getAttribute("data-id")); if (!r || !canEdit()) return;
     var o = {}; o[f] = el.value; update(r, o, el.closest("tr"));
   });
 

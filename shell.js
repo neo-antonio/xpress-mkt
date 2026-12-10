@@ -6,9 +6,15 @@
      XPM.reentrant       set true when the page can run its ready callback again after signing back in (otherwise the page reloads)
      XPM.url() / XPM.token() / XPM.feed("source=calendar")   the saved Apps Script connection
      XPM.assetUrl()      the Asset Requests web app (a separate Apps Script, AssetRequests.gs)
+     XPM.adsUrl() / XPM.adsFeed("source=meta")   the Ads web app (Ads.gs, the ad channel sheet)
      XPM.nav()           re-mark the active sidebar item (the shell also does this on every hash change)
      XPM.wipeOnSignOut(["key"])   localStorage keys to clear when signing out
      XPM.signOut()
+     XPM.me()            who is signed in: { u, name, admin, cal, ads, assets } (cal / ads / assets = "edit" or "view")
+     XPM.admin() / XPM.can("cal" | "ads" | "assets")   the admin can do everything; others by their Edit / View access
+     XPM.app()           app-wide switches from the admin: { importLock, share: { id, name, hideBudget } }
+     XPM.canImport()     false when the admin has locked CSV import (always true for the admin)
+     XPM.setApp(app) / XPM.setToken("user:password")   after Settings changes a switch or the person's own password
    To change the menu, edit CHANNELS and NAV below. That is the only place the sidebar is defined. */
 (function () {
   "use strict";
@@ -20,7 +26,7 @@
   var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
     "Data", ["acquisition.html", "Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"], "Ad Channels"]
     .concat(CHANNELS.map(function (c) { return ["index.html#ch-" + c[0], c[1], ""]; })); /* no icon: labels only (the brand tiles in BRANDS are now unused) */
-  var FOOT = [["index.html#integrations", "Integrations", "plug"], ["index.html#settings", "Settings", "gear"]];
+  var FOOT = [["index.html#integrations", "Integrations", "plug", "admin"], ["index.html#settings", "Settings", "gear"]];
 
   /* ---------- icons: one 24px grid, 2px round stroke, drawn with currentColor so they follow the theme and the active (blue) state ---------- */
   var ICONS = {
@@ -74,7 +80,10 @@
   var DEFAULT_URL = "https://script.google.com/macros/s/AKfycbxxLGUxFgzBK4r_6DdqSe9ZCD9GqUIt8nESuC33rp8ozmBtoAPwbiljJGLNUkiNNqZJ/exec";
   /* The Asset Requests sheet has its own Apps Script web app (AssetRequests.gs). Paste its /exec link here once it is deployed. */
   var DEFAULT_ASSET_URL = "https://script.google.com/macros/s/AKfycbyGMB_WYORsmB29DcJyFVZ4nTCiz1jUpgfqSylpLNnPkxTtm62JjPyk1pZMwWnYAOX-rQ/exec";
+  /* The Ads sheet has its own Apps Script web app (Ads.gs). Paste its /exec link here once it is deployed. */
+  var DEFAULT_ADS_URL = "https://script.google.com/macros/s/AKfycbzMpf6ivwVU2Y5-c45yN0twRVrZVV8K7dTzYjq_HI_MWBBKA9KN2BUeDcpDOBJEsJuR/exec";
   function url() { return prefs().metaUrl || DEFAULT_URL; }
+  function adsUrl() { return prefs().adsUrl || DEFAULT_ADS_URL; }
   function assetUrl() { return prefs().assetUrl || DEFAULT_ASSET_URL; }
   function token() { return prefs().metaToken || ""; }
 
@@ -88,6 +97,8 @@
     reentrant: false,
     url: url,
     assetUrl: assetUrl,
+    adsUrl: adsUrl,
+    adsFeed: function (q) { var u = adsUrl(), t = token(); return u ? u + (u.indexOf("?") > -1 ? "&" : "?") + q + (t ? "&token=" + encodeURIComponent(t) : "") : ""; },
     token: token,
     remember: function () { return prefs().remember; },
     feed: function (q) { var u = url(), t = token(); return u + (u.indexOf("?") > -1 ? "&" : "?") + q + (t ? "&token=" + encodeURIComponent(t) : ""); },
@@ -95,7 +106,16 @@
     onLock: function (fn) { lockFns.push(fn); },
     wipeOnSignOut: function (keys) { wipeKeys = wipeKeys.concat(keys || []); },
     nav: markActive,
-    signOut: signOut
+    signOut: signOut,
+    me: function () { return prefs().me || null; },
+    admin: function () { var m = prefs().me; return !!(m && m.admin); },
+    can: function (area) { var m = prefs().me; return !!m && (m.admin || m[area] === "edit"); },
+    app: function () { return prefs().app || { importLock: false, share: {} }; },
+    canImport: function () { return XPM.admin() || !XPM.app().importLock; },
+    setApp: function (a) { setPrefs({ app: a }); },
+    setToken: function (t) { setPrefs({ metaToken: t }); },
+    /* the strip a tool shows when the person can only view it */
+    viewBar: function (t) { return "<div class='vo-bar' role='note'><svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg><span><b>View only.</b> " + t + "</span></div>"; }
   };
 
   /* ---------- session: Remember me keeps a sign-in for 7 days, otherwise it lasts until the tab closes.
@@ -110,11 +130,12 @@
     var q = u + (u.indexOf("?") > -1 ? "&" : "?") + "action=ping&source=meta&t=" + Date.now() + "&token=" + encodeURIComponent(t);
     return fetch(q).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.ok) throw new Error(j && /token|password|user/i.test(j.error || "") ? "Incorrect username or password." : ((j && j.error) || "The script returned an error."));
+      return { me: j.me || { u: t.split(":")[0], name: "Admin", admin: true, cal: "edit", ads: "edit", assets: "edit" }, app: j.app || { importLock: false, share: {} } }; /* an older Code.gs only knows the admin */
     }, function () { throw new Error("Could not reach the server. Check the web app URL and your connection."); });
   }
 
   function unlock() {
-    XPM.locked = false; touchSeen(); document.body.classList.remove("locked"); $("#login").innerHTML = ""; markActive();
+    XPM.locked = false; touchSeen(); document.body.classList.remove("locked"); $("#login").innerHTML = ""; drawFoot(); markActive();
     if (booted && !XPM.reentrant) { location.reload(); return; } /* a page that can't restart itself starts fresh after a later sign-in */
     booted = true;
     readyFns.slice().forEach(function (fn) { fn(); });
@@ -126,7 +147,7 @@
     document.body.classList.add("locked"); showLogin(msg || "");
   }
   function signOut() {
-    setPrefs({ metaToken: "" });
+    setPrefs({ metaToken: "", me: null, app: null });
     try { wipeKeys.concat(["xpm_rem", "xpm_seen"]).forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.removeItem("xpm_sess"); } catch (e) {}
     lock("", true);
   }
@@ -153,8 +174,8 @@
       if (!user) { er.textContent = "Enter your username."; un.focus(); return; }
       if (!pw) { er.textContent = "Enter your password."; t.focus(); return; }
       btn.disabled = true; btn.textContent = "Checking…"; er.textContent = "";
-      verify(u, tok).then(function () {
-        fails = 0; var rm = $("#lgr").checked; setPrefs({ remember: rm, metaUrl: u, metaToken: tok, lastUser: user }); setRem(rm); unlock();
+      verify(u, tok).then(function (w) {
+        fails = 0; var rm = $("#lgr").checked; setPrefs({ remember: rm, metaUrl: u, metaToken: tok, lastUser: user, me: w.me, app: w.app }); setRem(rm); unlock();
       }, function (err) {
         if (err.message === "Incorrect username or password." && ++fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; err = new Error("Too many attempts. Try again in 30s."); }
         btn.disabled = false; btn.textContent = "Sign in"; er.textContent = err.message; t.value = ""; t.focus();
@@ -169,6 +190,14 @@
     var a = activeHref();
     [].forEach.call(document.querySelectorAll("#sb a.nav"), function (el) { el.classList.toggle("on", el.getAttribute("href") === a); });
   }
+  /* footer: Integrations is for the admin only; the signed-in name sits above Sign out */
+  function drawFoot() {
+    var m = prefs().me, adm = !!(m && m.admin);
+    $("#sbf").innerHTML = FOOT.filter(function (n) { return n[3] !== "admin" || adm; }).map(function (n) { return link(n[0], n[1], n[2]); }).join("") +
+      (m ? "<div class='who' title='" + esc(m.u) + "'><span>" + esc(adm ? "Admin" : m.name || m.u) + "</span><small>" + (adm ? "Full access" : ["cal", "ads", "assets"].some(function (k) { return m[k] === "edit"; }) ? "Can edit some tools" : "View only") + "</small></div>" : "") +
+      "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>";
+    $("#so").onclick = signOut; markActive();
+  }
   function closeSb() { $("#sb").classList.remove("open"); $("#scrim").classList.remove("open"); }
   function setCol(v) { document.body.classList.toggle("col", v); try { localStorage.setItem("xpm_col", v ? "1" : ""); } catch (e) {} }
 
@@ -181,8 +210,7 @@
       "<aside class='sb' id='sb' aria-label='Main menu'><div class='sbh'><a class='brand' href='index.html#home'><img class='logo l' src='icon/xpress-logo.png' alt='Xpress'><img class='logo d' src='icon/xpress-logo-dark.png' alt='Xpress'><span>Marketing</span></a><button class='ic' id='col' type='button' aria-label='Collapse sidebar'>" + icon("collapse", 20, true) + "</button></div><nav id='nav'></nav><div class='sbf' id='sbf'></div></aside>" +
       "<div class='scrim' id='scrim'></div>");
     $("#nav").innerHTML = NAV.map(function (n) { return typeof n === "string" ? "<div class='grp'>" + n + "</div>" : link(n[0], n[1], n[2]); }).join("");
-    $("#sbf").innerHTML = FOOT.map(function (n) { return link(n[0], n[1], n[2]); }).join("") + "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>";
-    $("#so").onclick = signOut;
+    drawFoot();
     $("#sb").addEventListener("click", function (e) { if (e.target.closest("a.nav") && innerWidth <= 860) closeSb(); });
     $("#burger").onclick = function () { if (innerWidth > 860) setCol(false); else { $("#sb").classList.add("open"); $("#scrim").classList.add("open"); } };
     $("#col").onclick = function () { if (innerWidth > 860) setCol(true); else closeSb(); };
@@ -203,7 +231,13 @@
     if (u0 && p.metaToken && !remOk() && !sessOk() && !seenOk()) { setPrefs({ metaToken: "" }); showLogin(""); }
     else if (u0 && p.metaToken) {
       unlock(); /* the token is re-checked quietly; only a rejected token goes back to sign-in */
-      verify(u0, p.metaToken).then(null, function (err) { if (err.message === "Incorrect username or password.") { setPrefs({ metaToken: "" }); lock(err.message, false); } });
+      verify(u0, p.metaToken).then(function (w) { /* access or switches changed since last time: save them and start the page again */
+        var was = JSON.stringify([prefs().me, prefs().app]); setPrefs({ me: w.me, app: w.app }); drawFoot();
+        if (was !== JSON.stringify([w.me, w.app])) { /* at most one reload a minute, so nothing can ever loop */
+          var last = 0; try { last = +sessionStorage.getItem("xpm_rl") || 0; sessionStorage.setItem("xpm_rl", String(Date.now())); } catch (x) {}
+          if (Date.now() - last > 60000) location.reload();
+        }
+      }, function (err) { if (err.message === "Incorrect username or password.") { setPrefs({ metaToken: "" }); lock(err.message, false); } });
     } else showLogin("");
   }
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);

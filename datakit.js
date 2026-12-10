@@ -13,6 +13,7 @@
   function fv(u, v) {
     if (v == null || !isFinite(v)) return "—";
     if (u === "pc") return v.toFixed(1) + "%";
+    if (u === "x2") return v.toFixed(2) + "×"; // a ratio, e.g. requests per user
     if (u === "p2") return "₱" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return N(v);
   }
@@ -94,17 +95,39 @@
     TABLES[o.id] = o;
     var t = db(), c = VW[o.view] || VW.week;
     var h = "<div class='wrap'><table class='dk-t' id='" + o.id + "'><thead><tr><th>Metric</th><th class='n'>" + c[0] + (o.curNote ? "<small>" + esc(o.curNote) + "</small>" : "") + "</th><th class='n'>" + c[1] + (o.prevNote ? "<small>" + esc(o.prevNote) + "</small>" : "") + "</th><th class='n'>" + c[2] + " Change (%)</th><th class='n'>Target</th><th>Status</th></tr></thead><tbody>";
+    /* sub rows (r.sub) fold under the row above them; the open/closed state is remembered per table and row */
+    var fold = folds(), par = null, kids = {};
+    o.rows.forEach(function (r) { if (r.sub && par) kids[par] = 1; else if (!r.sub) par = r.k; });
+    par = null;
     o.rows.forEach(function (r) {
       var tv = t.t[o.tkey(r.k)], sv = t.s[o.skey(r.k)], s = ST[sv];
-      h += "<tr data-k='" + esc(r.k) + "'><td class='dk-m'>" + esc(r.label) + (r.info ? " <span class='dk-i' tabindex='0' role='button' aria-label='About " + esc(r.label) + "'>i<span class='dk-tip' role='tooltip'>" + esc(r.info) + "</span></span>" : "") + "</td>" +
+      if (!r.sub) par = r.k;
+      var fk = o.id + "|" + par, shut = r.sub && par && fold[fk], tog = !r.sub && kids[r.k];
+      h += "<tr data-k='" + esc(r.k) + "'" + (r.sub ? " class='dk-sub" + (shut ? " dk-shut" : "") + "' data-pk='" + esc(par) + "'" : "") + "><td class='dk-m'>" +
+        esc(r.label) + (tog ? "<button type='button' class='dk-fold' data-fk='" + esc(o.id + "|" + r.k) + "' aria-expanded='" + (fold[o.id + "|" + r.k] ? "false" : "true") + "' aria-label='Show or hide the metrics under " + esc(r.label) + "' title='Show or hide the metrics under this one'>" + CHEV + "</button>" : "") +
+          (tog ? "<span class='dk-cnt'>" + o.rows.filter(function (x, j) { return x.sub && j > o.rows.indexOf(r) && o.rows.slice(o.rows.indexOf(r) + 1, j).every(function (y) { return y.sub; }); }).length + "</span>" : "") + (r.info ? " <span class='dk-i' tabindex='0' role='button' aria-label='About " + esc(r.label) + "'>" + INFO + "<span class='dk-tip' role='tooltip'>" + esc(r.info) + "</span></span>" : "") + "</td>" +
         "<td class='n dk-v'>" + (r.na ? "<span class='dk-mu' title='" + esc(r.na) + "'>—</span>" : fv(r.u, r.cur)) + "</td><td class='n'>" + (r.na ? "<span class='dk-mu'>—</span>" : fv(r.u, r.prev)) + "</td><td class='n'>" + chg(r) + "</td>" +
         "<td class='n dk-tc'><button type='button' class='dk-tb" + (has(tv) ? "" : " empty") + "' data-tg='" + esc(r.k) + "' data-u='" + r.u + "' title='Set target'>" + (has(tv) ? (r.lo ? "≤ " : "") + fv(r.u, +tv) : "Set target") + "</button></td>" +
         "<td class='dk-sc'><button type='button' class='dk-st " + (s ? sv : "none") + "' data-sg='" + esc(r.k) + "' aria-haspopup='menu'>" + (s ? "<b>" + s[0] + "</b>" + s[1] : "Set status") + "</button></td></tr>";
     });
     return h + "</tbody></table></div>";
   }
-  /* table interactions: pencil-free target editing and the status menu (one listener for every table) */
+  var FKEY = "xpm_dk_fold";
+  /* icons: an info "i" in a circle, and the chevron that folds sub rows (both drawn in currentColor) */
+  var INFO = "<svg viewBox='0 0 16 16' width='15' height='15' aria-hidden='true'><circle class='bg' cx='8' cy='8' r='7'/><circle cx='8' cy='8' r='6.6' fill='none' stroke='currentColor' stroke-width='1.3'/><circle cx='8' cy='4.9' r='.95' fill='currentColor'/><path d='M8 7.2v4.3' stroke='currentColor' stroke-width='1.5' stroke-linecap='round'/></svg>";
+  var CHEV = "<svg viewBox='0 0 16 16' width='14' height='14' aria-hidden='true'><path d='M4.25 6.25 8 10l3.75-3.75' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>";
+  function folds() { try { return JSON.parse(localStorage.getItem(FKEY)) || {}; } catch (e) { return {}; } }
+  /* table interactions: folding sub rows, pencil-free target editing and the status menu (one listener for every table) */
   document.addEventListener("click", function (e) {
+    var fb = e.target.closest(".dk-fold");
+    if (fb) {
+      var f = folds(), k = fb.dataset.fk, shut = !f[k], tr0 = fb.closest("tr");
+      if (shut) f[k] = 1; else delete f[k];
+      try { localStorage.setItem(FKEY, JSON.stringify(f)); } catch (x) {}
+      fb.setAttribute("aria-expanded", shut ? "false" : "true");
+      tr0.closest("tbody").querySelectorAll("tr.dk-sub[data-pk='" + tr0.dataset.k + "']").forEach(function (x) { x.classList.toggle("dk-shut", shut); });
+      return;
+    }
     var tb = e.target.closest(".dk-tb"), sb = e.target.closest(".dk-st"), mi = e.target.closest(".dk-sm button");
     if (mi) {
       var tr = mi.closest("tr"), o = TABLES[mi.closest("table").id]; if (!o) return;

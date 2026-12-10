@@ -519,7 +519,12 @@ function tools(ch) {
 /* Syncing several channels redraws the page once, at the end, and only when the numbers actually changed, so the page
    doesn't flicker and replay its animations as each channel comes back. */
 var BATCH = 0, PEND = false;
-function dataSig() { var t = JSON.stringify(rows) + JSON.stringify(AFROWS), h = 5381; for (var i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h + ":" + t.length; }
+/* a fingerprint of the numbers that ignores row order (channels come back in any order) */
+function dataSig() {
+  var sum = 0, n = 0;
+  [rows, AFROWS].forEach(function (l) { l.forEach(function (r) { var t = JSON.stringify(r), h = 5381; for (var i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; sum = (sum + h) >>> 0; n++; }); });
+  return sum + ":" + n;
+}
 var SIG = "";
 function redraw() { if (BATCH) { PEND = true; return; } var g = dataSig(); if (g === SIG && $("#main .view")) return; SIG = g; render(); }
 function syncAll() {

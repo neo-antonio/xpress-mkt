@@ -191,8 +191,11 @@
     [].forEach.call(document.querySelectorAll("#sb a.nav"), function (el) { el.classList.toggle("on", el.getAttribute("href") === a); });
   }
   /* footer: Integrations is for the admin only; the signed-in name sits above Sign out */
+  var FOOTSIG = "";
   function drawFoot() {
-    var m = prefs().me, adm = !!(m && m.admin);
+    var m = prefs().me, adm = !!(m && m.admin), sig = JSON.stringify(m || null);
+    if (sig === FOOTSIG && $("#so")) { markActive(); return; } /* nothing changed: leave the footer alone (no flicker) */
+    FOOTSIG = sig;
     $("#sbf").innerHTML = FOOT.filter(function (n) { return n[3] !== "admin" || adm; }).map(function (n) { return link(n[0], n[1], n[2]); }).join("") +
       (m ? "<div class='who' title='" + esc(m.u) + "'><span>" + esc(adm ? "Admin" : m.name || m.u) + "</span><small>" + (adm ? "Full access" : ["cal", "ads", "assets"].some(function (k) { return m[k] === "edit"; }) ? "Can edit some tools" : "View only") + "</small></div>" : "") +
       "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>";

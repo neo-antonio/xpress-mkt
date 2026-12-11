@@ -62,6 +62,7 @@
     ".ar-dvq{border-top:1px solid var(--line);padding-top:12px}.ar-dvqr{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:10px}.ar-dvqr label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mut)}",
     ".ar-dvqr input{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}.ar-dvqr .ar-st{width:100%;padding:8px 26px 8px 12px}",
     ".ar-n{font-weight:600;max-width:340px}.ar-n small{display:block;font-weight:500;color:var(--mut);font-size:11.5px;margin-top:2px}",
+    ".ar-src.ar-orph{color:var(--red);background:var(--badbg)}",
     ".ar-src{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:var(--accent);background:var(--soft);border-radius:10px;padding:1px 7px;vertical-align:1px}",
     ".ar-st{appearance:none;-webkit-appearance:none;border:0;border-radius:20px;padding:5px 26px 5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--sc) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23555' stroke-width='1.6'/%3E%3C/svg%3E\") no-repeat right 10px center;color:var(--so)}",
     ".ar-st.dk{background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E\")}",
@@ -109,7 +110,17 @@
   /* the Archived tab, until the script reports its own link */
   var ARCH_URL = "https://docs.google.com/spreadsheets/d/1WhVB-xavWWd6nNBX5xrbtL4yPoZcrE6IIKIKWprCmNw/edit?gid=166975228#gid=166975228";
   function archUrl() { return D.archiveUrl || ARCH_URL; }
-  var D = ls("xpm_ar_rows", { rows: [], statuses: [], assignees: [], types: [], purposes: [], sheetUrl: "" }), F = Object.assign({ q: "", st: "open", as: "", ty: "", pu: "", sort: "date", dir: 1 }, ls("xpm_ar_f", {}));
+  var D = ls("xpm_ar_rows", { rows: [], statuses: [], assignees: [], types: [], purposes: [], sheetUrl: "" }), F = Object.assign({ q: "", st: "open", as: "", ty: "", pu: "", ln: "", sort: "date", dir: 1 }, ls("xpm_ar_f", {}));
+  /* calendar post IDs (Content Calendar feed): a request sent from a calendar whose ID matches no post is orphaned (its post was deleted) */
+  var PIDS = ls("xpm_ar_pids", null);
+  function isCal(r) { return /calendar/i.test(String(r.source || "")); }
+  function calLab(r) { var m = /\b(PAX|DAX|COM)\s+Calendar\b/i.exec(String(r.source || "")); return m ? m[1].toUpperCase() + " Calendar" : "PAX Calendar"; } /* older rows say “Content Calendar”: those are all PAX */
+  function orphan(r) { return isCal(r) && PIDS && !PIDS[r.id]; }
+  function loadPids() {
+    return fetch(XPM.feed("source=calendar")).then(function (x) { return x.json(); }).then(function (j) {
+      if (!j || !j.ok) return; var o = {}; (j.posts || []).forEach(function (p) { o[p.id] = 1; }); PIDS = o; lset("xpm_ar_pids", o);
+    }).catch(function () {});
+  }
   D.rows.forEach(function (r) { r.purpose = r.purpose || ""; r.type = r.type || ""; });
   var msg = "", msgErr = false;
   function col(s) { return SC[String(s || "").trim().toLowerCase()] || "#e3e3e3"; }
@@ -174,6 +185,7 @@
       if (!r.ok) throw new Error(r.error || "Unknown error");
       D = { rows: (r.rows || []).map(function (x) { x.purpose = x.purpose || ""; x.type = x.type || ""; return x; }), statuses: r.statuses || [], assignees: r.assignees || [], types: r.types || [], purposes: r.purposes || [], sheetUrl: r.sheetUrl || "", archiveUrl: r.archiveUrl || "" }; lset("xpm_ar_rows", D);
       setMsg(D.rows.length + (D.rows.length === 1 ? " request" : " requests")); render(); openFromHash();
+      loadPids().then(function () { if ($("#ar-body")) render(); });
     }).catch(function (e) { setMsg("Couldn't load the sheet (" + e.message + "). Showing the last saved copy.", true); render(); });
   }
 
@@ -190,6 +202,9 @@
       if (F.as === "-" ? r.assigned.trim() : F.as && r.assigned !== F.as) return false;
       if (F.ty && r.type !== F.ty) return false;
       if (F.pu && r.purpose !== F.pu) return false;
+      if (F.ln === "orphan" && !orphan(r)) return false;
+      if (F.ln === "cal" && !(isCal(r) && !orphan(r))) return false;
+      if (/^(PAX|DAX|COM)$/.test(F.ln) && !(isCal(r) && calLab(r).indexOf(F.ln) === 0)) return false;
       return !q || [r.deliverables, r.instructions, r.captions, r.assigned, r.type, r.purpose].join(" ").toLowerCase().indexOf(q) > -1;
     }).sort(function (a, b) {
       var k = F.sort, x = String(a[k] || "").toLowerCase(), y = String(b[k] || "").toLowerCase();
@@ -215,18 +230,19 @@
       "<label class='ar-fc' id='fc-as'><span>Assigned</span><b></b><select id='ar-fas' aria-label='Assigned'></select></label>" +
       "<label class='ar-fc' id='fc-pu'><span>Purpose</span><b></b><select id='ar-fpu' aria-label='Purpose'></select></label>" +
       "<label class='ar-fc' id='fc-ty'><span>Type</span><b></b><select id='ar-fty' aria-label='Asset type'></select></label>" +
+      "<label class='ar-fc' id='fc-ln'><span>Calendar</span><b></b><select id='ar-fln' aria-label='Calendar link'></select></label>" +
       "<button type='button' class='ar-clr' id='ar-clr' hidden>Clear filters</button><span class='ar-cnt' id='ar-cnt'></span></div>" +
       "<div class='ar-sum' id='ar-sum'></div><div id='ar-body'></div></div>";
   }
   /* each filter chip shows its current choice; chips that narrow the list are tinted */
   function chips() {
-    [["st", "#ar-fst", "open"], ["as", "#ar-fas", ""], ["pu", "#ar-fpu", ""], ["ty", "#ar-fty", ""]].forEach(function (x) {
+    [["st", "#ar-fst", "open"], ["as", "#ar-fas", ""], ["pu", "#ar-fpu", ""], ["ty", "#ar-fty", ""], ["ln", "#ar-fln", ""]].forEach(function (x) {
       var sel = $(x[1]), w = sel.parentNode, o = sel.options[sel.selectedIndex];
       w.querySelector("b").textContent = o ? o.textContent.replace(/ \(.*\)$/, "") : "";
       w.classList.toggle("set", F[x[0]] !== x[2]);
       var dot = w.querySelector("i"); if (x[0] === "st" && F.st !== "open" && F.st !== "all") { if (!dot) { dot = document.createElement("i"); w.insertBefore(dot, w.querySelector("b")); } w.setAttribute("style", stStyle(F.st)); } else if (dot) { dot.remove(); w.removeAttribute("style"); }
     });
-    var any = F.q || F.st !== "open" || F.as || F.pu || F.ty; $("#ar-clr").hidden = !any;
+    var any = F.q || F.st !== "open" || F.as || F.pu || F.ty || F.ln; $("#ar-clr").hidden = !any;
     $("#ar-qw").classList.toggle("has", !!F.q);
   }
   function render() {
@@ -235,8 +251,8 @@
       $("#ar-q").value = F.q;
       var qt; $("#ar-q").addEventListener("input", function () { F.q = this.value; lset("xpm_ar_f", F); chips(); clearTimeout(qt); qt = setTimeout(body, 120); });
       $("#ar-qx").onclick = function () { F.q = ""; $("#ar-q").value = ""; lset("xpm_ar_f", F); chips(); body(); $("#ar-q").focus(); };
-      $("#ar-clr").onclick = function () { F.q = ""; F.st = "open"; F.as = F.pu = F.ty = ""; lset("xpm_ar_f", F); render(); };
-      [["#ar-fst", "st"], ["#ar-fas", "as"], ["#ar-fty", "ty"], ["#ar-fpu", "pu"]].forEach(function (x) { $(x[0]).addEventListener("change", function () { F[x[1]] = this.value; lset("xpm_ar_f", F); chips(); body(); }); });
+      $("#ar-clr").onclick = function () { F.q = ""; F.st = "open"; F.as = F.pu = F.ty = F.ln = ""; lset("xpm_ar_f", F); render(); };
+      [["#ar-fst", "st"], ["#ar-fas", "as"], ["#ar-fty", "ty"], ["#ar-fpu", "pu"], ["#ar-fln", "ln"]].forEach(function (x) { $(x[0]).addEventListener("change", function () { F[x[1]] = this.value; lset("xpm_ar_f", F); chips(); body(); }); });
     }
     var o = $("#ar-open"); if (D.sheetUrl) { o.href = D.sheetUrl; o.hidden = false; }
     $("#ar-fst").innerHTML = "<option value='open'>Open (hides Posted, Done, Archived)</option><option value='all'>All statuses</option>" + statuses().map(function (s) { return "<option" + (F.st === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
@@ -247,6 +263,10 @@
     $("#ar-fty").value = F.ty;
     $("#ar-fpu").innerHTML = "<option value=''>All purposes</option>" + purposes().map(function (s) { return "<option" + (F.pu === s ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
     $("#ar-fpu").value = F.pu;
+    var no = D.rows.filter(orphan).length;
+    $("#ar-fln").innerHTML = "<option value=''>All requests</option><option value='cal'>Linked to a calendar post</option>" + ["PAX", "DAX", "COM"].map(function (k) { return "<option value='" + k + "'>" + k + " Calendar</option>"; }).join("") +
+      "<option value='orphan'" + (PIDS ? "" : " disabled") + ">Orphaned: post deleted" + (PIDS ? " (" + no + ")" : " (checking…)") + "</option>";
+    $("#ar-fln").value = F.ln; if ($("#ar-fln").value !== F.ln) { F.ln = ""; $("#ar-fln").value = ""; }
     chips(); body();
   }
   function body() {
@@ -263,7 +283,7 @@
       return "<th><button type='button' data-sort='" + h[0] + "' class='" + (on ? "on" : "") + "' title='Sort: " + tip + "'>" + h[1] + "<i>" + (on ? (F.dir > 0 ? "▲" : "▼") : "▲▼") + "</i></button></th>";
     }).join("") + "<th></th></tr></thead><tbody>" + rs.map(function (r) {
       var late = r.date && r.date < t && !isClosed(r.status);
-      return "<tr data-id='" + esc(r.id) + "'" + (r.id === SAVED ? " class='ar-saved'" : "") + "><td class='ar-n'><button type='button' class='ar-open' data-a='view' title='Show the full request'>" + esc(r.deliverables || "Untitled") + "</button>" + (/calendar/i.test(r.source) ? "<span class='ar-src' title='Sent from the Content Calendar'>Calendar</span>" : /ad structure/i.test(r.source) ? "<span class='ar-src' title='Sent from the Ad Structure Editor'>Ad plan</span>" : "") + (r.instructions ? "<small>" + esc(r.instructions.length > 90 ? r.instructions.slice(0, 89) + "…" : r.instructions) + "</small>" : "") + "</td>" +
+      return "<tr data-id='" + esc(r.id) + "'" + (r.id === SAVED ? " class='ar-saved'" : "") + "><td class='ar-n'><button type='button' class='ar-open' data-a='view' title='Show the full request'>" + esc(r.deliverables || "Untitled") + "</button>" + (isCal(r) ? "<span class='ar-src' title='Sent from the Content Calendar (" + esc(calLab(r)) + ")'>" + esc(calLab(r)) + "</span>" + (orphan(r) ? "<span class='ar-src ar-orph' title='Its calendar post was deleted. Connect it to a post from the Content Calendar, or archive it.'>Post deleted</span>" : "") : /ad structure/i.test(r.source) ? "<span class='ar-src' title='Sent from the Ad Structure Editor'>Ad plan</span>" : "") + (r.instructions ? "<small>" + esc(r.instructions.length > 90 ? r.instructions.slice(0, 89) + "…" : r.instructions) + "</small>" : "") + "</td>" +
         "<td>" + esc(r.purpose || "—") + "</td><td>" + esc(r.type || "—") + "</td>" +
         (ed ? "<td><select class='ar-st" + (onCol(col(r.status)) === "#fff" ? " dk" : "") + "' data-f='status' style='" + stStyle(r.status) + "' aria-label='Status'>" + opts(stl, r.status, r.status ? "" : "<option value='' selected>Not set</option>") + "</select></td>" +
         "<td><select class='ar-as' data-f='assigned' aria-label='Assigned'>" + opts(asl, r.assigned, "<option value=''" + (r.assigned ? "" : " selected") + ">Unassigned</option>") + "</select></td>"
@@ -337,7 +357,8 @@
     var v = r || { deliverables: "", purpose: purposes()[0] || "Socials", type: "", status: statuses()[0] || "Requested", assigned: "", date: "", output: "", instructions: "", refs: "", captions: "" };
     function ta(id, lb, val, ph) { return "<label>" + lb + "<textarea id='" + id + "' placeholder='" + (ph || "") + "'>" + esc(val) + "</textarea></label>"; }
     md.innerHTML = "<div class='modal' id='ar-back'><form id='arf'><h2>" + (r ? "Request details" : "New request") + "</h2>" +
-      (r && /calendar/i.test(r.source) ? "<p class='note' style='margin:-6px 0 0'>Sent from the Content Calendar. Sending the post again updates the deliverable, asset type, date, instructions, references and captions; assigned and output stay as you set them here.</p>" : "") +
+      (r && orphan(r) ? "<p class='note' style='margin:-6px 0 0;color:var(--red)'>Orphaned: its " + esc(calLab(r)) + " post was deleted. In the Content Calendar, open a post and choose Request asset (or pick it when adding a new post) to connect it again.</p>" : "") +
+      (r && /calendar/i.test(r.source) ? "<p class='note' style='margin:-6px 0 0'>Sent from the " + esc(calLab(r)) + ". Sending the post again updates the deliverable, asset type, date, instructions, references and captions; assigned and output stay as you set them here.</p>" : "") +
       "<label>Deliverables<input type='text' id='a-del' value='" + esc(v.deliverables) + "' placeholder='What needs to be made?'></label>" +
       "<div class='two'><label>Purpose<input type='text' id='a-pu' list='a-pul' value='" + esc(v.purpose) + "'><datalist id='a-pul'>" + purposes().map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("") + "</datalist></label>" +
       "<label>Asset type<select id='a-ty'>" + opts(types(), v.type, "<option value=''" + (v.type ? "" : " selected") + ">Not set</option>") + "</select></label></div>" +

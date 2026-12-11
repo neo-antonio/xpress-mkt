@@ -839,3 +839,4 @@ body.col .sbf .cred{display:none}
 .dk-exp .card>h2,.dk-exp .chart-head{padding-right:34px}
 .kpi b .dk-ks{font-size:12px;font-weight:600;color:var(--mut);letter-spacing:0;white-space:nowrap}
 .dk-daily{margin-top:14px}.dk-dh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.dk-dh h3{margin:0;font-size:14px;font-weight:700}.dk-dh>div{display:flex;flex-wrap:wrap;gap:8px}
+input::placeholder,textarea::placeholder{font-weight:400}

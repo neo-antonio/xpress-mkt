@@ -12,7 +12,7 @@
 (function () {
   "use strict";
   var KEY = "xpm_acq", PKEY = "xpm_acq_prefs", D = null, busy = false, err = "", msg = "", P = null, G = null, RAWN = 200;
-  var SRC = { af_acqui: "AF Acqui", af_cohort: "AF Cohort", google_af: "Google AF", meta_af: "Meta AF", google: "Google Ads", meta: "Meta Ads", tiktok: "TikTok Ads", pokkt: "Pokkt" };
+  var SRC = { af_acqui: "AF Acqui", af_cohort: "AF Cohort", google_af: "Google AF", meta_af: "Meta AF", google: "Google Ads", meta: "Meta Ads", tiktok: "TikTok Ads", pokkt: "Pokkt", dpr: "Daily Performance Report (Databricks)" };
   var CHAN = [["google_af", "Google AF"], ["meta_af", "Meta AF"]], CHN = { google_af: "Google AF", meta_af: "Meta AF" };
   var FILTERS = [["all", "All"], ["organic", "Organic"], ["paid", "Paid"]];
   var RANGES = [["7", "Last 7 days"], ["14", "Last 14 days"], ["30", "Last 30 days"], ["tm", "This month"], ["lm", "Last month"], ["all", "All time"], ["c", "Custom"]];
@@ -20,7 +20,8 @@
   /* categorical colours in fixed order (validated for colour-blind separation on both themes); a source keeps its colour on every chart */
   var PAL = { l: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"], d: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"] }, OTHER = "#94a3b0";
   var PF = (function () { try { return JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) { return {}; } })();
-  PF.f = PF.f || "all"; PF.tab = PF.tab || "ov"; PF.rng = PF.rng || "30"; PF.pm = PF.pm || "i"; PF.cv = PF.cv || "week"; PF.dms = Array.isArray(PF.dms) && PF.dms.length ? PF.dms : [PF.dm || "i"]; PF.db = PF.db || "tot"; PF.cm = PF.cm || "booking"; PF.cs = PF.cs || "pc";
+  PF.f = PF.f || "all"; PF.tab = PF.tab || "ov"; PF.rng = PF.rng || "30"; PF.pm = PF.pm || "i"; PF.cv = PF.cv || "week"; PF.dms = Array.isArray(PF.dms) && PF.dms.length ? PF.dms : [PF.dm || "i"]; PF.db = PF.db || "tot"; PF.cm = PF.cm || "booking"; PF.css = Array.isArray(PF.css) && PF.css.length ? PF.css : [PF.cs || "pc"];
+  PF.dbx = PF.dbx || {}; PF.ret = PF.ret || { rng: "30" }; PF.rms = Array.isArray(PF.rms) && PF.rms.length ? PF.rms : ["d1", "d7"]; PF.rcv = PF.rcv || "week";
   if (PF.week && !PF.ck_week) PF.ck_week = PF.week;
   function savePF() { try { localStorage.setItem(PKEY, JSON.stringify(PF)); } catch (e) {} }
 
@@ -45,9 +46,10 @@
   function tot(r) { return !r.alone; } /* totals only: standalone (custom-targeting) areas are already inside them */
   function sync() {
     if (busy) return; busy = true; err = ""; draw();
-    var errs = {}, chan = {}, spend = {}, acq = null, fx = 0, coh = [];
+    var errs = {}, chan = {}, spend = {}, acq = null, fx = 0, coh = [], dbx = [];
     var jobs = [
       feed("af_acqui").then(function (j) { if (j.v !== 2) throw new Error("Redeploy Code.gs as a new version so it can read media sources"); acq = j; }),
+      feed("dpr").then(function (j) { if (!j.acq) errs.dpr = "redeploy Code.gs as a new version so it can read the report's Acquisition tab"; else { dbx = j.acq; if (!j.acq.length) errs.dpr = "the report has no Acquisition tab"; } }, function (e) { errs.dpr = /Redeploy|Unknown/.test(e.message) ? "redeploy Code.gs as a new version" : e.message; }),
       feed("af_cohort").then(function (j) { coh = j.rows || []; }, function (e) { errs.af_cohort = /Redeploy|Unknown/.test(e.message) ? "redeploy Code.gs as a new version" : e.message; }),
       Promise.all(CHAN.map(function (c) {
         var s = c[0], m = chan[s] = {};
@@ -61,18 +63,22 @@
       }))
     ];
     Promise.all(jobs).then(function () {
-      D = { v3: 1, at: Date.now(), coh: coh, rows: acq.rows || [], src: acq.src || [], cfg: acq.cfg || {}, hasRev: !!acq.hasRev, hasPot: !!acq.hasPot, chan: chan, spend: spend, errs: errs, fx: fx }; index(); save();
+      D = { v3: 1, at: Date.now(), coh: coh, rows: acq.rows || [], src: acq.src || [], cfg: acq.cfg || {}, hasRev: !!acq.hasRev, hasPot: !!acq.hasPot, chan: chan, spend: spend, errs: errs, fx: fx, dbx: dbx }; index(); save();
     }, function (e) { err = "Could not load AF Acqui (" + e.message + ")."; }).then(function () { busy = false; draw(); });
   }
 
   /* ---------- the model: each day split into media sources ---------- */
-  var BYDAY = {}, DAYS = [], NAMES = [], COLOR = {};
+  var BYDAY = {}, DAYS = [], NAMES = [], COLOR = {}, DBX = {}, DBDAYS = [];
   function index() {
     BYDAY = {}; var tot = {};
     D.src.forEach(function (r) { (BYDAY[r.day] || (BYDAY[r.day] = [])).push(r); if (r.src) tot[r.src] = (tot[r.src] || 0) + (r.installs || 0); });
     DAYS = Object.keys(BYDAY).sort();
     D.hasRev = D.src.some(function (r) { return r.rev; }); D.hasPot = D.src.some(function (r) { return r.prev; }); /* columns with numbers in them */
     NAMES = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a] || (a < b ? -1 : 1); }); /* all-time size order: fixes each source's colour */
+    /* Databricks (report's Acquisition tab), by sign-up day: i installs (AppsFlyer), s sign-ups, bx first booking request ever, b0 first request same day,
+       rx first completed trip ever, d1 / d7 retained (null = pending) */
+    DBX = {}; (D.dbx || []).forEach(function (r) { if (r[2] != null) DBX[r[0]] = { i: r[1], s: r[2] || 0, bx: r[3] || 0, b0: r[4] || 0, rx: r[5] || 0, d1: r[6], d7: r[7] }; });
+    DBDAYS = Object.keys(DBX).sort();
     paint();
   }
   /* colours go to the biggest sources of all time (legacy "Organic & other" and channel parts included), so a source keeps
@@ -85,6 +91,14 @@
   function typeOf(name) { var c = D.cfg[name]; return c && c.t ? c.t : /organic/i.test(name) ? "organic" : "paid"; }
   function linkOf(name) { var c = D.cfg[name]; return c && CHN[c.link] ? c.link : ""; }
   function z() { return { i: 0, s: 0, b: 0, r: 0, rev: 0, prev: 0 }; }
+  /* Databricks overlay: Sign-ups, Activation and First Ride can show the report's numbers (Databricks, by sign-up day) instead of AppsFlyer's.
+     Only for All users: Databricks has no media-source split. */
+  /* conv = the conversion rates (Install to Activation and the four under it): installs from AppsFlyer, the rest from Databricks */
+  var DBK = ["s", "b", "r", "conv"], DBLAB = { s: "Completed sign-ups (Databricks)", b: "First booking request, ever (Databricks)", r: "First completed trip, ever (Databricks)" };
+  function dbCan() { return DBDAYS.length > 0 && PF.f === "all"; }
+  function dbOn(k) { return dbCan() && DBK.indexOf(k) > -1 && !!PF.dbx[k]; }
+  function dbState() { var n = DBK.filter(function (k) { return PF.dbx[k]; }).length; return !dbCan() || !n ? "off" : n === DBK.length ? "on" : "part"; }
+  var DBI = "<img class='dbi' src='icon/databricks.png' alt=''>";
   function add(o, x) { o.i += x.i; o.s += x.s; o.b += x.b; o.r += x.r; o.rev += x.rev || 0; o.prev += x.prev || 0; return o; }
   /* parts of one day: [{ name, t, i, s, b, r, rev, prev, via, af }] */
   function parts(day) {
@@ -125,8 +139,15 @@
     });
     if (!n) return null;
     function rate(a, b) { return b ? a / b * 100 : null; }
+    /* the report's numbers for the same days (Databricks) */
+    var x = { s: 0, b: 0, r: 0, b0: 0, n: 0 };
+    days.forEach(function (d) { var q = DBX[d]; if (q && BYDAY[d]) { x.s += q.s; x.b += q.bx; x.r += q.rx; x.b0 += q.b0; x.n++; } });
+    o.af = { s: o.s, b: o.b, r: o.r }; o.dbx = x;
+    if (f === "all") ["s", "b", "r"].forEach(function (k) { if (dbOn(k)) o[k] = x[k]; });
+    var q = f === "all" && dbOn("conv") ? x : o.af; /* the rates follow their own Databricks button, not the count cards' */
     o.days = n; o.legacy = legacy; o.by = by; o.disc = disc; o.spend = spend;
-    o.conv = rate(o.b, o.i); o.reg = rate(o.s, o.i); o.act = rate(o.b, o.s); o.ful = rate(o.r, o.b); o.sact = rate(o.r, o.i);
+    o.conv = rate(q.b, o.i); o.reg = rate(q.s, o.i); o.act = rate(q.b, q.s); o.ful = rate(q.r, q.b); o.sact = rate(q.r, o.i);
+    o.sactCard = rate(o.r, o.i); /* under First Ride: matches that card's own source */
     o.cac = f === "organic" ? null : o.r ? spend / o.r : null;
     o.roas = f === "organic" ? null : spend ? o.prev / spend : null;
     o.fare = o.b ? o.prev / o.b : null; /* average fare per passenger: potential revenue ÷ activation */
@@ -139,15 +160,28 @@
 
   /* ---------- scorecards ---------- */
   var kpi = XDK.kpi;
+  /* a scorecard that can flip to Databricks: a small logo button in its corner; filled navy when it shows Databricks */
+  function dkpi(k, html) {
+    if (!DBDAYS.length) return html;
+    var can = dbCan(), on = dbOn(k);
+    return html.replace("<div class='kpi'", "<div class='kpi hasdb" + (on ? " dbx" : "") + "'").replace("<span>", "<button type='button' class='dbb' data-dbk='" + k + "' aria-pressed='" + on + "'" + (can ? "" : " disabled") +
+      " title='" + (can ? (on ? "Databricks data. Click to show AppsFlyer data" : "Click to show Databricks data (the report)") : "Databricks has no media-source split: choose All users") + "'>" + DBI + "</button><span>");
+  }
+  function dbSwitch() {
+    if (!DBDAYS.length) return "";
+    var st = dbState(), can = dbCan();
+    return "<div class='dk-f'><span>Databricks</span><button type='button' class='swt acq-dbm " + st + "' role='switch' aria-checked='" + (st !== "off") + "'" + (can ? " title='Sign-ups, Activation and First Ride from the Daily Performance Report (Databricks)'" : " disabled title='Databricks has no media-source split: choose All users'") + "><span class='trk'><i></i></span><span class='st'>" + (st === "on" ? "On" : st === "part" ? "Partial" : "Off") + "</span></button></div>";
+  }
   function cards(R) {
     var a = agg(R.days), b = R.pdays.length ? agg(R.pdays) : null, f = PF.f, org = f === "organic";
     if (!a) return "<div class='empty'>No AF Acqui data in " + esc(rlab(R.a, R.b)) + ".</div>";
     function p(k) { return b ? b[k] : null; }
     return XDK.kpis([
-      kpi("Installs", "n", a.i, p("i"), 0, "AppsFlyer installs"), kpi("Sign-ups", "n", a.s, p("s"), 0, "signup_completed"),
-      kpi("Activation", "n", a.b, p("b"), 0, "booking_created: first ride attempt"),
-      kpi("First Ride", "n", a.r, p("r"), 0, "ride_completed. The small figure is the Successful Activation Rate: First Ride ÷ Installs", a.sact == null ? "" : a.sact.toFixed(1) + "% of installs"),
-      kpi("Install to Activation Conv.", "pc", a.conv, p("conv"), 0, "Activation ÷ Installs")
+      kpi("Installs", "n", a.i, p("i"), 0, "AppsFlyer installs"),
+      dkpi("s", kpi("Sign-ups", "n", a.s, p("s"), 0, dbOn("s") ? DBLAB.s + ": new Passenger accounts created that day" : "AppsFlyer signup_completed")),
+      dkpi("b", kpi("Activation", "n", a.b, p("b"), 0, dbOn("b") ? DBLAB.b + ", by sign-up day. The small figure is Day 0: first request on the sign-up day" : "AppsFlyer booking_created: first ride attempt", dbOn("b") ? N(a.dbx.b0) + " on day 0" : "")),
+      dkpi("r", kpi("First Ride", "n", a.r, p("r"), 0, (dbOn("r") ? DBLAB.r + ", by sign-up day" : "AppsFlyer ride_completed") + ". The small figure is the Successful Activation Rate: First Ride ÷ Installs", a.sactCard == null ? "" : a.sactCard.toFixed(1) + "% of installs")),
+      dkpi("conv", kpi("Install to Activation Conv.", "pc", a.conv, p("conv"), 0, dbOn("conv") ? "First booking request, ever (Databricks) ÷ Installs (AppsFlyer). The rates in the Comparison table follow this too" : "Activation (AppsFlyer booking_created) ÷ Installs"))
     ], 5) + XDK.kpis([
       org ? "" : kpi("Spend", "p2", a.spend, p("spend"), 0, "Ad spend across all ad channels"),
       org ? "" : kpi(f === "paid" ? "CAC" : "Blended CAC", "p2", a.cac, p("cac"), 1, "Ad spend ÷ First Rides"),
@@ -164,10 +198,29 @@
     var sum = l.reduce(function (s, x) { return s + x.v; }, 0), keep = [], rest = [];
     l.forEach(function (x, i) { (i < n - 1 && (!min || x.v / sum >= min) ? keep : rest).push(x); });
     if (rest.length === 1 && keep.length < n) keep.push(rest.pop());
-    if (rest.length) keep.push({ name: "Other", v: rest.reduce(function (s, x) { return s + x.v; }, 0), other: rest.length });
+    if (rest.length) keep.push({ name: "Other", v: rest.reduce(function (s, x) { return s + x.v; }, 0), other: rest.length, items: rest });
     return keep;
   }
   function col(name) { return name === "Other" ? OTHER : COLOR[name] || OTHER; }
+  var OCHEV = "<svg class='chev' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg>";
+  /* yesterday in Manila: the last full day any feed could have */
+  function yday() { return XDK.addD(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), -1); }
+  function lagDays() { var l = DAYS[DAYS.length - 1]; if (!l) return 0; var n = 0, d = l; while (d < yday() && n < 400) { d = XDK.addD(d, 1); n++; } return n; }
+  /* small print under the media-source charts: where the numbers come from and how far the import reaches */
+  function afFoot(a, k) {
+    if (!a) return "";
+    var last = DAYS[DAYS.length - 1], lag = lagDays(), via = {}, R = range(), l = [];
+    Object.keys(a.by).forEach(function (n) { R.days.forEach(function (d) { if (BYDAY[d]) parts(d).forEach(function (p) { if (p.name === n && p.via) via[CHN[p.via]] = 1; }); }); });
+    l.push("From your AppsFlyer import (AF Acqui), up to " + XDK.dlab(last, 1) + (lag > 1 ? ", " + lag + " days behind" : "") + ".");
+    if (Object.keys(via).length) l.push(Object.keys(via).join(" and ") + " use" + (Object.keys(via).length > 1 ? "" : "s") + " the channel tab's numbers (gear icon).");
+    if (a.legacy) l.push("Days imported without a media source show as Organic & other: the total minus the channel tabs.");
+    if (k === "prev" || k === "rev") {
+      var have = R.days.filter(function (d) { return (BYDAY[d] || []).some(function (r) { return r[k]; }); }).length, all = R.days.filter(function (d) { return BYDAY[d]; }).length;
+      if (have < all) l.push((all - have) + " of " + all + " days have no " + (k === "rev" ? "Revenue" : "Potential Revenue") + " in the import and count as ₱0.");
+    }
+    if (dbOn(k)) l.push("Databricks is on for this metric above, but it has no media-source split, so this chart stays on AppsFlyer.");
+    return "<p class='acq-ft'>" + esc(l.join(" ")) + "</p>";
+  }
   function pie(a) {
     var lab = PIEM.filter(function (m) { return m[0] === PF.pm; })[0][1];
     var h = "<div class='chart-card acq-pie'><div class='chart-head'><h3>" + esc(lab) + " by media source</h3>" + XDK.seg("acq-pm", PIEM, PF.pm) + "</div>";
@@ -182,8 +235,12 @@
       ang = e;
     });
     svg += "</svg>";
-    var lg = "<ul class='acq-lg'>" + l.map(function (x) { return "<li><i style='background:" + col(x.name) + "'></i><span title='" + esc(x.name) + "'>" + esc(x.name) + (x.other ? " <small>(" + x.other + " sources)</small>" : "") + "</span><b>" + N(x.v) + "</b><small>" + (x.v / sum * 100).toFixed(1) + "%</small></li>"; }).join("") + "</ul>";
-    return h + "<div class='acq-pw'>" + svg + lg + "</div></div>";
+    var lg = "<ul class='acq-lg'>" + l.map(function (x) {
+      if (!x.other) return "<li><i style='background:" + col(x.name) + "'></i><span title='" + esc(x.name) + "'>" + esc(x.name) + "</span><b>" + N(x.v) + "</b><small>" + (x.v / sum * 100).toFixed(1) + "%</small></li>";
+      return "<li class='acq-oth'><button type='button' id='acq-oth' aria-expanded='" + !!PF.otho + "' title='Show the media sources inside Other'><i style='background:" + OTHER + "'></i><span>Other <small>(" + x.other + " sources)</small>" + OCHEV + "</span><b>" + N(x.v) + "</b><small>" + (x.v / sum * 100).toFixed(1) + "%</small></button>" +
+        (PF.otho ? "<ul class='acq-ol'>" + x.items.map(function (y) { return "<li><span title='" + esc(y.name) + "'>" + esc(y.name) + "</span><b>" + N(y.v) + "</b><small>" + (y.v / sum * 100).toFixed(1) + "%</small></li>"; }).join("") + "</ul>" : "") + "</li>";
+    }).join("") + "</ul>";
+    return h + "<div class='acq-pw'>" + svg + lg + "</div>" + afFoot(a, PF.pm) + "</div>";
   }
   function bars(a) {
     var opts = [["rev", "Revenue"], ["prev", "Potential Revenue"]], both = D.hasRev && D.hasPot, k = both ? PF.bm || "prev" : D.hasRev ? "rev" : "prev";
@@ -191,8 +248,8 @@
     var l = a ? top(a.by, k, 10) : [], mx = l.length ? Math.max.apply(null, l.map(function (x) { return x.v; })) : 0;
     if (!mx) return h + "<div class='empty'>" + (D[k === "rev" ? "hasRev" : "hasPot"] ? "No " + (k === "rev" ? "revenue" : "potential revenue") + " in this range." : "AF Acqui has no " + (k === "rev" ? "Revenue" : "Potential Revenue") + " column yet. Import an AppsFlyer export that includes it.") + "</div></div>";
     return h + "<div class='acq-bars' role='img' aria-label='Media sources by " + (k === "rev" ? "revenue" : "potential revenue") + ", highest first'>" + l.map(function (x) {
-      return "<div class='acq-bc' title='" + esc(x.name + ": " + fv("p2", x.v)) + "'><small>" + money(x.v) + "</small><div class='acq-bt'><i style='height:" + Math.max(1.5, x.v / mx * 100).toFixed(1) + "%;background:" + col(x.name) + "'></i></div><span>" + esc(x.name) + "</span></div>";
-    }).join("") + "</div></div>";
+      return "<div class='acq-bc' title='" + esc(x.name + ": " + fv("p2", x.v) + (x.items ? "\n" + x.items.map(function (y) { return y.name + ": " + fv("p2", y.v); }).join("\n") : "")) + "'><small>" + money(x.v) + "</small><div class='acq-bt'><i style='height:" + Math.max(1.5, x.v / mx * 100).toFixed(1) + "%;background:" + col(x.name) + "'></i></div><span>" + esc(x.name) + "</span></div>";
+    }).join("") + "</div>" + afFoot(a, k) + "</div>";
   }
   /* daily totals: one line, or the top 3 media sources of the range plus everything else as Other */
   var DM = [["i", "Installs"], ["s", "Sign-ups"], ["b", "Activation"], ["r", "First Ride"]], DMC = { i: 0, s: 1, b: 2, r: 3 };
@@ -216,7 +273,11 @@
       var names = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }), t3 = names.slice(0, 3), rest = names.length > 3;
       series = t3.map(function (n) { return { name: n, color: col(n), vals: per.map(function (o) { return o ? o[n] || 0 : null; }) }; });
       if (rest) series.push({ name: "Other", color: OTHER, vals: per.map(function (o) { return o ? Object.keys(o).filter(function (n) { return t3.indexOf(n) < 0; }).reduce(function (s, n) { return s + o[n]; }, 0) : null; }) });
-    } else series = DM.filter(function (m) { return PF.dms.indexOf(m[0]) > -1; }).map(function (m) { return { name: m[1], color: pal[DMC[m[0]]], vals: per(m[0]).map(total) }; });
+    } else series = DM.filter(function (m) { return PF.dms.indexOf(m[0]) > -1; }).map(function (m) {
+      var k = m[0], X = { s: "s", b: "bx", r: "rx" }[k];
+      if (dbOn(k)) return { name: m[1] + " (Databricks)", color: pal[DMC[k]], vals: days.map(function (d) { return BYDAY[d] ? (DBX[d] ? DBX[d][X] : null) : null; }) };
+      return { name: m[1], color: pal[DMC[k]], vals: per(k).map(total) };
+    });
     XDK.line(el, { labels: days, xl: function (d) { return XDK.dlab(d); }, tl: function (d) { return XDK.plabel(d, "day"); }, series: series, nolegend: PF.db !== "top", height: 220, fmt: function (v) { return N(v); }, label: "Daily acquisition" });
   }
 
@@ -230,19 +291,19 @@
     var tk = function (k) { return "acq|" + (v === "week" ? "" : v + "|") + f + "|" + k; }, pa = partOf(cur), pb = b ? partOf(prv) : "";
     function row(k, label, u, info, x) { return Object.assign({ k: k, label: label, u: u, cur: a ? a[k] : null, prev: b ? b[k] : null, info: info }, x || {}); }
     var unit = { day: "Day", week: "Week", month: "Month" }[v];
-    var h = "<div class='card'><h2>Comparison<span class='mu'>" + (f === "all" ? "all users" : f + " media sources") + "</span></h2><div class='dk-bar'><div class='dk-f'><span>Compare</span>" + XDK.seg("acq-cv", VIEWS, v) + "</div><div class='dk-f'><span>" + unit + "</span>" + XDK.picker("acq-pp", v, ks, cur, partOf) + "</div></div>";
+    var h = "<div class='card'><h2>Comparison<span class='mu'>" + (f === "all" ? "all users" : f + " media sources") + "</span></h2><div class='dk-bar'><div class='dk-f'><span>Compare</span>" + XDK.seg("acq-cv", VIEWS, v) + "</div><div class='dk-f'><span>" + unit + "</span>" + XDK.picker("acq-pp", v, ks, cur, partOf) + "</div>" + dbSwitch() + "</div>";
     h += XDK.table({
       id: "acq-t", view: v, curNote: XDK.plabel(cur, v) + (pa ? " · " + pa : ""), prevNote: XDK.plabel(prv, v) + (b ? (pb ? " · " + pb : "") : " · no data"),
       rows: [
         row("i", "Installs", "n", "AppsFlyer installs."),
-        row("s", "Sign-ups", "n", "Unique users with signup_completed (AppsFlyer)."),
-        row("b", "Activation", "n", "Unique users with booking_created (AppsFlyer): their first ride attempt."),
-        row("r", "First Ride", "n", "Unique users with ride_completed (AppsFlyer)."),
-        row("conv", "Install to Activation Conversion Rate", "pc", "Activation (booking_created) ÷ Installs."),
-        row("reg", "Registration Rate", "pc", "Install to registration: Sign-ups ÷ Installs.", { sub: 1 }),
-        row("act", "Activation Rate", "pc", "Sign-up to first ride attempt: Activation (booking_created) ÷ Sign-ups.", { sub: 1 }),
-        row("ful", "Fulfilment Rate", "pc", "First Ride (ride_completed) ÷ Activation (booking_created).", { sub: 1 }),
-        row("sact", "Successful Activation Rate", "pc", "Install to completed ride: First Ride (ride_completed) ÷ Installs.", { sub: 1 })
+        row("s", "Sign-ups" + (dbOn("s") ? " · Databricks" : ""), "n", dbOn("s") ? DBLAB.s + "." : "Unique users with signup_completed (AppsFlyer)."),
+        row("b", "Activation" + (dbOn("b") ? " · Databricks" : ""), "n", dbOn("b") ? DBLAB.b + ", by sign-up day." : "Unique users with booking_created (AppsFlyer): their first ride attempt."),
+        row("r", "First Ride" + (dbOn("r") ? " · Databricks" : ""), "n", dbOn("r") ? DBLAB.r + ", by sign-up day." : "Unique users with ride_completed (AppsFlyer)."),
+        row("conv", "Install to Activation Conversion Rate" + (dbOn("conv") ? " · Databricks" : ""), "pc", dbOn("conv") ? "First booking request, ever (Databricks) ÷ Installs (AppsFlyer)." : "Activation (booking_created) ÷ Installs."),
+        row("reg", "Registration Rate" + (dbOn("conv") ? " · Databricks" : ""), "pc", dbOn("conv") ? "Completed sign-ups (Databricks) ÷ Installs (AppsFlyer)." : "Install to registration: Sign-ups ÷ Installs.", { sub: 1 }),
+        row("act", "Activation Rate" + (dbOn("conv") ? " · Databricks" : ""), "pc", dbOn("conv") ? "First booking request, ever ÷ Completed sign-ups (both Databricks)." : "Sign-up to first ride attempt: Activation (booking_created) ÷ Sign-ups.", { sub: 1 }),
+        row("ful", "Fulfilment Rate" + (dbOn("conv") ? " · Databricks" : ""), "pc", dbOn("conv") ? "First completed trip, ever ÷ First booking request, ever (both Databricks)." : "First Ride (ride_completed) ÷ Activation (booking_created).", { sub: 1 }),
+        row("sact", "Successful Activation Rate" + (dbOn("conv") ? " · Databricks" : ""), "pc", dbOn("conv") ? "First completed trip, ever (Databricks) ÷ Installs (AppsFlyer)." : "Install to completed ride: First Ride (ride_completed) ÷ Installs.", { sub: 1 })
       ].concat(f === "organic" ? [] : [
         row("spend", "Spend", "p2", "Ad spend across all ad channels (Google Ads, Meta Ads, TikTok Ads, Pokkt)."),
         row("cac", f === "paid" ? "CAC" : "Blended CAC", "p2", (f === "paid" ? "Ad spend across all ad channels ÷ First Rides from paid media sources." : "Ad spend across all ad channels ÷ all First Rides, organic included."), { lo: 1 })
@@ -253,6 +314,100 @@
     });
     if (pa) h += "<ul class='dk-notes'><li>This " + unit.toLowerCase() + " has AF Acqui data for " + pa + ", so it isn't complete yet; the change compares it with the full " + unit.toLowerCase() + " before.</li></ul>";
     return h + "</div>";
+  }
+
+
+  /* ---------- Activation & retention (Databricks: the report's Acquisition tab, by sign-up day) ---------- */
+  var RM = [["b0", "Day 0 request"], ["bx", "Request rate, ever"], ["rx", "Completed rate, ever"], ["d1", "D1 retention"], ["d7", "D7 retention"]];
+  var RMI = {
+    b0: "First booking request on the sign-up day (Day 0) ÷ sign-ups.",
+    bx: "First booking request at any time so far ÷ sign-ups. Recent sign-up days have had less time, so they read lower.",
+    rx: "First completed trip at any time so far ÷ sign-ups. Recent sign-up days have had less time, so they read lower.",
+    d1: "Placed a booking request the day after signing up ÷ sign-ups. Only sign-up days whose day 1 has passed.",
+    d7: "Placed a booking request on day 7 after signing up (that day only) ÷ sign-ups. Only sign-up days whose day 7 has passed."
+  };
+  var RCOL = { l: { b0: "#257de0", bx: "#f47230", rx: "#00b894", d1: "#6a4ce2", d7: "#ee7fac" }, d: { b0: "#338ced", bx: "#e76624", rx: "#00a888", d1: "#9887ef", d7: "#e24d8b" } };
+  function rrange() { return XDK.range(DBDAYS, PF.ret); }
+  function ragg(days) {
+    var o = { s: 0, b0: 0, bx: 0, rx: 0, d1: 0, d7: 0, s1: 0, s7: 0, n: 0, q1: 0, q7: 0 };
+    days.forEach(function (d) {
+      var q = DBX[d]; if (!q) return; o.n++; o.s += q.s; o.b0 += q.b0; o.bx += q.bx; o.rx += q.rx;
+      if (q.d1 != null) { o.d1 += q.d1; o.s1 += q.s; } else o.q1++;
+      if (q.d7 != null) { o.d7 += q.d7; o.s7 += q.s; } else o.q7++;
+    });
+    if (!o.n) return null;
+    function r(a, b) { return b ? a / b * 100 : null; }
+    o.pb0 = r(o.b0, o.s); o.pbx = r(o.bx, o.s); o.prx = r(o.rx, o.s); o.pd1 = r(o.d1, o.s1); o.pd7 = r(o.d7, o.s7);
+    if (!o.s1) o.d1 = null; if (!o.s7) o.d7 = null;
+    return o;
+  }
+  /* rate targets are the same whatever the view (Day, Week or Month); set them in the table */
+  function rtgt(k) { var v = XDK.tget("ret|p" + k); return v == null || v === "" || isNaN(+v) ? null : +v; }
+  function pct(v) { return v == null ? "—" : (+v.toFixed(2)) + "%"; }
+  function rcard(k, a, b) {
+    var lab = RM.filter(function (m) { return m[0] === k; })[0][1], v = a["p" + k], t = rtgt(k), base = k === "d1" ? a.s1 : k === "d7" ? a.s7 : a.s;
+    var h = kpi(lab, "pc", v, b ? b["p" + k] : null, 0, RMI[k]);
+    var foot = "<small class='rt-n'>" + (a[k] == null ? "Pending: the window isn't complete yet" : N(a[k]) + " of " + N(base) + " sign-ups") + "</small>" +
+      (t == null ? "<small class='rt-t none'>No target yet: set one in the table below</small>" :
+        "<small class='rt-t " + (v == null ? "" : v >= t ? "ok" : "no") + "'>Target " + pct(t) + (v == null ? "" : v >= t ? " · met" : " · " + (+(t - v).toFixed(2)) + " pts below") + "</small>");
+    return h.replace(/<\/div>$/, foot + "</div>").replace("<div class='kpi'", "<div class='kpi rtk" + (t != null && v != null ? (v >= t ? " tg-ok" : " tg-no") : "") + "'");
+  }
+  function retCard() {
+    if (!DBDAYS.length) return "";
+    var R = rrange(); if (!R) return "";
+    var a = ragg(R.days), b = R.pdays.length ? ragg(R.pdays) : null;
+    var h = "<div class='card acq-ret'><h2>Activation &amp; Retention <span class='acq-src'>" + DBI + "Databricks</span></h2>" +
+      XDK.rangeBar("ret", PF.ret, R, "");
+    if (!a) return h + "<div class='empty'>No report rows in " + esc(rlab(R.a, R.b)) + ".</div></div>";
+    h += XDK.kpis(RM.map(function (m) { return rcard(m[0], a, b); }), 5);
+    var pal = dark() ? RCOL.d : RCOL.l, cols = {}; RM.forEach(function (m) { cols[m[0]] = pal[m[0]]; });
+    h += "<div class='dk-daily'><div class='dk-dh'><h3>Daily rates by sign-up day</h3><div>" + XDK.multi("ret-ms", RM, PF.rms, cols) + "</div></div><div id='ret-dl'></div>" +
+      "<p class='acq-ft'>Dashed lines are targets. D1 and D7 leave out the latest sign-up days until their window has passed.</p></div>";
+    return h + retTable() + "</div>";
+  }
+  function retDraw() {
+    var el = $("#ret-dl"); if (!el) return;
+    var R = rrange(); if (!R) return;
+    var pal = dark() ? RCOL.d : RCOL.l, series = [];
+    RM.forEach(function (m) {
+      var k = m[0]; if (PF.rms.indexOf(k) < 0) return;
+      series.push({ name: m[1], color: pal[k], vals: R.days.map(function (d) { var q = DBX[d]; return q && q.s && q[k] != null ? q[k] / q.s * 100 : null; }) });
+      var t = rtgt(k); if (t != null) series.push({ name: m[1] + " target", color: pal[k], dash: 1, vals: R.days.map(function () { return t; }) });
+    });
+    XDK.line(el, { labels: R.days, xl: function (d) { return XDK.dlab(d); }, tl: function (d) { return "Signed up " + XDK.plabel(d, "day"); }, series: series, height: 220, nolegend: 1,
+      fmt: function (v) { return v.toFixed(2) + "%"; }, yfmt: function (v) { return (+v.toFixed(1)) + "%"; }, label: "Daily activation and retention rates" });
+  }
+  function retTable() {
+    var v = PF.rcv, ks = {}; DBDAYS.forEach(function (d) { ks[XDK.pkey(d, v)] = 1; }); ks = Object.keys(ks).sort();
+    var dd = {}; DBDAYS.forEach(function (d) { dd[d] = 1; });
+    var full = ks.filter(function (k) { return XDK.pdays(k, v).every(function (d) { return dd[d]; }); }); /* opens on the latest complete period */
+    var sel = PF["rck_" + v], cur = ks.indexOf(sel) > -1 ? sel : full.length ? full[full.length - 1] : ks[ks.length - 1], prv = XDK.prev(cur, v), a = ragg(XDK.pdays(cur, v)), b = ragg(XDK.pdays(prv, v));
+    function partOf(k) { if (v === "day") return ""; var all = XDK.pdays(k, v), n = all.filter(function (d) { return dd[d]; }).length; return n < all.length ? n + " of " + all.length + " days" : ""; }
+    function row(k, label, u, info, x) { return Object.assign({ k: k, label: label, u: u, cur: a ? a[k] : null, prev: b ? b[k] : null, info: info }, x || {}); }
+    var pa = partOf(cur), pb = b ? partOf(prv) : "", unit = { day: "Day", week: "Week", month: "Month" }[v];
+    var h = "<h3 class='acq-rh'>Comparison</h3><div class='dk-bar'><div class='dk-f'><span>Compare</span>" + XDK.seg("ret-cv", VIEWS, v) + "</div><div class='dk-f'><span>" + unit + "</span>" + XDK.picker("ret-pp", v, ks, cur, partOf) + "</div></div>";
+    h += XDK.table({
+      id: "ret-t", view: v, curNote: XDK.plabel(cur, v) + (pa ? " · " + pa : ""), prevNote: XDK.plabel(prv, v) + (b ? (pb ? " · " + pb : "") : " · no data"),
+      rows: [
+        row("s", "Completed sign-ups", "n", "New Passenger accounts created (Databricks)."),
+        row("b0", "First request same day (Day 0)", "n", "Sign-ups who placed their first booking request on the sign-up day."),
+        row("pb0", "Day 0 request rate", "pc", RMI.b0, { sub: 1 }),
+        row("bx", "First booking request, ever", "n", "Sign-ups who have placed a booking request at any time so far."),
+        row("pbx", "Request rate, ever", "pc", RMI.bx, { sub: 1 }),
+        row("rx", "First completed trip, ever", "n", "Sign-ups who have completed a trip at any time so far."),
+        row("prx", "Completed rate, ever", "pc", RMI.rx, { sub: 1 }),
+        row("d1", "Retained D1", "n", "Sign-ups who placed a booking request the next day."),
+        row("pd1", "D1 retention", "pc", RMI.d1, { sub: 1 }),
+        row("d7", "Retained D7", "n", "Sign-ups who placed a booking request on day 7."),
+        row("pd7", "D7 retention", "pc", RMI.d7, { sub: 1 })
+      ],
+      tkey: function (k) { return /^p/.test(k) ? "ret|" + k : "ret|" + v + "|" + k; }, skey: function (k) { return "ret|" + v + "|" + k + "|" + cur; }, onChange: draw
+    });
+    var nb = [];
+    if (pa) nb.push("This " + unit.toLowerCase() + " has report data for " + pa + ", so it isn't complete yet.");
+    if (a && (a.q1 || a.q7)) nb.push("Pending in this " + unit.toLowerCase() + ": " + (a.q1 ? a.q1 + " sign-up day" + (a.q1 > 1 ? "s" : "") + " for D1" : "") + (a.q1 && a.q7 ? ", " : "") + (a.q7 ? a.q7 + " for D7" : "") + ". Their rates use only the days whose window has passed.");
+    nb.push("Rate targets (the % rows) apply to every view and show on the scorecards and chart; count targets are set per Day, Week or Month. Saved in this browser.");
+    return h + "<ul class='dk-notes'>" + nb.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
   }
 
   /* ---------- cohorts (AF Cohort): users who booked / completed a ride N days after installing ---------- */
@@ -279,15 +434,15 @@
     var srcs = cohSources(), sel = PF.csrc && srcs.indexOf(PF.csrc) > -1 ? PF.csrc : "";
     if (PF.csrc && !sel) PF.csrc = "";
     var opts = [["", "All media sources"]].concat(srcs.map(function (x) { return [x, x]; })), who = sel || "all media sources";
-    var h = "<div class='card acq-coh'><h2>Cohorts<span class='mu'>unique users N days after install · " + esc(who) + "</span></h2><div class='dk-bar'><div class='dk-f'><span>Event</span>" + XDK.seg("acq-cm", CM, PF.cm) + "</div><div class='dk-f'><span>Show</span>" + XDK.seg("acq-cs", CS, PF.cs) + "</div>" +
+    var h = "<div class='card acq-coh'><h2>Cohorts<span class='mu'>unique users N days after install · " + esc(who) + "</span></h2><div class='dk-bar'><div class='dk-f'><span>Event</span>" + XDK.seg("acq-cm", CM, PF.cm) + "</div><div class='dk-f'><span>Show</span>" + XDK.multi("acq-cs", CS, PF.css) + "</div>" +
       (srcs.length ? "<div class='dk-f'><span>Media source</span>" + XDK.dd("acq-csrc", opts, sel) + "</div>" : "") + "</div>";
     if (!(D.coh || []).length) return h + "<div class='empty'>No rows in AF Cohort yet. Import an AppsFlyer cohort export (Unique users N days on-period, booking_created or ride_completed) with Import CSV.</div></div>";
     return h + "<div class='wrap acq-ct' id='acq-ctb'></div></div>" +
-      "<div class='card acq-coh'><h2>Cohort curve<span class='mu'>" + (PF.cs === "pc" ? "% of installs" : "users per cohort") + " by day after install · " + esc(who) + "</span></h2><div id='acq-cl'></div><div id='acq-cn'></div></div>";
+      "<div class='card acq-coh'><h2>Cohort curve<span class='mu'>" + (PF.css.indexOf("pc") > -1 ? "% of installs" : "users per cohort") + " by day after install · " + esc(who) + (PF.css.length > 1 ? " · users on hover" : "") + "</span></h2><div id='acq-cl'></div><div id='acq-cn'></div></div>";
   }
   function cohortDraw() {
     var el = $("#acq-cl"); if (!el || !D || !(D.coh || []).length) return;
-    var R = range(), K = cohorts(), C = K.C, evs = PF.cm === "both" ? ["booking", "ride"] : [PF.cm], pc = PF.cs === "pc";
+    var R = range(), K = cohorts(), C = K.C, evs = PF.cm === "both" ? ["booking", "ride"] : [PF.cm], pc = PF.css.indexOf("pc") > -1, us = PF.css.indexOf("n") > -1; /* pc and us can both be on */
     var dset = {}; evs.forEach(function (e) { Object.keys(C[e]).forEach(function (d) { if (!R || (d >= R.a && d <= R.b)) dset[d] = 1; }); });
     var dates = Object.keys(dset).sort().reverse(), N0 = 0;
     evs.forEach(function (e) { dates.forEach(function (d) { var r = C[e][d]; if (r) for (var m = 0; m < r.d.length; m++) if (ready(d, m, K.last[e])) N0 = Math.max(N0, m + 1); }); }); /* only days some cohort has reached */
@@ -296,10 +451,13 @@
     var labels = []; for (var n = 0; n < N0; n++) labels.push(n);
     /* the curve: for each day N, users ÷ installs over the cohorts that have reached day N */
     var series = evs.map(function (e) {
-      return { name: NAME[e], color: COL[e], vals: labels.map(function (n) {
-        var u = 0, ins = 0, any = 0; dates.forEach(function (d) { var r = C[e][d]; if (r && r.d[n] != null && ready(d, n, K.last[e])) { u += r.d[n]; ins += r.inst; any = 1; } });
-        return any ? (pc ? (ins ? u / ins * 100 : null) : u / dates.filter(function (d) { return C[e][d] && ready(d, n, K.last[e]); }).length) : null;
-      }) };
+      var P = [], U = [];
+      labels.forEach(function (n) {
+        var u = 0, ins = 0, any = 0, k = 0; dates.forEach(function (d) { var r = C[e][d]; if (r && r.d[n] != null && ready(d, n, K.last[e])) { u += r.d[n]; ins += r.inst; any = 1; k++; } });
+        P.push(any && ins ? u / ins * 100 : null); U.push(any ? u / k : null);
+      });
+      /* both on: the line is the % (one axis), the hover adds the users */
+      return { name: NAME[e], color: COL[e], vals: pc ? P : U, tips: pc && us ? P.map(function (v, i) { return v == null ? null : v.toFixed(2) + "% · " + U[i].toFixed(1) + " users per cohort"; }) : null };
     });
     XDK.line(el, { labels: labels, xl: function (n) { return "Day " + n; }, tl: function (n) { return "Day " + n + " after install"; }, series: series, height: 220,
       fmt: function (v) { return pc ? v.toFixed(2) + "%" : v.toFixed(1) + " users per cohort"; }, yfmt: function (v) { return pc ? (+v.toFixed(2)) + "%" : N(v); }, label: "Cohort curve" });
@@ -323,7 +481,7 @@
     var mxv = 0; dates.forEach(function (d) { evs.forEach(function (e) { var r = C[e][d]; if (r) r.d.forEach(function (v, n) { if (v != null && ready(d, n, K.last[e])) mxv = Math.max(mxv, pc ? (r.inst ? v / r.inst : 0) : v); }); }); });
     function cell(e, d, n) {
       var r = C[e][d]; if (!r || r.d[n] == null || !ready(d, n, K.last[e])) return null;
-      var v = pc ? (r.inst ? r.d[n] / r.inst : 0) : r.d[n]; return { v: v, t: mxv ? v / mxv : 0, s: pc ? (v * 100).toFixed(1) + "%" : N(v) };
+      var v = pc ? (r.inst ? r.d[n] / r.inst : 0) : r.d[n]; return { v: v, t: mxv ? v / mxv : 0, s: pc ? (v * 100).toFixed(1) + "%" + (us ? " <span class='acq-cu'>" + N(r.d[n]) + "</span>" : "") : N(v) };
     }
     var dk = dark(), th = "<tr><th>Install date</th><th class='n'>Installs</th>" + labels.map(function (n) { return "<th class='n'>Day " + n + "</th>"; }).join("") + "</tr>";
     var body = dates.map(function (d) {
@@ -336,6 +494,7 @@
       }).join("") + "</tr>";
     }).join("");
     $("#acq-ctb").innerHTML = "<table class='acq-cht'>" + th + body + "</table>" + (PF.cm === "both" ? "<p class='acq-cr'>Each cell: booking attempts, with rides completed underneath. Shading follows booking attempts.</p>" : "") +
+      (pc && us ? "<p class='acq-cr'>Each cell shows the % of installs, then the number of users.</p>" : "") +
       "<p class='acq-cr'>Blank cells haven't happened yet. Install dates follow the Dates filter above.</p>";
   }
 
@@ -346,19 +505,25 @@
   XDK.onPick("acq-f", pickTo("f"));
   XDK.onPick("acq-pm", pickTo("pm"));
   XDK.onPick("acq-bm", pickTo("bm"));
+  XDK.onPick("ret-ms", function (x) { PF.rms = XDK.toggle(PF.rms, x); savePF(); draw(); });
+  XDK.onPick("ret-cv", pickTo("rcv"));
+  XDK.onPick("ret-pp", function (x) { if (PF["rck_" + PF.rcv] === x) return; PF["rck_" + PF.rcv] = x; savePF(); draw(); });
   XDK.onPick("acq-dms", function (x) { PF.dms = XDK.toggle(PF.dms, x); savePF(); draw(); });
   XDK.onPick("acq-dm1", function (x) { if (PF.dms[0] === x) return; PF.dms = [x]; savePF(); draw(); });
   XDK.onPick("acq-db", pickTo("db"));
   XDK.onPick("acq-cm", pickTo("cm"));
-  XDK.onPick("acq-cs", pickTo("cs"));
+  XDK.onPick("acq-cs", function (x) { PF.css = XDK.toggle(PF.css, x); savePF(); draw(); });
   XDK.onPick("acq-csrc", pickTo("csrc"));
 
   function overview() {
-    if (!D || !DAYS.length) return "<div class='card'><h2>Acquisition</h2><div class='empty'>" + (busy ? "Loading…" : "No rows in AF Acqui yet. Import an AppsFlyer CSV or press Refresh.") + "</div></div>";
+    if (!D || !DAYS.length) return "<div class='card'><h2>Passenger Acquisition</h2><div class='empty'>" + (busy ? "Loading…" : "No rows in AF Acqui yet. Import an AppsFlyer CSV or press Refresh.") + "</div></div>";
     var R = range(), a = agg(R.days), f = PF.f;
-    var h = "<div class='card'>" + XDK.rangeBar("acq", PF, R, "<div class='dk-f'><span>Users</span>" + XDK.seg("acq-f", FILTERS, f) + "</div>") + cards(R) + dailyCard() + "</div>";
+    var lag = lagDays(), last = DAYS[DAYS.length - 1], dbl = DBDAYS[DBDAYS.length - 1];
+    var h = "<div class='card'>" + XDK.rangeBar("acq", PF, R, "<div class='dk-f'><span>Users</span>" + XDK.seg("acq-f", FILTERS, f) + "</div>" + dbSwitch()) +
+      (lag > 1 ? "<p class='acq-lag'><b>AppsFlyer import ends " + esc(XDK.dlab(last, 1)) + "</b> (" + lag + " days behind). Date ranges stop there, so “Last 30 days” means the 30 days up to " + esc(XDK.dlab(last, 1)) + ". Import a newer AF Acqui export to update installs, media sources and revenue." + (dbl && dbl > last ? " The report (Databricks) already runs to " + esc(XDK.dlab(dbl, 1)) + ": see Activation & Retention below." : "") + "</p>" : "") +
+      cards(R) + dailyCard() + "</div>";
     h += "<div class='cg acq-cg'>" + pie(a) + bars(a) + "</div>";
-    h += table() + cohortCard();
+    h += retCard() + table() + cohortCard();
     /* notes: linked sources that disagree, older days, spend, missing feeds */
     var ne = Object.keys(D.errs || {}), dl = [];
     if (a) Object.keys(a.disc).forEach(function (k) {
@@ -368,6 +533,7 @@
     h += "<div class='card'><h2>Notes</h2><ul class='dk-notes'>" + dl.join("") +
       (a && a.legacy ? "<li>Some days in this range were imported without a media source. For those, Paid is Google AF + Meta AF and the rest counts as Organic & other.</li>" : "") +
       (f === "organic" ? "<li>Spend, CAC and ROAS are hidden for organic media sources: no ad spend is attributed to them.</li>" : "<li>Spend covers Google Ads, Meta Ads, TikTok Ads and Pokkt" + (D.fx ? " (Pokkt at ₱" + D.fx.toFixed(2) + " per $1)" : "") + ". Apple Ads and AppLovin aren't connected yet, so their spend isn't included.</li>") +
+      (DBDAYS.length ? "<li>Databricks (the logo on Sign-ups, Activation, First Ride and Install to Activation Conv., or the switch): shows the Daily Performance Report's numbers instead of AppsFlyer's. They count by sign-up day, not install day, and Activation and First Ride are first request and first completed trip ever, so recent days grow as people use the app. Installs, media sources, revenue and cohorts stay on AppsFlyer, and Databricks is for All users only." + (a && f === "all" && a.dbx.n < a.days ? " The report has no row for " + (a.days - a.dbx.n) + " of the " + a.days + " days in this range." : "") + "</li>" : "") +
       "<li>Paid and organic follow each media source's setting (gear icon). Sources without a setting count as organic if their name says organic, paid otherwise.</li>" +
       (ne.length ? "<li class='dx-err' style='margin:0'>Missing: " + ne.map(function (s) { return esc(SRC[s] || s) + " (" + esc(D.errs[s]) + ")"; }).join("; ") + ".</li>" : "") +
       "<li>Targets apply to the users filter (All, Organic or Paid) and to Day, Week or Month separately. Statuses are set per period. Both are saved in this browser.</li></ul></div>";
@@ -590,7 +756,7 @@
     else m.classList.add("dk-calm"); /* later redraws (filters, refresh) don't replay the cards' and charts' entrance animations */
     if (D) paint();
     var st = busy ? "Loading AppsFlyer and ad spend…" : err || (D ? "AF Acqui: " + (DAYS.length ? XDK.dlab(DAYS[0], 1) + " to " + XDK.dlab(DAYS[DAYS.length - 1], 1) + " · " : "") + "refreshed " + stamp(D.at) : "Press Refresh to load the AF Acqui tab.");
-    var h = "<div class='top'><div><h1>Acquisition</h1><p class='sub" + (err && !busy ? " err" : "") + "'>" + esc(st) + "</p></div><div class='btns dk-xbar'>" + (D ? XDK.pdfBtn("acq-pdf") : "") +
+    var h = "<div class='top'><div><h1>Passenger Acquisition</h1><p class='sub" + (err && !busy ? " err" : "") + "'>" + esc(st) + "</p></div><div class='btns dk-xbar'>" + (D ? XDK.pdfBtn("acq-pdf") : "") +
       (D ? "<button class='btn acq-gear' id='gear' type='button' title='Media sources: paid or organic, and linked ad channels' aria-label='Media source settings'>" + GEAR + "</button>" : "") +
       (XPM.canImport() ? "<label class='btn dx-file'>Import CSV<input type='file' id='imp' accept='.csv,text/csv'" + (busy ? " disabled" : "") + "></label>" : "") + "<button class='btn pri' id='rf'" + (busy ? " disabled" : "") + ">" + (busy ? "Refreshing…" : "Refresh") + "</button></div></div>";
     if (msg) h += "<p class='dx-ok'>" + esc(msg) + "</p>";
@@ -603,11 +769,15 @@
     document.querySelectorAll("#dxv [data-tab]").forEach(function (b) { b.onclick = function () { PF.tab = b.dataset.tab; savePF(); draw(); }; });
     if ($("#acq-more")) $("#acq-more").onclick = function () { RAWN += 500; draw(); };
     XDK.rangeWire("acq", PF, savePF, draw, range);
-    dailyDraw(); cohortDraw();
-    XDK.exportable($("#dxv"), "Acquisition");
-    if ($("#acq-pdf")) $("#acq-pdf").onclick = function () { XDK.pagePdf($("#dxv"), "Acquisition " + (PF.tab === "raw" ? "raw rows" : "overview"), this); };
+    if ($("#ret-rg")) XDK.rangeWire("ret", PF.ret, savePF, draw, rrange);
+    document.querySelectorAll("#dxv [data-dbk]").forEach(function (b) { b.onclick = function () { var k = b.dataset.dbk; PF.dbx[k] = PF.dbx[k] ? 0 : 1; savePF(); draw(); }; });
+    document.querySelectorAll("#dxv .acq-dbm").forEach(function (b) { b.onclick = function () { var all = dbState() === "on"; DBK.forEach(function (k) { PF.dbx[k] = all ? 0 : 1; }); savePF(); draw(); }; });
+    if ($("#acq-oth")) $("#acq-oth").onclick = function () { PF.otho = !PF.otho; savePF(); draw(); };
+    dailyDraw(); retDraw(); cohortDraw();
+    XDK.exportable($("#dxv"), "Passenger Acquisition");
+    if ($("#acq-pdf")) $("#acq-pdf").onclick = function () { XDK.pagePdf($("#dxv"), "Passenger Acquisition " + (PF.tab === "raw" ? "raw rows" : "overview"), this); };
   }
-  var RZ = 0, RW = innerWidth; addEventListener("resize", function () { clearTimeout(RZ); RZ = setTimeout(function () { if (innerWidth !== RW) { RW = innerWidth; dailyDraw(); cohortDraw(); } }, 150); });
+  var RZ = 0, RW = innerWidth; addEventListener("resize", function () { clearTimeout(RZ); RZ = setTimeout(function () { if (innerWidth !== RW) { RW = innerWidth; dailyDraw(); retDraw(); cohortDraw(); } }, 150); });
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { if (D) draw(); }); } catch (e) {}
 
   XPM.reentrant = true;

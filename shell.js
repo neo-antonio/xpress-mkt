@@ -24,7 +24,7 @@
      Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
   var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
   var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
-    "Data", ["acquisition.html", "Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["supply.html", "Supply", "supply"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"]]; /* Ad Channels follow: see adNav() */
+    "Data", ["acquisition.html", "Passenger Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["supply.html", "Driver Supply", "supply"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"]]; /* Ad Channels follow: see adNav() */
   var FOOT = [["index.html#integrations", "Integrations", "plug", "admin"], ["index.html#settings", "Settings", "gear"]];
 
   /* ---------- icons: one 24px grid, 2px round stroke, drawn with currentColor so they follow the theme and the active (blue) state ---------- */
@@ -215,7 +215,7 @@
     $("#sbf").innerHTML = FOOT.filter(function (n) { return n[3] !== "admin" || adm; }).map(function (n) { return link(n[0], n[1], n[2]); }).join("") +
       (m ? "<div class='who' title='" + esc(m.u) + "'><span>" + esc(adm ? "Neo" : m.name || m.u) + "</span><small>" + (adm ? "Full access" : ["cal", "ads", "assets"].some(function (k) { return m[k] === "edit"; }) ? "Can edit some tools" : "View only") + "</small></div>" : "") +
       "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>" +
-      "<div class='cred'>Xpress MKT v1.26<br>Developed by Neo Antonio<br><a href='mailto:neo.a@xpress.com.ph'>neo.a@xpress.com.ph</a></div>";
+      "<div class='cred'>Xpress MKT v1.29<br>Developed by Neo Antonio<br><a href='mailto:neo.a@xpress.com.ph'>neo.a@xpress.com.ph</a></div>";
     $("#so").onclick = signOut; markActive();
   }
   var navBack = function () {}; /* puts the menu back where it was scrolled to (set in start) */

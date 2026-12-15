@@ -865,7 +865,7 @@ function wirePw() {
 }
 function importCard() {
   var lockd = XPM.app().importLock;
-  return "<div class='card'><h2>Data imports</h2><div class='sel'><span>Let users import CSV files<span class='note' style='display:block'>Off locks Import CSV on Acquisition, Request Fulfilment, Demand Heatmap and the ad channels to the admin.</span></span>" + swBtn("data-ilock='1'", lockd ? "off" : "on") + "</div></div>";
+  return "<div class='card'><h2>Data imports</h2><div class='sel'><span>Let users import CSV files<span class='note' style='display:block'>Off locks Import CSV on Passenger Acquisition, Request Fulfilment, Demand Heatmap and the ad channels to the admin.</span></span>" + swBtn("data-ilock='1'", lockd ? "off" : "on") + "</div></div>";
 }
 
 /* Settings */

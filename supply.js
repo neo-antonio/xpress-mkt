@@ -169,7 +169,7 @@
     if (!$("#dxv")) m.innerHTML = "<div class='view' id='dxv'></div>"; else m.classList.add("dk-calm");
     var st = busy ? "Loading the Daily Performance Report…" : D && DAYS.length ? "Metro Manila · " + XDK.dlab(DAYS[0], 1) + " to " + XDK.dlab(DAYS[DAYS.length - 1], 1) + " · refreshed " + stamp(D.at) : "Press Refresh to load the Daily Performance Report.";
     var id = (XPM.app() || {}).reportSheet;
-    var h = "<div class='top'><div><h1>Supply</h1><p class='sub'>" + esc(st) + "</p></div><div class='btns dk-xbar'>" + (D ? XDK.pdfBtn("sp-pdf") : "") +
+    var h = "<div class='top'><div><h1>Driver Supply</h1><p class='sub'>" + esc(st) + "</p></div><div class='btns dk-xbar'>" + (D ? XDK.pdfBtn("sp-pdf") : "") +
       (id ? "<a class='btn' href='https://docs.google.com/spreadsheets/d/" + esc(id) + "/edit' target='_blank' rel='noopener'>Open sheet ↗</a>" : "") +
       "<button class='btn pri' id='sp-rf'" + (busy ? " disabled" : "") + ">" + (busy ? "Refreshing…" : "Refresh") + "</button></div></div>";
     if (err) h += "<p class='dx-err'>" + esc(err) + (/Integrations/.test(err) && XPM.admin() ? " <a href='index.html#integrations'>Open Integrations</a>" : "") + "</p>";
@@ -182,8 +182,8 @@
     $("#sp-rf").onclick = sync;
     XDK.rangeWire("sp", PF, savePF, draw, rRange); activeDraw(go);
     if (go && motion()) countUp($("#dxv"));
-    XDK.exportable($("#dxv"), "Supply");
-    if ($("#sp-pdf")) $("#sp-pdf").onclick = function () { XDK.pagePdf($("#dxv"), "Supply", this); };
+    XDK.exportable($("#dxv"), "Driver Supply");
+    if ($("#sp-pdf")) $("#sp-pdf").onclick = function () { XDK.pagePdf($("#dxv"), "Driver Supply", this); };
   }
   XPM.reentrant = true;
   XPM.onLock(function () { D = null; err = ""; busy = false; });

@@ -235,7 +235,7 @@
       var r = sv.getBoundingClientRect(), px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
       var i = n === 1 ? 0 : Math.round((px - L) / ((W - L - R) / (n - 1))); i = Math.max(0, Math.min(n - 1, i));
       xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.style.visibility = "visible";
-      tt.innerHTML = "<b>" + esc(o.tl ? o.tl(o.labels[i]) : o.labels[i]) + "</b>" + o.series.map(function (s) { var v = s.vals[i]; return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "<em>" + (v == null || !isFinite(v) ? "–" : esc(o.fmt(v))) + "</em></span>"; }).join("");
+      tt.innerHTML = "<b>" + esc(o.tl ? o.tl(o.labels[i]) : o.labels[i]) + "</b>" + o.series.map(function (s) { var v = s.vals[i]; return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "<em>" + (v == null || !isFinite(v) ? "–" : esc(s.tips && s.tips[i] != null ? s.tips[i] : o.fmt(v))) + "</em></span>"; }).join("");
       tt.hidden = false; var tw = tt.offsetWidth; tt.style.left = Math.min(W - tw - 4, Math.max(4, x(i) + 12 + tw > W ? x(i) - tw - 12 : x(i) + 12)) + "px";
     }
     sv.addEventListener("mousemove", at); sv.addEventListener("touchstart", at, { passive: true }); sv.addEventListener("touchmove", at, { passive: true });
@@ -313,5 +313,5 @@
   }
   var PDFICO = "<svg viewBox='0 0 24 24' width='16' height='16' aria-hidden='true' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5M12 11v6M9 14l3 3 3-3'/></svg>";
   function pdfBtn(id) { return "<button class='btn dk-pdf' id='" + id + "' type='button' title='Save this whole view as a PDF'>" + PDFICO + "<span>PDF</span></button>"; }
-  window.XDK = { multi: multi, toggle: toggle, exportable: exportable, pagePdf: pagePdf, pdfBtn: pdfBtn, RANGES: RANGES, range: range, rlab: rlab, rangeBar: rangeBar, rangeWire: rangeWire, money: money, kpi: kpi, kpis: kpis, line: line, span: span, esc: esc, N: N, fv: fv, has: has, addD: addD, pkey: pkey, pdays: pdays, prev: prev, plabel: plabel, dlab: dlab, VW: VW, dd: dd, seg: seg, picker: picker, onPick: onPick, table: table, db: db };
+  window.XDK = { tget: function (k) { return db().t[k]; }, multi: multi, toggle: toggle, exportable: exportable, pagePdf: pagePdf, pdfBtn: pdfBtn, RANGES: RANGES, range: range, rlab: rlab, rangeBar: rangeBar, rangeWire: rangeWire, money: money, kpi: kpi, kpis: kpis, line: line, span: span, esc: esc, N: N, fv: fv, has: has, addD: addD, pkey: pkey, pdays: pdays, prev: prev, plabel: plabel, dlab: dlab, VW: VW, dd: dd, seg: seg, picker: picker, onPick: onPick, table: table, db: db };
 })();

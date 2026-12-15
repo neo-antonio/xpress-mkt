@@ -1,7 +1,0 @@
-# Google Apps Script backends (deployed from the Apps Script editor, not from this repo)
-Code.gs
-Ads.gs
-AssetRequests.gs
-
-# Google Ads script (runs inside the Google Ads website)
-GoogleAds.js

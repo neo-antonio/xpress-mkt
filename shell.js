@@ -24,8 +24,7 @@
      Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
   var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
   var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
-    "Data", ["acquisition.html", "Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"], "Ad Channels"]
-    .concat(CHANNELS.map(function (c) { return ["index.html#ch-" + c[0], c[1], ""]; })); /* no icon: labels only (the brand tiles in BRANDS are now unused) */
+    "Data", ["acquisition.html", "Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["supply.html", "Supply", "supply"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"]]; /* Ad Channels follow: see adNav() */
   var FOOT = [["index.html#integrations", "Integrations", "plug", "admin"], ["index.html#settings", "Settings", "gear"]];
 
   /* ---------- icons: one 24px grid, 2px round stroke, drawn with currentColor so they follow the theme and the active (blue) state ---------- */
@@ -37,6 +36,7 @@
     calendar: "<rect x='3.500' y='4.500' width='17' height='16' rx='3'/><path d='M3.500 9.500h17M8 2.500v4M16 2.500v4'/>",
     structure: "<rect x='9' y='3' width='6' height='5' rx='1.500'/><rect x='3' y='16' width='6' height='5' rx='1.500'/><rect x='15' y='16' width='6' height='5' rx='1.500'/><path d='M12 8v4M6 16v-2.500a1.500 1.500 0 0 1 1.500-1.500h9a1.500 1.500 0 0 1 1.500 1.500V16'/>",
     acquisition: "<circle cx='9.500' cy='8' r='3.500'/><path d='M3 20.500a6.500 6.500 0 0 1 13 0M19 8v6M16 11h6'/>",
+    supply: "<path d='M8 17H16M8 17C8 18.1046 7.10457 19 6 19C4.89543 19 4 18.1046 4 17M8 17C8 15.8954 7.10457 15 6 15C4.89543 15 4 15.8954 4 17M16 17C16 18.1046 16.8954 19 18 19C19.1046 19 20 18.1046 20 17M16 17C16 15.8954 16.8954 15 18 15C19.1046 15 20 15.8954 20 17M10 5V11M4 11L4.33152 9.01088C4.56901 7.58593 4.68776 6.87345 5.0433 6.3388C5.35671 5.8675 5.79705 5.49447 6.31346 5.26281C6.8993 5 7.6216 5 9.06621 5H12.4311C13.3703 5 13.8399 5 14.2662 5.12945C14.6436 5.24406 14.9946 5.43194 15.2993 5.68236C15.6435 5.96523 15.904 6.35597 16.425 7.13744L19 11M4 17H3.6C3.03995 17 2.75992 17 2.54601 16.891C2.35785 16.7951 2.20487 16.6422 2.10899 16.454C2 16.2401 2 15.9601 2 15.4V14.2C2 13.0799 2 12.5198 2.21799 12.092C2.40973 11.7157 2.71569 11.4097 3.09202 11.218C3.51984 11 4.0799 11 5.2 11H17.2C17.9432 11 18.3148 11 18.6257 11.0492C20.3373 11.3203 21.6797 12.6627 21.9508 14.3743C22 14.6852 22 15.0568 22 15.8C22 15.9858 22 16.0787 21.9877 16.1564C21.9199 16.5843 21.5843 16.9199 21.1564 16.9877C21.0787 17 20.9858 17 20.8 17H20'/>",
     fulfil: "<circle cx='5' cy='5.500' r='2'/><path d='M7 5.500h7.500a3.500 3.500 0 0 1 0 7h-5a3.500 3.500 0 0 0 0 7H12'/><path d='M15.500 19l2 2 4-4.500'/>",
     heatmap: "<path d='M5.7 15C4.03377 15.6353 3 16.5205 3 17.4997C3 19.4329 7.02944 21 12 21C16.9706 21 21 19.4329 21 17.4997C21 16.5205 19.9662 15.6353 18.3 15M12 9H12.01M18 9C18 13.0637 13.5 15 12 18C10.5 15 6 13.0637 6 9C6 5.68629 8.68629 3 12 3C15.3137 3 18 5.68629 18 9ZM13 9C13 9.55228 12.5523 10 12 10C11.4477 10 11 9.55228 11 9C11 8.44772 11.4477 8 12 8C12.5523 8 13 8.44772 13 9Z'/>",
     plug: "<path d='M9 3v4M15 3v4'/><path d='M6 7h12v3.500a6 6 0 0 1-12 0z'/><path d='M12 16.500V21'/>",
@@ -190,6 +190,22 @@
     var a = activeHref();
     [].forEach.call(document.querySelectorAll("#sb a.nav"), function (el) { el.classList.toggle("on", el.getAttribute("href") === a); });
   }
+  /* Ad Channels: the group folds away; pinned channels stay in view (on top) when it's folded, and so does the channel you're on.
+     Saved in this browser as xpm_adnav = { open, pins: [key…] }. */
+  var AD = (function () { try { var o = JSON.parse(localStorage.getItem("xpm_adnav")); if (o && o.pins) return o; } catch (e) {} return { open: true, pins: [] }; })();
+  var PINI = "<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z'/></svg>";
+  function adNav() {
+    var el = $("#adn"); if (!el) return;
+    var a = activeHref(), pinned = CHANNELS.filter(function (c) { return AD.pins.indexOf(c[0]) > -1; }), rest = CHANNELS.filter(function (c) { return AD.pins.indexOf(c[0]) < 0; });
+    var shown = AD.open ? pinned.concat(rest) : pinned.concat(rest.filter(function (c) { return a === "index.html#ch-" + c[0]; }));
+    var hid = CHANNELS.length - shown.length;
+    el.innerHTML = "<button type='button' class='grp grpb' id='adg' aria-expanded='" + AD.open + "'><span>Ad Channels</span>" + (!AD.open && hid ? "<small>" + hid + " more</small>" : "") +
+      "<svg class='chev' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button>" +
+      shown.map(function (c) { var on = AD.pins.indexOf(c[0]) > -1; return "<div class='nvp" + (on ? " pinned" : "") + "'>" + link("index.html#ch-" + c[0], c[1], "") +
+        "<button type='button' class='pin' data-pin='" + c[0] + "' aria-pressed='" + on + "' aria-label='" + (on ? "Unpin " : "Pin ") + esc(c[1]) + "' title='" + (on ? "Unpin" : "Pin: keep it in view when Ad Channels is folded") + "'>" + PINI + "</button></div>"; }).join("") +
+      (!AD.open && !pinned.length ? "<p class='adh'>Pin a channel to keep it here.</p>" : "");
+    markActive();
+  }
   /* footer: Integrations is for the admin only; the signed-in name sits above Sign out */
   var FOOTSIG = "";
   function drawFoot() {
@@ -214,7 +230,15 @@
       "<div class='bar'><button class='ic' id='burger' type='button' aria-label='Open menu'>" + icon("menu", 20, true) + "</button><span class='brand'><img class='mark' src='icon/xpress-icon.png' alt='Xpress'><span>Marketing</span></span></div>" +
       "<aside class='sb' id='sb' aria-label='Main menu'><div class='sbh'><a class='brand' href='index.html#home'><img class='logo l' src='icon/xpress-logo.png' alt='Xpress'><img class='logo d' src='icon/xpress-logo-dark.png' alt='Xpress'><span>Marketing</span></a><button class='ic' id='col' type='button' aria-label='Collapse sidebar'>" + icon("collapse", 20, true) + "</button></div><nav id='nav'></nav><div class='sbf' id='sbf'></div></aside>" +
       "<div class='scrim' id='scrim'></div>");
-    $("#nav").innerHTML = NAV.map(function (n) { return typeof n === "string" ? "<div class='grp'>" + n + "</div>" : link(n[0], n[1], n[2]); }).join("");
+    $("#nav").innerHTML = NAV.map(function (n) { return typeof n === "string" ? "<div class='grp'>" + n + "</div>" : link(n[0], n[1], n[2]); }).join("") + "<div id='adn'></div>";
+    adNav();
+    $("#adn").addEventListener("click", function (e) {
+      var t = e.target.closest("[data-pin],#adg"); if (!t) return;
+      e.preventDefault();
+      if (t.id === "adg") { AD.open = !AD.open; } else { var k = t.getAttribute("data-pin"), i = AD.pins.indexOf(k); if (i > -1) AD.pins.splice(i, 1); else AD.pins.push(k); }
+      try { localStorage.setItem("xpm_adnav", JSON.stringify(AD)); } catch (x) {}
+      adNav(); if (t.id !== "adg") { var nb = $("#adn [data-pin='" + t.getAttribute("data-pin") + "']"); if (nb) nb.focus(); }
+    });
     /* the menu keeps its scroll position from page to page */
     var nv = $("#nav"), saveNav = function () { try { sessionStorage.setItem("xpm_navy", String(nv.scrollTop)); } catch (e) {} };
     navBack = function () { try { var y = +sessionStorage.getItem("xpm_navy") || 0; if (y && nv.scrollTop !== y) nv.scrollTop = y; } catch (e) {} };
@@ -226,7 +250,7 @@
     $("#col").onclick = function () { if (innerWidth > 860) setCol(true); else closeSb(); };
     $("#scrim").onclick = closeSb;
     try { if (localStorage.getItem("xpm_col")) b.classList.add("col"); } catch (e) {}
-    addEventListener("hashchange", markActive);
+    addEventListener("hashchange", function () { if (AD.open) markActive(); else adNav(); });
     markActive();
 
     setInterval(function () { if (!XPM.locked) touchSeen(); }, 30000);

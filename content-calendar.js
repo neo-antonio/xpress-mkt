@@ -53,6 +53,8 @@
     ".cc-cfgw{position:relative}.cc-cfgp{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:250px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(3,24,38,.2);padding:8px;display:grid;gap:2px;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .16s,transform .16s}",
     ".cc-cfgw.open .cc-cfgp{opacity:1;transform:none;pointer-events:auto}.cc-cfgw.open .cc-gear{border-color:var(--accent);color:var(--accent)}",
     ".cc-chip.ccf,.cc-dp .cc-chip.ccf,.cc-card.ccf{background:var(--cf)}",
+    ":root[data-theme=dark] .cc-calc,:root[data-theme=dark] .cc-calbd{background:color-mix(in srgb,var(--cf) 22%,var(--card))!important;color:var(--ink)!important}",
+    "@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .cc-calc,:root:not([data-theme=light]) .cc-calbd{background:color-mix(in srgb,var(--cf) 22%,var(--card))!important;color:var(--ink)!important}}",
     ":root[data-theme=dark] .cc-chip.ccf,:root[data-theme=dark] .cc-dp .cc-chip.ccf,:root[data-theme=dark] .cc-card.ccf{background:color-mix(in srgb,var(--cf) 15%,var(--card))}",
     "@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .cc-chip.ccf,:root:not([data-theme=light]) .cc-dp .cc-chip.ccf,:root:not([data-theme=light]) .cc-card.ccf{background:color-mix(in srgb,var(--cf) 15%,var(--card))}}",
     ".cc-calw .cc-gear{position:relative}.cc-calb{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--card)}",
@@ -134,7 +136,7 @@
     ".cc-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--mut);font-size:11px;font-weight:600;text-align:center;padding:8px;background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(127,147,165,.08) 10px 20px)}",
     ".cc-ph .ico{color:var(--tc)}",
     ".cc-bc{position:absolute;right:5px;bottom:5px;display:flex;gap:4px}",
-    ".cc-bi{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff}.cc-bi.facebook{background:var(--c-fb)}.cc-bi.instagram{background:linear-gradient(45deg,#f9a03c,#e1306c 55%,#8a3ab9)}.cc-bi.tiktok{background:#000}.cc-bi.linkedin{background:var(--c-li)}",
+    ".cc-bi{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff}.cc-bi.facebook{background:var(--c-fb)}.cc-bi.instagram{background:#fff;overflow:hidden}.cc-bi.instagram .cc-br{width:100%;height:100%;display:block}.cc-bi.tiktok{background:#000}.cc-bi.linkedin{background:var(--c-li)}.cc-bi.instagram{background:none;box-shadow:none}.cc-bi.instagram .cc-br{width:100%;height:100%}",
     ".cc-pl{position:absolute;left:5px;bottom:5px;width:24px;height:24px;border-radius:50%;background:rgba(4,35,60,.78);color:#fff;display:flex;align-items:center;justify-content:center}",
     ".cc-ct{position:absolute;right:5px;top:5px;background:rgba(4,35,60,.78);color:#fff;border-radius:20px;padding:2px 7px;font-size:11px;font-weight:700}",
     ".cc-empty{font-size:12px;color:var(--mut);padding:6px 4px}",
@@ -262,7 +264,7 @@
   function stName(p) { var s = String((p && p.status) || "").trim(); return ST_OLD[s] || s || (arSt && arSt[0]) || ST_DEF[0]; }
   function stOf(p) { return arGroup(stName(p)); }
   var HKIND = { regular: "Regular holiday", special: "Special non-working day", working: "Special working day" };
-  var events = ls("xpm_cc_events", []), evSync = true, show = Object.assign({ posts: 1, events: 1, holidays: 1, time: 0 }, ls("xpm_cc_show", {})), editingEv = null;
+  var events = ls("xpm_cc_events", []), evSync = true, show = Object.assign({ posts: 1, events: 1, holidays: 1, time: 0, held: 0, legend: 0 }, ls("xpm_cc_show", {})), editingEv = null;
   function canEdit() { return XPM.can ? XPM.can("cal") : true; }
   /* content target per month (gear icon): {"2026-12": {total, facebook, instagram, tiktok}}. A month with none uses the latest earlier month's.
      The Targets page reads it for "Content output vs calendar". */
@@ -282,7 +284,7 @@
   function longDate(s) { var d = parse(s); return d ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear() : ""; }
   function newId() { return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function byId(id) { for (var i = 0; i < posts.length; i++) if (posts[i].id === id) return posts[i]; return null; }
-  function onDay(s) { return !show.posts ? [] : posts.filter(function (p) { return p.date === s && calOn[calOf(p)]; }).sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); }); }
+  function onDay(s) { return !show.posts ? [] : posts.filter(function (p) { return p.date === s && calOn[calOf(p)] && (show.held || stOf(p) !== "cancelled"); }).sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); }); }
   var STCH = ["facebook", "instagram"]; /* channels that take stories */
   function storiesOf(p) { return Array.isArray(p.stories) ? p.stories.filter(function (c) { return STCH.indexOf(c) > -1; }) : p.story ? STCH.slice() : []; }
   /* one marker per channel: solid for a post, an outline circle in the same colour when it goes up as a story */
@@ -440,9 +442,22 @@
     tiktok: ["0 0 24 24", "<path fill='currentColor' d='M21,2H3A1,1,0,0,0,2,3V21a1,1,0,0,0,1,1H21a1,1,0,0,0,1-1V3A1,1,0,0,0,21,2Zm-3.281,8.725h0c-.109.011-.219.016-.328.017A3.571,3.571,0,0,1,14.4,9.129v5.493a4.061,4.061,0,1,1-4.06-4.06c.085,0,.167.008.251.013v2a2.067,2.067,0,1,0-.251,4.119A2.123,2.123,0,0,0,12.5,14.649l.02-9.331h1.914A3.564,3.564,0,0,0,17.719,8.5Z'/>"],
     linkedin: ["0 0 16 16", "<path fill='currentColor' d='M12.225 12.225h-1.778V9.44c0-.664-.012-1.519-.925-1.519-.926 0-1.068.724-1.068 1.47v2.834H6.676V6.498h1.707v.783h.024c.348-.594.996-.95 1.684-.925 1.802 0 2.135 1.185 2.135 2.728l-.001 3.14zM4.67 5.715a1.037 1.037 0 01-1.032-1.031c0-.566.466-1.032 1.032-1.032.566 0 1.031.466 1.032 1.032 0 .566-.466 1.032-1.032 1.032zm.889 6.51h-1.78V6.498h1.78v5.727zM13.11 2H2.885A.88.88 0 002 2.866v10.268a.88.88 0 00.885.866h10.226a.882.882 0 00.889-.866V2.865a.88.88 0 00-.889-.864z'/>"]
   };
-  function brand(c, sz, col) { var v = SVGP[c]; return v ? "<svg class='cc-br' width='" + sz + "' height='" + sz + "' viewBox='" + v[0] + "' style='color:" + (col || "var(--cb-" + c + ")") + "' aria-hidden='true'>" + v[1] + "</svg>" : ""; }
-  var BG = { facebook: brand("facebook", 12, "#fff").replace("<svg ", "<svg style='--fbf:var(--c-fb)' "), instagram: brand("instagram", 11, "#fff"), tiktok: brand("tiktok", 12, "#fff"), linkedin: brand("linkedin", 11, "#fff") };
-  function badges(p) { return "<span class='cc-bc'>" + chOf(p).map(function (x) { return x.story ? "<span class='cc-bi ring " + x.c + "' title='" + CHS[x.c] + " story'></span>" : "<span class='cc-bi " + x.c + "' title='" + CHS[x.c] + "'>" + BG[x.c] + "</span>"; }).join("") + "</span>"; }
+  var IGN = 0;
+  function igSvg(sz) { /* the full-colour Instagram icon */
+    var n = "ig" + (++IGN), a = n + "a", c = n + "c", b = n + "b";
+    return "<svg class='cc-br' width='" + sz + "' height='" + sz + "' viewBox='0 0 512 512' aria-hidden='true'><defs><radialGradient id='" + a + "' cx='.4' cy='1' r='1'><stop offset='.1' stop-color='#fd5'/><stop offset='.5' stop-color='#ff543e'/><stop offset='1' stop-color='#c837ab'/></radialGradient>" +
+      "<linearGradient id='" + c + "' x2='.2' y2='1'><stop offset='.1' stop-color='#3771c8'/><stop offset='.5' stop-color='#60f' stop-opacity='0'/></linearGradient></defs>" +
+      "<rect width='512' height='512' rx='77' fill='url(#" + a + ")'/><rect width='512' height='512' rx='77' fill='url(#" + c + ")'/>" +
+      "<g fill='none' stroke='#fff' stroke-width='30'><rect width='308' height='308' x='102' y='102' rx='81'/><circle cx='256' cy='256' r='72'/><circle cx='347' cy='165' r='6'/></g></svg>";
+  }
+  function brand(c, sz, col, extra) {
+    if (c === "instagram") return igSvg(sz);
+    var v = SVGP[c]; return v ? "<svg class='cc-br' width='" + sz + "' height='" + sz + "' viewBox='" + v[0] + "' style='color:" + (col || "var(--cb-" + c + ")") + (extra ? ";" + extra : "") + "' aria-hidden='true'>" + v[1] + "</svg>" : "";
+  }
+  /* on the brand-coloured badges: Facebook is a white square with a blue f; Instagram keeps its own colours */
+  var BG = { facebook: brand("facebook", 12, "#fff", "--fbf:var(--c-fb)"), tiktok: brand("tiktok", 12, "#fff"), linkedin: brand("linkedin", 11, "#fff") };
+  function bgIcon(c) { return c === "instagram" ? igSvg(18) : BG[c] || ""; }
+  function badges(p) { return "<span class='cc-bc'>" + chOf(p).map(function (x) { return x.story ? "<span class='cc-bi ring " + x.c + "' title='" + CHS[x.c] + " story'></span>" : "<span class='cc-bi " + x.c + "' title='" + CHS[x.c] + "'>" + bgIcon(x.c) + "</span>"; }).join("") + "</span>"; }
   function thumbOf(p) { /* a cover image, when the post has one, is the thumbnail; otherwise the first reference */
     var cv = /^https?:\/\//i.test(p.cover || "") ? p.cover : "", rs = refsOf(p.ref).filter(function (u) { return /^https?:\/\//i.test(u); });
     return cv ? (thumbSrc(cv) || { k: "img", s: cv }) : rs.length ? thumbSrc(rs[0]) : null;
@@ -615,7 +630,7 @@
       CALK.map(function (k) { return "<button type='button' class='cc-sw cc-cal' data-act='calon' data-k='" + k + "' role='switch'><span><i class='cc-csw' data-csw='" + k + "'></i><b>" + CALS[k][0] + "</b> " + CALS[k][1] + "</span><i class='trk'><b></b></i></button>"; }).join("") + "</div></div>" +
       "<div class='cc-cfgw' id='cc-cfgw'><button type='button' class='btn cc-gear' data-act='cfg' aria-label='Calendar settings' aria-haspopup='dialog' aria-expanded='false' title='Calendar settings'>" + ico("gear", 17) + "</button>" +
       "<div class='cc-cfgp' id='cc-cfgp' role='dialog' aria-label='Calendar settings'><div class='cc-cfgh'>Show on the calendar</div>" +
-      [["posts", "Posts"], ["events", "Events"], ["holidays", "Holidays"], ["time", "Time of each post"]].map(function (x) { return "<button type='button' class='cc-sw' data-act='show' data-k='" + x[0] + "' role='switch'><span>" + x[1] + "</span><i class='trk'><b></b></i></button>"; }).join("") +
+      [["posts", "Posts"], ["held", "On hold and cancelled posts"], ["events", "Events"], ["holidays", "Holidays"], ["time", "Time of each post"], ["legend", "Legend"]].map(function (x) { return "<button type='button' class='cc-sw' data-act='show' data-k='" + x[0] + "' role='switch'><span>" + x[1] + "</span><i class='trk'><b></b></i></button>"; }).join("") +
       /* calendar fill colours: the same for everyone, changed by calendar editors */
       "<div class='cc-cfgh' style='margin-top:6px'>Calendar colours</div>" + CALK.map(function (k) {
         return "<label class='cc-ccl'><span><b>" + CALS[k][0] + "</b> " + CALS[k][1] + "</span><span class='cc-ccs'>" + ["#e4effd", "#fdf0db", "#e1f5e8", "#f3e8fd", "#fde4ea", "#eceff2"].map(function (c) { return "<button type='button' class='cc-sws' data-act='calc' data-k='" + k + "' data-c='" + c + "' style='background:" + c + "' title='" + c + "'" + (canEdit() ? "" : " disabled") + "></button>"; }).join("") +
@@ -634,7 +649,7 @@
     calUi();
     $("#cc-ttl").textContent = heading();
     $("#cc-body").innerHTML = view === "month" ? monthHtml() : weekHtml();
-    $("#cc-lgd").innerHTML = legendHtml();
+    $("#cc-lgd").innerHTML = show.legend ? legendHtml() : ""; $("#cc-lgd").hidden = !show.legend;
     fitFb();
   }
   function step(dir) { cur = view === "month" ? new Date(cur.getFullYear(), cur.getMonth() + dir, 1) : addDays(cur, 7 * dir); }
@@ -676,7 +691,7 @@
   var modal = document.createElement("div"); modal.id = "cc-modal"; document.body.appendChild(modal);
   modal.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest(".cc-yt"); if (a && ytPlay(a)) e.preventDefault(); });
   function openModal(html, cls) { modal.innerHTML = "<div class='cc-back' data-m='close'></div><div class='cc-dlg" + (cls ? " " + cls : "") + "' role='dialog' aria-modal='true'>" + html + "</div>"; modal.className = "on"; document.body.style.overflow = "hidden"; var f = modal.querySelector("input[type=text],.cc-x"); if (f) f.focus(); }
-  function closeModal() { discardUploads(); modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; editingEv = null; }
+  function closeModal() { discardUploads(); modal.className = ""; modal.innerHTML = ""; document.body.style.overflow = ""; editing = null; editingEv = null; fromEv = null; }
   addEventListener("keydown", function (e) { if (e.key === "Escape" && modal.className === "on") closeModal(); });
 
   /* the details of a post: used by the dialog here and, read-only, by the HTML export (x = true) */
@@ -699,7 +714,7 @@
   function openPost(id) {
     var p = byId(id); if (!p) return;
     editing = p;
-    var h = postBody(p) + "<div class='cc-mf'>" + (canEdit() ? "<button type='button' class='btn dng sp' data-m='del'>Delete</button><button type='button' class='btn cc-rq' data-m='req' title='Send this post to Asset Requests'>" + ico("send", 15) + "Request asset</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='edit'>Edit post</button>" : "<button type='button' class='btn' data-m='close'>Close</button>") + "</div>";
+    var h = postBody(p) + "<div class='cc-mf'>" + (canEdit() ? "<button type='button' class='btn dng sp' data-m='del'>Delete</button><button type='button' class='btn' data-m='to-ev' title='Turn this post into an event'>Make it an event</button><button type='button' class='btn cc-rq' data-m='req' title='Send this post to Asset Requests'>" + ico("send", 15) + "Request asset</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='edit'>Edit post</button>" : "<button type='button' class='btn' data-m='close'>Close</button>") + "</div>";
     openModal(h);
     var f = modal.querySelector(".cc-mb .cc-f");
     if (f) { f.insertAdjacentHTML("afterend", "<div class='cc-f cc-arl'><span class='lb'>Asset request</span><div id='cc-arv'></div><div id='cc-arpk' hidden></div></div>"); arShow(p); }
@@ -759,10 +774,12 @@
     if (ARL.hasOwnProperty(p.id) || !arUrl()) draw(arUrl() ? ARL[p.id] : null);
     else { draw(undefined); arPost({ action: "lookup", ids: [p.id] }).then(function (r) { ARL[p.id] = (r.rows || {})[p.id] || null; draw(ARL[p.id]); }).catch(function () { draw(null); }); }
   }
-  function openForm(p, date) {
-    editing = p;
+  var fromEv = null; /* the event a new post is being made from: deleted once the post saves */
+  function openForm(p, date, pre) {
+    editing = p; fromEv = pre && pre.ev || null;
     var vis = CALK.filter(function (k) { return calOn[k]; });
     var v = p || { date: date || ymd(new Date()), time: "09:00", title: "", type: "image", channels: ["facebook"], ref: "", cover: "", caption: "", notes: "", status: stList()[0], cal: vis.length === 1 ? vis[0] : "pax", social: "" };
+    if (!p && pre) { v.title = pre.title || ""; v.notes = pre.notes || ""; }
     var calSeg = "<div class='cc-row cc-calsel' role='radiogroup' aria-label='Calendar'>" + CALK.map(function (k) { return "<label class='cc-chk cc-calc' style='--cf:" + cfill(k) + "'><input type='radio' name='cal' value='" + k + "'" + (calOf(v) === k ? " checked" : "") + "><b>" + CALS[k][0] + "</b> " + CALS[k][1] + "</label>"; }).join("") + "</div>";
     var stOpts = stList().map(function (n) { return "<option" + (stName(v) === n ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("");
     var opts = Object.keys(TYPES).map(function (k) { return "<option value='" + k + "'" + (v.type === k ? " selected" : "") + ">" + TYPES[k][0] + "</option>"; }).join("");
@@ -883,7 +900,7 @@
   function openEvent(id) {
     var e = evById(id); if (!e) return;
     editingEv = e;
-    var h = eventBody(e) + "<div class='cc-mf'>" + (canEdit() ? "<button type='button' class='btn dng sp' data-m='ev-del'>Delete</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='ev-edit'>Edit event</button>" : "<button type='button' class='btn' data-m='close'>Close</button>") + "</div>";
+    var h = eventBody(e) + "<div class='cc-mf'>" + (canEdit() ? "<button type='button' class='btn dng sp' data-m='ev-del'>Delete</button><button type='button' class='btn' data-m='to-post' title='Turn this event into a post'>Make it a post</button><button type='button' class='btn' data-m='close'>Close</button><button type='button' class='btn pri' data-m='ev-edit'>Edit event</button>" : "<button type='button' class='btn' data-m='close'>Close</button>") + "</div>";
     openModal(h);
   }
   function openEventForm(e, date) {
@@ -924,6 +941,31 @@
       setStatus("");
       closeModal(); render();
     }).catch(function (x) { btn.disabled = false; btn.textContent = "Delete"; alert("Couldn't delete: " + evFail(x.message)); });
+  }
+  /* a post becomes an event: same date, title and text; channels, references and status are dropped */
+  function postToEvent(btn) {
+    var p = editing; if (!p) return;
+    if (!confirm("Make \"" + (p.title || "Untitled post") + "\" an event?\n\nThe event keeps the date, title, caption and notes. The post itself, with its channels, references and status, is removed from the Calendar tab.")) return;
+    var txt = [p.caption, p.notes].filter(function (z) { return z && String(z).trim(); }).join("\n\n");
+    var e = { id: "e" + newId().slice(1), date: p.date, end: "", title: p.title || "Untitled event", yearly: false, notes: txt };
+    btn.disabled = true; btn.textContent = "Converting…";
+    apiPost({ action: "event_save", event: e }).then(function (r) {
+      if (!r.ok) throw new Error(evFail(r.error || "Unknown error"));
+      events.push(e); lset("xpm_cc_events", events);
+      if (!show.events) { show.events = 1; lset("xpm_cc_show", show); }
+      return apiPost({ action: "calendar_delete", id: p.id }).then(function (r2) {
+        if (!r2.ok) throw new Error("The event was made, but the post couldn't be removed (" + (r2.error || "Unknown error") + "). Delete the post by hand.");
+        posts = posts.filter(function (z) { return z.id !== p.id; }); lset("xpm_cc_posts", posts);
+        setStatus("“" + e.title + "” is now an event.");
+      });
+    }).then(function () { closeModal(); render(); openEvent(e.id); })
+      .catch(function (x) { closeModal(); render(); alert(x.message); });
+  }
+  /* an event becomes a post: the new-post form opens with its date, title and notes; the event is removed once the post saves */
+  function eventToPost() {
+    var e = editingEv; if (!e) return;
+    openForm(null, e.date, { title: e.title, notes: e.notes, ev: e });
+    var hd = modal.querySelector(".cc-mh h2"); if (hd) hd.outerHTML = "<div><h2>Make it a post</h2><p class='cc-hint' style='margin:4px 0 0'>Choose the channels and fill in the rest. The event “" + esc(e.title || "Untitled event") + "” is removed once the post saves." + (e.yearly ? " It repeats every year, so later years are removed too." : "") + "</p></div>";
   }
   function openHoliday(s) {
     var hs = holidays(+s.slice(0, 4))[s] || []; if (!hs.length) return;
@@ -1206,6 +1248,7 @@
       var nt = trashUnused(gone, p.id);
       setStatus("");
       var moved = old && stName(old) !== stName(p);
+      if (fromEv) { var fe = fromEv; fromEv = null; apiPost({ action: "event_delete", id: fe.id }).then(function (r2) { if (!r2.ok) throw new Error(r2.error || "Unknown error"); events = events.filter(function (z) { return z.id !== fe.id; }); lset("xpm_cc_events", events); render(); setStatus("“" + (fe.title || "Untitled event") + "” is now a post."); }).catch(function (e2) { setStatus("The post was saved, but the event couldn't be removed (" + evFail(e2.message) + "). Delete it by hand.", true); }); }
       if (!calOn[calOf(p)]) { calOn[calOf(p)] = 1; lset("xpm_cc_cals", calOn); } /* a post saved to a hidden calendar: show that calendar again */
       closeModal(); render();
       if (arPick) arPost({ action: "link", id: arPick, post: p.id }).then(function () { ARL[p.id] = undefined; delete ARL[p.id]; setStatus("Connected “" + (p.title || "Untitled post") + "” to its asset request."); }).catch(function (e) { setStatus("Saved, but couldn't connect the asset request (" + e.message + ").", true); });
@@ -1253,6 +1296,8 @@
     else if (a === "ev-back") openEvent(editingEv.id);
     else if (a === "hol-post") openForm(null, el.getAttribute("data-day"));
     else if (a === "del") del(el);
+    else if (a === "to-ev") postToEvent(el);
+    else if (a === "to-post") eventToPost();
     else if (a === "ji-go") jiGo();
     else if (a === "copy") {
       var t = editing && editing.caption || "", done = function () { el.textContent = "Copied"; setTimeout(function () { el.textContent = "Copy caption"; }, 1500); };

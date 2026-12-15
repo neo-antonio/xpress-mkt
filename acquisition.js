@@ -146,15 +146,15 @@
     return XDK.kpis([
       kpi("Installs", "n", a.i, p("i"), 0, "AppsFlyer installs"), kpi("Sign-ups", "n", a.s, p("s"), 0, "signup_completed"),
       kpi("Activation", "n", a.b, p("b"), 0, "booking_created: first ride attempt"),
-      kpi("First Ride", "n", a.r, p("r"), 0, "ride_completed. The small figure is the Successful Activation Rate: First Ride ÷ Installs", a.sact == null ? "" : a.sact.toFixed(1) + "% of installs")
-    ]) + XDK.kpis([
-      kpi("Install to Activation Conv.", "pc", a.conv, p("conv"), 0, "Activation ÷ Installs"),
+      kpi("First Ride", "n", a.r, p("r"), 0, "ride_completed. The small figure is the Successful Activation Rate: First Ride ÷ Installs", a.sact == null ? "" : a.sact.toFixed(1) + "% of installs"),
+      kpi("Install to Activation Conv.", "pc", a.conv, p("conv"), 0, "Activation ÷ Installs")
+    ], 5) + XDK.kpis([
       org ? "" : kpi("Spend", "p2", a.spend, p("spend"), 0, "Ad spend across all ad channels"),
       org ? "" : kpi(f === "paid" ? "CAC" : "Blended CAC", "p2", a.cac, p("cac"), 1, "Ad spend ÷ First Rides"),
       kpi("Potential Revenue", "p2", a.prev, p("prev"), 0, "Revenue including booking attempts that weren't fulfilled"),
       org ? "" : kpi(f === "paid" ? "ROAS" : "Blended ROAS", "x2", a.roas, p("roas"), 0, "Potential Revenue ÷ ad spend"),
       kpi("Average fare per passenger", "p2", a.fare, p("fare"), 0, "Potential Revenue ÷ Activation")
-    ]);
+    ], 5);
   }
 
   /* ---------- charts ---------- */
@@ -201,7 +201,7 @@
   function dailyCard() {
     var ms = PF.dms, top3 = PF.db === "top";
     var t = top3 ? "Daily " + dmName(ms[0]).toLowerCase() + " by media source" : "Daily " + ms.map(function (k) { return dmName(k).toLowerCase(); }).join(", ").replace(/, ([^,]*)$/, " and $1");
-    return "<div class='dk-daily'><div class='dk-dh'><h3>" + esc(t) + "</h3><div>" + (top3 ? XDK.seg("acq-dm1", DM, ms[0]) : XDK.multi("acq-dms", DM, ms)) + XDK.seg("acq-db", [["tot", "Totals"], ["top", "Top 3 media sources"]], PF.db) + "</div></div><div id='acq-dl'></div></div>";
+    return "<div class='dk-daily'><div class='dk-dh'><h3>" + esc(t) + "</h3><div>" + (top3 ? XDK.seg("acq-dm1", DM, ms[0]) : XDK.multi("acq-dms", DM, ms, (function () { var pal = dark() ? PAL.d : PAL.l, o = {}; DM.forEach(function (m) { o[m[0]] = pal[DMC[m[0]]]; }); return o; })())) + XDK.seg("acq-db", [["tot", "Totals"], ["top", "Top 3 media sources"]], PF.db) + "</div></div><div id='acq-dl'></div></div>";
   }
   function dailyDraw() {
     var el = $("#acq-dl"); if (!el || !D) return;
@@ -217,7 +217,7 @@
       series = t3.map(function (n) { return { name: n, color: col(n), vals: per.map(function (o) { return o ? o[n] || 0 : null; }) }; });
       if (rest) series.push({ name: "Other", color: OTHER, vals: per.map(function (o) { return o ? Object.keys(o).filter(function (n) { return t3.indexOf(n) < 0; }).reduce(function (s, n) { return s + o[n]; }, 0) : null; }) });
     } else series = DM.filter(function (m) { return PF.dms.indexOf(m[0]) > -1; }).map(function (m) { return { name: m[1], color: pal[DMC[m[0]]], vals: per(m[0]).map(total) }; });
-    XDK.line(el, { labels: days, xl: function (d) { return XDK.dlab(d); }, tl: function (d) { return XDK.plabel(d, "day"); }, series: series, height: 220, fmt: function (v) { return N(v); }, label: "Daily acquisition" });
+    XDK.line(el, { labels: days, xl: function (d) { return XDK.dlab(d); }, tl: function (d) { return XDK.plabel(d, "day"); }, series: series, nolegend: PF.db !== "top", height: 220, fmt: function (v) { return N(v); }, label: "Daily acquisition" });
   }
 
   /* ---------- the comparison table: day, week or month ---------- */

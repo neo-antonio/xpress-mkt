@@ -14,6 +14,7 @@
     if (v == null || !isFinite(v)) return "—";
     if (u === "pc") return v.toFixed(1) + "%";
     if (u === "x2") return v.toFixed(2) + "×"; // a ratio, e.g. requests per user
+    if (u === "n1") return v.toLocaleString("en-US", { maximumFractionDigits: 1 }); // an average, e.g. Drivers per day
     if (u === "p2") return "₱" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return N(v);
   }
@@ -190,8 +191,9 @@
   }
   function money(v) { if (v == null || !isFinite(v)) return "—"; var a = Math.abs(v); return "₱" + (a >= 1e6 ? (v / 1e6).toFixed(1) + "M" : a >= 1e4 ? (v / 1e3).toFixed(1) + "k" : Math.round(v).toLocaleString("en-US")); }
   /* multi-select buttons (same look as seg): every value in sel is on; XDK.onPick(id, fn) gets the value clicked */
-  function multi(id, opts, sel) {
-    return "<span class='seg dk-seg dk-multi' id='" + id + "' role='group'>" + opts.map(function (o) { var on = sel.indexOf(o[0]) > -1; return "<button type='button' data-sv='" + esc(o[0]) + "' class='" + (on ? "on" : "") + "' aria-pressed='" + on + "'>" + esc(o[1]) + "</button>"; }).join("") + "</span>";
+  /* several-at-once chips; colors (optional) = { key: "#hex" } gives each chip a dot in its line's colour */
+  function multi(id, opts, sel, colors) {
+    return "<span class='seg dk-seg dk-multi' id='" + id + "' role='group'>" + opts.map(function (o) { var on = sel.indexOf(o[0]) > -1, c = colors && colors[o[0]]; return "<button type='button' data-sv='" + esc(o[0]) + "' class='" + (on ? "on" : "") + "' aria-pressed='" + on + "'" + (c ? " style='--mc:" + c + "'" : "") + "><i aria-hidden='true'></i>" + esc(o[1]) + "</button>"; }).join("") + "</span>";
   }
   /* toggles v in list, never leaving it empty */
   function toggle(list, v) { var i = list.indexOf(v); if (i < 0) return list.concat([v]); return list.length > 1 ? list.filter(function (x) { return x !== v; }) : list; }
@@ -204,7 +206,7 @@
     return "<div class='kpi' title='" + esc((info || "") + (u === "p2" && cur != null && isFinite(cur) ? " (" + fv("p2", cur) + ")" : "")) + "'><span>" + esc(label) + "</span><b>" + v + (sub ? " <small class='dk-ks'>" + esc(sub) + "</small>" : "") + "</b>" + dl + "</div>";
   }
   /* a row of scorecards, as many columns as cards */
-  function kpis(list) { list = list.filter(Boolean); return "<div class='grid cmp dk-kr' style='grid-template-columns:repeat(" + list.length + ",minmax(0,1fr))'>" + list.join("") + "</div>"; }
+  function kpis(list, cols) { list = list.filter(Boolean); return "<div class='grid cmp dk-kr' style='grid-template-columns:repeat(" + (cols || list.length) + ",minmax(0,1fr))'>" + list.join("") + "</div>"; }
 
   /* line chart drawn into el at its current width. o = { labels: [x…], xl(label) → short text, series: [{ name, color, vals: [..], dash }],
      fmt(v) → value text, yfmt(v) → axis text, height }. Hover (or touch) shows a crosshair and every series' value. */
@@ -226,7 +228,7 @@
       svg += "<path d='" + d + "' fill='none' stroke='" + s.color + "' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'" + (s.dash ? " stroke-dasharray='5 4'" : "") + "/>";
     });
     svg += "<line class='xh' y1='" + T + "' y2='" + (H - B) + "' x1='-9' x2='-9'/></svg>";
-    var lg = o.series.length > 1 ? "<div class='dk-lg'>" + o.series.map(function (s) { return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "</span>"; }).join("") + "</div>" : "";
+    var lg = o.series.length > 1 && !o.nolegend ? "<div class='dk-lg'>" + o.series.map(function (s) { return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "</span>"; }).join("") + "</div>" : "";
     el.innerHTML = lg + "<div class='dk-lw'>" + svg + "<div class='dk-tt' hidden></div></div>";
     var sv = el.querySelector("svg"), tt = el.querySelector(".dk-tt"), xh = el.querySelector(".xh");
     function at(ev) {

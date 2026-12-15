@@ -512,7 +512,7 @@ function nav() { XPM.nav(); }
 /* ---------- pages ---------- */
 function tools(ch) {
   var all = ch == null, can = all || shCan(ch) || ch === "appsflyer";
-  var imp = (ch === "meta" || ch === "google" || ch === "appsflyer") && XPM.canImport(); /* Meta Ads CSV and AppsFlyer CSV import into the Ads sheet (hidden when the admin locks imports) */
+  var imp = (ch === "meta" || ch === "google" || ch === "tiktok" || ch === "appsflyer") && XPM.canImport(); /* Meta Ads, TikTok Ads and AppsFlyer CSV import into the Ads sheet (hidden when the admin locks imports) */
   return "<div class='btns'><button class='btn pri' data-a='refresh' data-ch='" + (all ? "all" : ch) + "'" + (can ? "" : " disabled title='Not connected yet'") + ">" + (all ? "Refresh all" : "Refresh") + "</button>" +
     (imp ? "<label class='btn dx-file'>Import CSV<input type='file' id='adsimp' accept='.csv,text/csv'></label>" : "") + "<button class='btn' data-a='csv'>Export CSV</button></div>";
 }
@@ -891,14 +891,16 @@ function integrations() {
   [["google", "Google Ads", "green", "Automatic via Script"], ["meta", "Meta Ads", "orange", "Manual Update"], ["tiktok", "TikTok Ads", "orange", "Manual Update"], ["pokkt", "Pokkt", "orange", "Manual Update"]].forEach(function (c) {
     h += "<div class='card sync" + (sy(c[0]).err ? " err" : "") + "'><div><b>" + c[1] + "</b>" + lamp(c[2], c[3]) + "<p class='note' style='margin:2px 0' id='sy-" + c[0] + "'>" + syText(c[0]) + "</p></div><button class='btn pri' data-a='sync' data-ch='" + c[0] + "'>Sync now</button></div>";
   });
-  h += "<div class='card sync'><div><b>Pokkt currency</b><p class='note' style='margin:2px 0' id='fxn'>" + fxText() + "</p></div></div>";
   h += "<div class='card sync'><div><b>AppsFlyer</b>" + lamp("orange", "Manual Update") + "<p class='note' style='margin:2px 0' id='sy-appsflyer'>" + afAllText() + "</p></div><button class='btn pri' data-a='sync' data-ch='appsflyer'>Sync now</button></div>";
   CH.filter(function (c) { return !shCan(c[0]); }).forEach(function (c) {
     h += "<div class='card sync off'><div><b>" + c[1] + "</b>" + lamp("gray", "Not Connected") + "</div></div>";
   });
-  h += "<h2 class='gt'>Advanced</h2><div class='card sync'><div><b>Access Data Backend</b><p class='note' style='margin:2px 0'>Calendar, events, heatmap and Amplitude data requests.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing' target='_blank' rel='noopener'>Open sheet</a></div>" +
-    "<div class='card sync'><div><b>Access Asset Requests Google Sheet</b><p class='note' style='margin:2px 0'>Active and Archived requests.</p></div><a class='btn' href='" + arSheet() + "' target='_blank' rel='noopener'>Open sheet</a></div>" +
-    "<div class='card sync'><div><b>Access Ads Google Sheet</b><p class='note' style='margin:2px 0'>Meta, Google, TikTok, Pokkt and their AppsFlyer and Regions tabs.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1yDX6qUPdn1uYujFMRUOOKVx1qi4Z4Q6dlh47r6QiCRk/edit' target='_blank' rel='noopener'>Open ads sheet</a></div>";
+  h += "<h2 class='gt'>Currency</h2><div class='card sync'><div><b>Pokkt currency</b><p class='note' style='margin:2px 0' id='fxn'>" + fxText() + "</p></div></div>";
+  h += "<h2 class='gt'>Daily Performance Report</h2><div class='card'><div class='dpr'><div><b>Daily Performance Report sheet</b><p class='note' style='margin:2px 0 8px'>Request Fulfilment and Supply read this sheet. It's updated every 07:00 by another account; the account that runs Code.gs only needs view access. It's built in, so only change it if the report moves.</p>" +
+    "<div class='dprr'><input type='text' id='dpr-in' placeholder='Paste the Google Sheets link' value='" + esc(XPM.app().reportSheet ? "https://docs.google.com/spreadsheets/d/" + XPM.app().reportSheet + "/edit" : "") + "'><button class='btn pri' type='button' id='dpr-sv'>Save</button>" +
+    (XPM.app().reportSheet ? "<a class='btn' target='_blank' rel='noopener' href='https://docs.google.com/spreadsheets/d/" + esc(XPM.app().reportSheet) + "/edit'>Open Sheet</a>" : "") + "</div><p class='note' id='dpr-st' style='margin:6px 0 0'></p></div></div></div>" + "<h2 class='gt'>Advanced</h2><div class='card sync'><div><b>Access Data Backend</b><p class='note' style='margin:2px 0'>Calendar, events, heatmap and Amplitude data requests.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing' target='_blank' rel='noopener'>Open Sheet</a></div>" +
+    "<div class='card sync'><div><b>Access Asset Requests Google Sheet</b><p class='note' style='margin:2px 0'>Active and Archived requests.</p></div><a class='btn' href='" + arSheet() + "' target='_blank' rel='noopener'>Open Sheet</a></div>" +
+    "<div class='card sync'><div><b>Access Ads Google Sheet</b><p class='note' style='margin:2px 0'>Meta, Google, TikTok, Pokkt and their AppsFlyer and Regions tabs.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1yDX6qUPdn1uYujFMRUOOKVx1qi4Z4Q6dlh47r6QiCRk/edit' target='_blank' rel='noopener'>Open Sheet</a></div>";
   h += "<h2 class='gt'>APIs</h2><div class='card'><p class='note' style='margin:0'>APIs coming soon.</p></div>";
   return h;
 }
@@ -935,30 +937,39 @@ var IMPF = {
   main: [["day", [/^day$/, /^date$/, /reporting starts/]], ["spend", [/amount spent/, /spen[dt]/]], ["impressions", [/impression/]], ["reach", [/^reach$/]], ["clicks", [/link clicks/, /click/]],
     ["installs", [/app install/, /install/]], ["registrations", [/registration/]], ["purchases", [/^purchases$/]], ["purchasesValue", [/conversion value/, /purchase.*value/]]],
   af: [["day", [/^date$/, /^day$/]], ["installs", [/^installs/]], ["registrations", [/signup_completed/, /sign.?up|registr/]], ["requests", [/booking_created/, /ride_requested/]],
-    ["rides", [/ride_completed/]], ["revenue", [/revenue/]], ["attributions", [/attribution/]]]
+    ["rides", [/ride_completed/]], ["revenue", [/revenue/]], ["attributions", [/attribution/]]],
+  /* TikTok Ads daily report: "app" = Android, "SKAN" = iOS */
+  tiktok: [["day", [/^by day$/, /^day$/, /^date$/]], ["spend", [/^spend$/, /^cost$/]], ["impressions", [/^impressions$/]], ["reach", [/^reach$/]], ["clicks", [/^clicks/]],
+    ["installsApp", [/^app installs$/]], ["installsSkan", [/^app installs \(skan\)$/]], ["registrationsApp", [/^registrations \(app\)$/]], ["registrationsSkan", [/^registrations \(skan\)$/]],
+    ["purchasesApp", [/^purchases \(app\)$/]], ["purchasesSkan", [/^purchases \(skan\)$/]], ["purchasesValueApp", [/^purchase value \(app\)$/]], ["purchasesValueSkan", [/^purchase value \(skan\)$/]]]
 };
 var IMPL = { day: "Date", spend: "Spend", impressions: "Impr.", reach: "Reach", clicks: "Clicks", installs: "Installs", registrations: "Sign-ups", purchases: "Purchases", purchasesValue: "Value",
-  requests: "Bookings created", rides: "Rides completed", revenue: "Revenue", attributions: "Attributions" };
+  requests: "Bookings created", rides: "Rides completed", revenue: "Revenue", attributions: "Attributions",
+  installsApp: "Installs (Android)", installsSkan: "Installs (iOS)", registrationsApp: "Sign-ups (Android)", registrationsSkan: "Sign-ups (iOS)",
+  purchasesApp: "Purchases (Android)", purchasesSkan: "Purchases (iOS)", purchasesValueApp: "Value (Android)", purchasesValueSkan: "Value (iOS)" };
 function parseAdsCsv(text, name) {
   var rows = parseCSVText(text); if (rows.length < 2) throw new Error("The file has no data rows.");
   var h = rows[0].map(function (x) { return String(x).trim().toLowerCase(); }), j = h.join("|");
-  var kind = /appsflyer/.test(j) ? "af" : /amount spent/.test(j) ? "main" : "";
-  if (!kind) throw new Error("This isn't a Meta Ads export (no \"Amount spent\" column) or an AppsFlyer export (no \"appsflyer\" columns).");
+  var kind = /appsflyer/.test(j) ? "af" : /amount spent/.test(j) ? "main" : /\(skan\)/.test(j) || (/^by day\|/.test(j) && /\|spend\|/.test(j)) ? "tiktok" : "";
+  if (!kind) throw new Error("This isn't a Meta Ads export (no \"Amount spent\" column), a TikTok Ads daily report (no \"By Day\" and SKAN columns) or an AppsFlyer export (no \"appsflyer\" columns).");
+  var cc = h.indexOf("currency"), cur = {};
   var map = IMPF[kind].map(function (f) { var ix = -1; f[1].some(function (re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) { ix = i; return true; } return false; }); return [f[0], ix]; });
   if (map[0][1] < 0) throw new Error("No Date / Day column was found.");
   var by = {}, dup = 0, bad = 0;
   rows.slice(1).forEach(function (r) {
+    if (/^total of/i.test(String(r[0] || "").trim())) return; /* TikTok's summary row */
+    if (cc >= 0 && String(r[cc] || "").trim()) cur[String(r[cc]).trim().toUpperCase()] = 1;
     var d = impDay(r[map[0][1]]); if (!d) { bad++; return; }
     if (by[d]) dup++;
     by[d] = map.map(function (m, k) { if (k === 0) return d; var v = m[1] < 0 ? "" : String(r[m[1]] == null ? "" : r[m[1]]).trim().replace(/,/g, ""); return v === "" || !isFinite(+v) ? "" : +v; });
   });
   var dates = Object.keys(by).sort().reverse(); if (!dates.length) throw new Error("No rows with a valid date.");
   return { name: name, kind: kind, fields: map.map(function (m) { return m[0]; }), missing: map.filter(function (m) { return m[1] < 0; }).map(function (m) { return IMPL[m[0]]; }),
-    dates: dates, rows: dates.map(function (d) { return by[d]; }), dup: dup, bad: bad, ch: kind === "main" ? "meta" : route === "ch-google" ? "google" : route === "ch-meta" ? "meta" : "", obj: "", where: "", region: "", other: "", custom: "", chk: null, busy: "", err: "" };
+    dates: dates, rows: dates.map(function (d) { return by[d]; }), dup: dup, bad: bad, cur: Object.keys(cur), ch: kind === "main" ? "meta" : kind === "tiktok" ? "tiktok" : route === "ch-google" ? "google" : route === "ch-meta" ? "meta" : "", obj: "", where: "", region: "", other: "", custom: "", chk: null, busy: "", err: "" };
 }
 function impArea() { var I = IMP; return I.where === "region" ? (I.region === "other" ? I.other.trim() : I.region) : I.where === "custom" ? I.custom.trim() : ""; }
-function impSrc() { return IMP.kind === "main" ? "meta" : IMP.ch + "_af"; }
-function impReady() { var I = IMP; return I.obj && I.where && (I.kind === "main" || I.ch) && (I.where === "total" || impArea()); }
+function impSrc() { return IMP.kind === "main" ? "meta" : IMP.kind === "tiktok" ? "tiktok" : IMP.ch + "_af"; }
+function impReady() { var I = IMP; return I.obj && I.where && (I.kind !== "af" || I.ch) && (I.where === "total" || impArea()); }
 function impPost(action) {
   var I = IMP, b = { token: S.metaToken, action: action, src: impSrc(), obj: I.obj, regions: I.where === "region", area: impArea() };
   if (action === "ads_import") { b.dates = I.dates; b.rows = I.rows; }
@@ -969,14 +980,16 @@ function impPost(action) {
 }
 function impModal() {
   var md = $("#modal"), I = IMP; if (!I) { md.innerHTML = ""; return; }
-  var meta = I.kind === "main", a = I.dates[I.dates.length - 1], z = I.dates[0], go = I.busy;
+  var meta = I.kind !== "af", tt = I.kind === "tiktok", a = I.dates[I.dates.length - 1], z = I.dates[0], go = I.busy; /* meta: a channel's own export (Meta or TikTok), no channel to choose */
   function radio(nm, v, lab, sub) { return "<label class='imr'><input type='radio' name='" + nm + "' value='" + v + "'" + (I[nm] === v ? " checked" : "") + (go ? " disabled" : "") + "><span><b>" + lab + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</span></label>"; }
-  var obj = I.obj === "ac" ? "AC" : I.obj === "aw" ? "AW" : "…", chn = meta ? "Meta" : I.ch === "google" ? "Google" : I.ch === "meta" ? "Meta" : "…";
+  var obj = I.obj === "ac" ? "AC" : I.obj === "aw" ? "AW" : "…", chn = tt ? "TikTok" : meta ? "Meta" : I.ch === "google" ? "Google" : I.ch === "meta" ? "Meta" : "…";
   var tabGuess = chn + " " + obj + (meta ? "" : " AF") + (I.where === "region" ? " Regions" : "");
   var prev = I.rows.slice(0, 6).map(function (r) { return "<tr>" + r.map(function (v, k) { return "<td" + (k ? " class='n'" : "") + ">" + (v === "" ? "<span class='dk-mu'>–</span>" : k ? esc(v.toLocaleString("en-US")) : esc(v)) + "</td>"; }).join("") + "</tr>"; }).join("");
-  var h = "<div class='modal imw' id='imw'><form id='imf'><h2>Import " + (meta ? "Meta Ads" : "AppsFlyer") + " CSV</h2>" +
+  var h = "<div class='modal imw' id='imw'><form id='imf'><h2>Import " + (tt ? "TikTok Ads" : meta ? "Meta Ads" : "AppsFlyer") + " CSV</h2>" +
     "<div class='dx-sum'><div><span>File</span><b>" + esc(I.name) + "</b></div><div><span>Dates</span><b>" + fmtD(a) + " to " + fmtD(z) + " (" + I.dates.length + " day" + (I.dates.length === 1 ? "" : "s") + "), sorted newest first</b></div>" +
     (I.missing.length ? "<div><span>Not in the file</span><b>" + esc(I.missing.join(", ")) + " (left blank)</b></div>" : "") + "</div>" +
+    (I.cur && I.cur.length && (I.cur.length > 1 || I.cur[0] !== "PHP") ? "<p class='dx-warn'>The file's currency is " + esc(I.cur.join(", ")) + ", not PHP. Spend is imported as written, so the app will treat it as pesos.</p>" : "") +
+    (tt ? "<p class='note' style='margin:0'>TikTok splits results into app (Android) and SKAN (iOS); the app adds them together and keeps both in the tab.</p>" : "") +
     (I.dup ? "<p class='dx-warn'>" + I.dup + " date" + (I.dup === 1 ? " appears" : "s appear") + " more than once in the file; the last row of each is used.</p>" : "") +
     "<div class='wrap'><table class='imt'><tr>" + I.fields.map(function (f, k) { return "<th" + (k ? " class='n'" : "") + ">" + IMPL[f] + "</th>"; }).join("") + "</tr>" + prev + "</table></div>" +
     (I.rows.length > 6 ? "<p class='note' style='margin:2px 0 0'>Newest 6 of " + I.rows.length + " days shown.</p>" : "") +
@@ -1014,7 +1027,7 @@ function impModal() {
     I.busy = I.chk ? "import" : "check"; I.err = ""; impModal();
     if (I.busy === "check") impPost("ads_check").then(function (j) { I.chk = j; }).catch(function (x) { I.err = x.message; }).then(function () { I.busy = ""; impModal(); });
     else impPost("ads_import").then(function (j) {
-      var ch = IMP.kind === "main" ? "meta" : IMP.ch;
+      var ch = IMP.kind === "main" ? "meta" : IMP.kind === "tiktok" ? "tiktok" : IMP.ch;
       IMP = null; md.innerHTML = "";
       var m = "Imported " + j.dates + " day" + (j.dates === 1 ? "" : "s") + " into " + j.tab + (j.area ? " (" + j.area + ")" : "") + ": " + j.newDates + " new, " + j.replacedDates + " replaced. The tab now has " + j.total + " rows, newest first.";
       flash(m);
@@ -1055,6 +1068,11 @@ function wire() {
     var lockd = !XPM.app().importLock; b.disabled = true;
     acPost({ action: "settings_save", importLock: lockd }).then(function (j) { XPM.setApp(j.app); swSet(b, lockd ? "off" : "on"); }).catch(function (e) { alert("Couldn't save: " + e.message); }).then(function () { b.disabled = false; });
   }; });
+  var dps = $("#dpr-sv"); if (dps) dps.onclick = function () { /* the Daily Performance Report sheet link (admin) */
+    var v = $("#dpr-in").value.trim(), st = $("#dpr-st"); dps.disabled = true; st.textContent = "Checking the sheet…"; st.style.color = "";
+    acPost({ action: "settings_save", reportSheet: v }).then(function (j) { XPM.setApp(j.app); st.textContent = v ? "Saved. Request Fulfilment and Supply now read this sheet." : "Removed."; })
+      .catch(function (e) { st.textContent = e.message; st.style.color = "var(--red)"; }).then(function () { dps.disabled = false; });
+  };
   on("[data-dm]", function (b) { b.onclick = function () { S.darkMap = S.darkMap === false; sv(); swSet(b, S.darkMap === false ? "off" : "on"); }; });
   on("[data-vt]", function (b) { b.onclick = function () { S.vt = !S.vt; sv(); swSet(b, S.vt ? "on" : "off"); var c = $("#cards"); if (c) c.classList.toggle("vt", !!S.vt); }; });
   on("[data-bt]", function (b) { b.onclick = function () { var p = b.dataset.bt.split("|"); CS.types[p[0]] = p[1]; sv(); b.parentNode.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); }; });

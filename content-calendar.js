@@ -71,6 +71,9 @@
     ".cc-lsw{width:14px;height:14px;border-radius:4px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);display:inline-block}",
     ".cc-orph{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:10px;background:var(--badbg);color:var(--red);vertical-align:1px;margin-left:4px}",
     ".ar-pkh .btn{margin-left:auto}",
+    ".cc-wks{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:2px 8px 4px;padding:3px;border-radius:9px;background:var(--soft)}",
+    ".cc-wks button{border:0;background:none;border-radius:7px;padding:6px 4px;font:inherit;font-size:12.5px;font-weight:600;color:var(--mut);cursor:pointer}",
+    ".cc-wks button:hover{color:var(--ink)}.cc-wks button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}",
     ".cc-cfgh{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);padding:6px 8px 4px}",
     ".cc-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:none;border-radius:8px;padding:8px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);text-align:left}.cc-sw:hover{background:var(--soft)}",
     ".cc-sw .trk{position:relative;width:32px;height:18px;border-radius:10px;background:var(--line);flex:none;transition:background .2s}.cc-sw .trk b{position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s}",
@@ -249,7 +252,8 @@
   };
   function ico(t, sz) { sz = sz || 14; return "<svg class='ico' width='" + sz + "' height='" + sz + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + ICO[t] + "</svg>"; }
   var PLAY = "<svg width='14' height='14' viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M8 5.6v12.8a1 1 0 0 0 1.5.9l10.4-6.4a1 1 0 0 0 0-1.8L9.5 4.7A1 1 0 0 0 8 5.6z'/></svg>";
-  var WEEK_START = 1; /* 1 = Monday, 0 = Sunday */
+  /* first day of the week: 1 = Monday (default), 0 = Sunday. Chosen in the gear menu, saved in this browser. */
+  var WEEK_START = (function () { try { return localStorage.getItem("xpm_cc_wk") === "0" ? 0 : 1; } catch (e) { return 1; } })();
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   /* events that are not posts (synced to the "Events" tab) and the holiday preset (Philippine holidays) */
@@ -631,6 +635,8 @@
       "<div class='cc-cfgw' id='cc-cfgw'><button type='button' class='btn cc-gear' data-act='cfg' aria-label='Calendar settings' aria-haspopup='dialog' aria-expanded='false' title='Calendar settings'>" + ico("gear", 17) + "</button>" +
       "<div class='cc-cfgp' id='cc-cfgp' role='dialog' aria-label='Calendar settings'><div class='cc-cfgh'>Show on the calendar</div>" +
       [["posts", "Posts"], ["held", "On hold and cancelled posts"], ["events", "Events"], ["holidays", "Holidays"], ["time", "Time of each post"], ["legend", "Legend"]].map(function (x) { return "<button type='button' class='cc-sw' data-act='show' data-k='" + x[0] + "' role='switch'><span>" + x[1] + "</span><i class='trk'><b></b></i></button>"; }).join("") +
+      "<div class='cc-cfgh' style='margin-top:6px'>Week</div><div class='cc-wks' role='radiogroup' aria-label='Week format'>" +
+      [[1, "Mon – Sun"], [0, "Sun – Sat"]].map(function (x) { return "<button type='button' data-act='wkst' data-k='" + x[0] + "' role='radio'>" + x[1] + "</button>"; }).join("") + "</div>" +
       /* calendar fill colours: the same for everyone, changed by calendar editors */
       "<div class='cc-cfgh' style='margin-top:6px'>Calendar colours</div>" + CALK.map(function (k) {
         return "<label class='cc-ccl'><span><b>" + CALS[k][0] + "</b> " + CALS[k][1] + "</span><span class='cc-ccs'>" + ["#e4effd", "#fdf0db", "#e1f5e8", "#f3e8fd", "#fde4ea", "#eceff2"].map(function (c) { return "<button type='button' class='cc-sws' data-act='calc' data-k='" + k + "' data-c='" + c + "' style='background:" + c + "' title='" + c + "'" + (canEdit() ? "" : " disabled") + "></button>"; }).join("") +
@@ -645,6 +651,7 @@
     DRAG = canEdit();
     if (!$("#cc-body")) $("#main").innerHTML = frameHtml();
     [].forEach.call(document.querySelectorAll("[data-act=vm],[data-act=vw]"), function (b) { b.className = (b.getAttribute("data-act") === "vm") === (view === "month") ? "on" : ""; });
+    [].forEach.call(document.querySelectorAll("[data-act=wkst]"), function (b) { var on = +b.getAttribute("data-k") === WEEK_START; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
     [].forEach.call(document.querySelectorAll(".cc-sw[data-act=show]"), function (b) { var on = !!show[b.getAttribute("data-k")]; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
     calUi();
     $("#cc-ttl").textContent = heading();
@@ -675,6 +682,7 @@
     else if (a === "calc" && canEdit()) setCalCol(el.getAttribute("data-k"), el.getAttribute("data-c"));
     else if (a === "reqm" && canEdit()) requestMonth();
     else if (a === "newev" && canEdit()) openEventForm(null, ymd(view === "week" ? weekStart(cur) : new Date()));
+    else if (a === "wkst") { WEEK_START = +el.getAttribute("data-k") ? 1 : 0; try { localStorage.setItem("xpm_cc_wk", String(WEEK_START)); } catch (x) {} render(); }
     else if (a === "show") { var k = el.getAttribute("data-k"); show[k] = show[k] ? 0 : 1; lset("xpm_cc_show", show); render(); }
     else if (a === "dl") toggleDl();
     else if (a === "js") toggleJs();

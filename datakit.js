@@ -47,7 +47,7 @@
   /* ---------- dropdowns, segmented buttons, period picker ---------- */
   function dd(id, opts, val, cls) {
     var c = opts.filter(function (o) { return o[0] === val; })[0] || opts[0];
-    return "<div class='dd" + (cls ? " " + cls : "") + "' id='" + id + "' data-val='" + esc(c[0]) + "'><button type='button' class='ddb'><span>" + esc(c[1]) + "</span><i>▾</i></button><div class='ddl'>" +
+    return "<div class='dd dkd" + (cls ? " " + cls : "") + "' id='" + id + "' data-val='" + esc(c[0]) + "'><button type='button' class='ddb'><span>" + esc(c[1]) + "</span><i>▾</i></button><div class='ddl'>" +
       opts.map(function (o) { return "<button type='button' class='ddo" + (o[0] === c[0] ? " on" : "") + "' data-v='" + esc(o[0]) + "'>" + esc(o[1]) + (o[2] ? " <small>" + esc(o[2]) + "</small>" : "") + "</button>"; }).join("") + "</div></div>";
   }
   function seg(id, opts, val) {
@@ -62,8 +62,9 @@
   }
   function onPick(id, fn) { picks[id] = fn; }
   document.addEventListener("click", function (e) {
-    var b = e.target.closest(".ddb"), o = e.target.closest(".ddo"), sv = e.target.closest(".dk-seg button"), pp = e.target.closest("[data-pp]");
-    document.querySelectorAll(".dd.open").forEach(function (d) { if (!b || d !== b.parentNode) d.classList.remove("open"); });
+    /* only this kit's dropdowns (.dkd): app.js runs its own on the same page */
+    var b = e.target.closest(".dkd > .ddb"), o = e.target.closest(".dkd .ddo"), sv = e.target.closest(".dk-seg button"), pp = e.target.closest("[data-pp]");
+    document.querySelectorAll(".dd.dkd.open").forEach(function (d) { if (!b || d !== b.parentNode) d.classList.remove("open"); });
     if (!e.target.closest(".dk-sm")) document.querySelectorAll(".dk-sm").forEach(function (m) { if (!e.target.closest(".dk-st") || m.parentNode !== e.target.closest(".dk-st").parentNode) m.remove(); });
     if (!e.target.closest(".dk-i")) document.querySelectorAll(".dk-i.open").forEach(function (x) { x.classList.remove("open"); });
     if (b) { b.parentNode.classList.toggle("open"); return; }

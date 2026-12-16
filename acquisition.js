@@ -11,6 +11,9 @@
  * Days imported before the media source breakdown (no Media Source) fall back to: Paid = Google AF + Meta AF, Organic = the rest. */
 (function () {
   "use strict";
+  /* Home loads this file "headless" (window.XACQ_HEADLESS) only for its CSV import: nothing is drawn, XACQIMP.pick(file, done) opens the
+     same import dialogs, and done({msg, err}) runs when the import (and the reload after it) has finished. */
+  var HEADLESS = !!window.XACQ_HEADLESS, ONDONE = null;
   var KEY = "xpm_acq", PKEY = "xpm_acq_prefs", D = null, busy = false, err = "", msg = "", P = null, G = null, RAWN = 200;
   var SRC = { af_acqui: "AF Acqui", af_cohort: "AF Cohort", google_af: "Google AF", meta_af: "Meta AF", google: "Google Ads", meta: "Meta Ads", tiktok: "TikTok Ads", pokkt: "Pokkt", dpr: "Daily Performance Report (Databricks)" };
   var CHAN = [["google_af", "Google AF"], ["meta_af", "Meta AF"]], CHN = { google_af: "Google AF", meta_af: "Meta AF" };
@@ -68,7 +71,7 @@
   }
 
   /* ---------- the model: each day split into media sources ---------- */
-  var BYDAY = {}, DAYS = [], NAMES = [], COLOR = {}, DBX = {}, DBDAYS = [];
+  var BYDAY = {}, DAYS = [], NAMES = [], COLOR = {}, DBX = {}, DBDAYS = [], FB = {}, AFLAST = "";
   function index() {
     BYDAY = {}; var tot = {};
     D.src.forEach(function (r) { (BYDAY[r.day] || (BYDAY[r.day] = [])).push(r); if (r.src) tot[r.src] = (tot[r.src] || 0) + (r.installs || 0); });
@@ -79,6 +82,11 @@
        rx first completed trip ever, d1 / d7 retained (null = pending) */
     DBX = {}; (D.dbx || []).forEach(function (r) { if (r[2] != null) DBX[r[0]] = { i: r[1], s: r[2] || 0, bx: r[3] || 0, b0: r[4] || 0, rx: r[5] || 0, d1: r[6], d7: r[7] }; });
     DBDAYS = Object.keys(DBX).sort();
+    /* days the AppsFlyer import doesn't have yet: the report's numbers instead (its installs are AppsFlyer's total), with no media-source
+       breakdown, so they split like an import without media sources: paid = the Meta AF and Google AF tabs, the rest organic */
+    AFLAST = DAYS[DAYS.length - 1] || ""; FB = {};
+    DBDAYS.forEach(function (d) { var q = DBX[d]; if (BYDAY[d] || q.i == null) return; FB[d] = 1; BYDAY[d] = [{ day: d, src: "", installs: q.i, signups: q.s, bookings: q.bx, rides: q.rx, rev: 0, prev: 0, fb: 1 }]; });
+    DAYS = Object.keys(BYDAY).sort();
     paint();
   }
   /* colours go to the biggest sources of all time (legacy "Organic & other" and channel parts included), so a source keeps
@@ -209,11 +217,11 @@
   /* small print under the media-source charts: where the numbers come from and how far the import reaches */
   function afFoot(a, k) {
     if (!a) return "";
-    var last = DAYS[DAYS.length - 1], lag = lagDays(), via = {}, R = range(), l = [];
+    var last = AFLAST, lag = last ? (function () { var n = 0, d = last; while (d < yday() && n < 400) { d = XDK.addD(d, 1); n++; } return n; })() : 0, via = {}, R = range(), l = [];
     Object.keys(a.by).forEach(function (n) { R.days.forEach(function (d) { if (BYDAY[d]) parts(d).forEach(function (p) { if (p.name === n && p.via) via[CHN[p.via]] = 1; }); }); });
     l.push("From your AppsFlyer import (AF Acqui), up to " + XDK.dlab(last, 1) + (lag > 1 ? ", " + lag + " days behind" : "") + ".");
     if (Object.keys(via).length) l.push(Object.keys(via).join(" and ") + " use" + (Object.keys(via).length > 1 ? "" : "s") + " the channel tab's numbers (gear icon).");
-    if (a.legacy) l.push("Days imported without a media source show as Organic & other: the total minus the channel tabs.");
+    if (a.legacy) l.push("Days without a media source (older imports, or days filled from the report) show as Organic & other: the total minus the channel tabs.");
     if (k === "prev" || k === "rev") {
       var have = R.days.filter(function (d) { return (BYDAY[d] || []).some(function (r) { return r[k]; }); }).length, all = R.days.filter(function (d) { return BYDAY[d]; }).length;
       if (have < all) l.push((all - have) + " of " + all + " days have no " + (k === "rev" ? "Revenue" : "Potential Revenue") + " in the import and count as ₱0.");
@@ -518,9 +526,10 @@
   function overview() {
     if (!D || !DAYS.length) return "<div class='card'><h2>Passenger Acquisition</h2><div class='empty'>" + (busy ? "Loading…" : "No rows in AF Acqui yet. Import an AppsFlyer CSV or press Refresh.") + "</div></div>";
     var R = range(), a = agg(R.days), f = PF.f;
-    var lag = lagDays(), last = DAYS[DAYS.length - 1], dbl = DBDAYS[DBDAYS.length - 1];
+    var lag = lagDays(), last = DAYS[DAYS.length - 1], dbl = DBDAYS[DBDAYS.length - 1], fbd = R.days.filter(function (d) { return FB[d]; });
     var h = "<div class='card'>" + XDK.rangeBar("acq", PF, R, "<div class='dk-f'><span>Users</span>" + XDK.seg("acq-f", FILTERS, f) + "</div>" + dbSwitch()) +
-      (lag > 1 ? "<p class='acq-lag'><b>AppsFlyer import ends " + esc(XDK.dlab(last, 1)) + "</b> (" + lag + " days behind). Date ranges stop there, so “Last 30 days” means the 30 days up to " + esc(XDK.dlab(last, 1)) + ". Import a newer AF Acqui export to update installs, media sources and revenue." + (dbl && dbl > last ? " The report (Databricks) already runs to " + esc(XDK.dlab(dbl, 1)) + ": see Activation & Retention below." : "") + "</p>" : "") +
+      (fbd.length ? "<p class='acq-lag'><b>" + (AFLAST ? "AppsFlyer import ends " + esc(XDK.dlab(AFLAST, 1)) : "No AppsFlyer import yet") + ".</b> " + esc(rlab(fbd[0], fbd[fbd.length - 1])) + (fbd.length > 1 ? " use" : " uses") + " the report (Databricks) instead: installs, sign-ups, first booking request and first completed trip, with no media-source breakdown (paid = the Meta AF and Google AF tabs, the rest organic) and no revenue. Import a newer AF Acqui export for the media sources.</p>" : "") +
+      (lag > 1 && !fbd.length ? "<p class='acq-lag'><b>" + (last > AFLAST ? "The report ends " : "AppsFlyer import ends ") + esc(XDK.dlab(last, 1)) + "</b> (" + lag + " days behind). Date ranges stop there, so “Last 30 days” means the 30 days up to " + esc(XDK.dlab(last, 1)) + ". Import a newer AF Acqui export to update installs, media sources and revenue." + (dbl && dbl > last ? " The report (Databricks) already runs to " + esc(XDK.dlab(dbl, 1)) + ": see Activation & Retention below." : "") + "</p>" : "") +
       cards(R) + dailyCard() + "</div>";
     h += "<div class='cg acq-cg'>" + pie(a) + bars(a) + "</div>";
     h += retCard() + table() + cohortCard();
@@ -751,11 +760,12 @@
   /* ---------- page ---------- */
   var GEAR = "<svg viewBox='0 0 24 24' width='18' height='18' aria-hidden='true' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/></svg>";
   function draw() {
+    if (HEADLESS) { if (ONDONE && !busy && (err || msg)) { var f = ONDONE; ONDONE = null; f({ msg: msg, err: err }); } return; }
     var m = $("#main"); if (!m || XPM.locked) return;
     if (!$("#dxv")) m.innerHTML = "<div class='view' id='dxv'></div>"; /* the page fades in once, not on every redraw */
     else m.classList.add("dk-calm"); /* later redraws (filters, refresh) don't replay the cards' and charts' entrance animations */
     if (D) paint();
-    var st = busy ? "Loading AppsFlyer and ad spend…" : err || (D ? "AF Acqui: " + (DAYS.length ? XDK.dlab(DAYS[0], 1) + " to " + XDK.dlab(DAYS[DAYS.length - 1], 1) + " · " : "") + "refreshed " + stamp(D.at) : "Press Refresh to load the AF Acqui tab.");
+    var st = busy ? "Loading AppsFlyer and ad spend…" : err || (D ? "AF Acqui: " + (AFLAST ? XDK.dlab(DAYS[0], 1) + " to " + XDK.dlab(AFLAST, 1) + (DAYS[DAYS.length - 1] > AFLAST ? " (report to " + XDK.dlab(DAYS[DAYS.length - 1], 1) + ")" : "") + " · " : "") + "refreshed " + stamp(D.at) : "Press Refresh to load the AF Acqui tab.");
     var h = "<div class='top'><div><h1>Passenger Acquisition</h1><p class='sub" + (err && !busy ? " err" : "") + "'>" + esc(st) + "</p></div><div class='btns dk-xbar'>" + (D ? XDK.pdfBtn("acq-pdf") : "") +
       (D ? "<button class='btn acq-gear' id='gear' type='button' title='Media sources: paid or organic, and linked ad channels' aria-label='Media source settings'>" + GEAR + "</button>" : "") +
       (XPM.canImport() ? "<label class='btn dx-file'>Import CSV<input type='file' id='imp' accept='.csv,text/csv'" + (busy ? " disabled" : "") + "></label>" : "") + "<button class='btn pri' id='rf'" + (busy ? " disabled" : "") + ">" + (busy ? "Refreshing…" : "Refresh") + "</button></div></div>";
@@ -782,5 +792,6 @@
 
   XPM.reentrant = true;
   XPM.onLock(function () { D = null; P = null; G = null; Q = null; err = msg = ""; busy = false; });
-  XPM.ready(function () { load(); draw(); sync(); });
+  XPM.ready(function () { load(); if (!HEADLESS) { draw(); sync(); } });
+  if (HEADLESS) window.XACQIMP = { pick: function (file, done) { ONDONE = done || null; err = msg = ""; pick(file); } };
 })();

@@ -472,8 +472,9 @@ function dd(id, opts, val) {
 }
 document.addEventListener("click", function (e) {
   if (e.target.closest(".dd.ck .ddl")) return; /* ticking boxes in a checklist dropdown keeps it open */
+  if (e.target.closest(".dkd")) return; /* datakit.js runs its own dropdowns (Home) */
   var b = e.target.closest(".ddb"), o = e.target.closest(".ddo");
-  document.querySelectorAll(".dd.open").forEach(function (d) { if (!b || d !== b.parentNode) d.classList.remove("open"); });
+  document.querySelectorAll(".dd.open:not(.dkd)").forEach(function (d) { if (!b || d !== b.parentNode) d.classList.remove("open"); });
   if (b) { b.parentNode.classList.toggle("open"); return; }
   if (!o || o.disabled) return;
   var d = o.closest(".dd"), v = o.dataset.v;
@@ -542,19 +543,11 @@ function greet() { /* a plain greeting by time of day, with the person's first n
   return (hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening") + (nm ? ", " + nm : "");
 }
 function budgetOf(c) { var b = chT(c).budget; return has(b) && +b > 0 ? +b : 0; }
-function home() {
-  var l = mtd(rows.filter(function (r) { return !r.x; })), tot = 0, tb = 0, mx = 0, exp = DAY / DIM;
-  var by = MXCH.map(function (c) { var sp = 0; l.forEach(function (r) { if (r.c === c) sp += r.spend || 0; }); var b = budgetOf(c); tot += sp; tb += b; mx = Math.max(mx, sp); return {c: c, s: sp, b: b}; });
-  var h = "<div class='top'><div><h1 class='greet'>" + esc(greet()) + "</h1><p class='sub'>" + now.toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric"}) + "</p></div>" + tools() + "</div>";
-  h += "<div class='card'><h2>Spend vs budget by channel<span class='mu'>" + now.toLocaleString("en-US", {month:"long"}) + ", month to date</span></h2>";
-  h += "<div class='hsum'><div><span>Spent</span><b>" + fm("p0", tot) + "</b></div><div><span>Budget</span><b>" + (tb ? fm("p0", tb) : "Not set") + "</b></div><div><span>Used</span><b>" + (tb ? (tot / tb * 100).toFixed(1) + "%" : "—") + "</b></div><div><span>Expected by today</span><b>" + (tb ? fm("p0", tb * exp) : "—") + "</b></div></div>";
-  h += by.map(function (x) {
-    var pct = x.b ? x.s / x.b * 100 : 0, st = !x.b ? "nb" : x.s > x.b ? "over" : x.s > x.b * exp * 1.1 ? "ahead" : "";
-    var tip = x.b ? (st === "over" ? "Over budget by " + fm("p0", x.s - x.b) : st === "ahead" ? "Spending ahead of an even pace" : "Within budget") : "No budget set";
-    return "<div class='bb'><div class='bbn'><b>" + NAME[x.c] + "</b><small>" + (x.b ? Math.round(pct) + "% of " + fm("p0", x.b) : "No budget set") + "</small></div><div class='bbt' data-tip='" + tip + "'><div class='bbf " + st + "' style='width:" + (x.b ? Math.min(100, pct) : (mx ? x.s / mx * 100 : 0)) + "%'></div>" + (x.b ? "<u style='left:" + (exp * 100) + "%'></u>" : "") + "</div><div class='bbv'>" + fm("p0", x.s) + "</div></div>";
-  }).join("");
-  h += "<p class='note'>" + (l.length ? "" : "No spend this month yet. Press Refresh all to load the channel sheets. ") + "The thin marker is where spend should be today if the budget is spread evenly across the month. Orange means spending ahead of that pace, red means over budget. Set each channel's budget on the <a href='#targets'>Targets</a> page.</p></div>";
-  return h;
+/* Home is built by home.js (widgets per section); this page hands it the ad-channel data. */
+function home() { return "<div id='hm' class='hm'></div>"; }
+function homeCtx() {
+  return { rows: function () { return rows; }, afrows: function () { return AFROWS; }, sy: function (k) { return SY[k]; }, chT: function (c) { return chT(c); }, greet: greet, syncAll: syncAll,
+    targets: function () { TPOP = true; tpDraw(); }, importAds: impPick, acPost: acPost };
 }
 
 /* ---------- Targets ---------- */
@@ -1046,11 +1039,35 @@ function impPick(file) {
 }
 function flashErr(t) { flash(t); var p = $("#main .dx-ok"); if (p) p.className = "dx-err"; }
 
+/* Targets opens as a popup over Home (the Targets button, or any #targets link); it's the same view as the old page */
+var TPOP = false;
+function tpClose() { TPOP = false; var o = $("#tpop"); if (o) o.remove(); document.body.classList.remove("tp-lock"); }
+function tpDraw() {
+  var o = $("#tpop");
+  if (!o) {
+    o = document.createElement("div"); o.id = "tpop"; o.className = "tp-ov"; document.body.appendChild(o);
+    o.addEventListener("click", function (e) {
+      if (e.target === o || e.target.closest(".tp-x")) { tpClose(); return; }
+      var m = e.target.closest("[data-tm]"); if (m) { var n = +m.dataset.tm; TYM = n ? ymShift(TYM, n) : YM; tpDraw(); return; }
+      if (e.target.closest("[data-hcfg]")) { mainForm(); return; }
+      var b = e.target.closest("button.tpen"); if (b) { e.preventDefault(); editT(b); }
+    });
+  }
+  var bx = o.querySelector(".tp-box"), st = bx ? bx.scrollTop : 0;
+  o.innerHTML = "<div class='tp-box' role='dialog' aria-modal='true' aria-label='Targets'><button type='button' class='btn tp-x' aria-label='Close targets' title='Close (Esc)'><svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' aria-hidden='true'><path d='M6 6l12 12M18 6 6 18'/></svg></button><div class='view'>" + targets() + "</div></div>";
+  o.querySelector(".tp-box").scrollTop = st; document.body.classList.add("tp-lock");
+  wire();
+}
+addEventListener("keydown", function (e) { if (e.key === "Escape" && TPOP && !$("#modal .modal")) tpClose(); });
 function render() {
-  route = (location.hash || "#home").slice(1); if (route === "d-amplitude") { location.replace("demand-heatmap.html"); return; } if (route.indexOf("d-") === 0) route = "home"; killCharts(); cdef();
+  route = (location.hash || "#home").slice(1); if (route === "d-amplitude") { location.replace("demand-heatmap.html"); return; } if (route.indexOf("d-") === 0) route = "home";
+  if (route === "targets") { route = "home"; TPOP = true; try { history.replaceState(null, "", "#home"); } catch (e) {} }
+  killCharts(); cdef();
   var v = route.indexOf("ch-") === 0 ? chan(route.slice(3)) : route === "settings" ? settings() : route === "integrations" ? integrations() : route === "targets" ? targets() : home();
   $("#main").innerHTML = "<div class='view'>" + v + "</div>"; nav(); wire(); SIG = dataSig(); /* what's on screen now */
   if (route === "settings") { if (XPM.admin()) { var ua = $("#uadd"); if (ua) ua.onclick = function () { userForm(null); }; wireUsers(); if (!USERS) loadUsers(); } else wirePw(); }
+  if (route === "home" && window.XHOME) XHOME.mount($("#hm"), homeCtx());
+  if (TPOP) { if (route === "home") tpDraw(); else tpClose(); }
   paint();
 }
 function wire() {

@@ -23,7 +23,7 @@
   /* ---------- sidebar contents ----------
      Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
   var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
-  var NAV = [["index.html#home", "Home", "home"], ["index.html#targets", "Targets", "targets"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
+  var NAV = [["index.html#home", "Home", "home"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
     "Data", ["acquisition.html", "Passenger Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["supply.html", "Driver Supply", "supply"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"]]; /* Ad Channels follow: see adNav() */
   var FOOT = [["index.html#integrations", "Integrations", "plug", "admin"], ["index.html#settings", "Settings", "gear"]];
 

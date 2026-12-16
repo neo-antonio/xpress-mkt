@@ -93,6 +93,7 @@
   /* ---------- public API ---------- */
   var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th", "xpm_cc_events", "xpm_ar_rows", "xpm_acq", "xpm_ampreq", "xpm_map"], booted = false;
   var XPM = window.XPM = {
+    icon: function (k) { return ICONS[k] || ""; }, /* a sidebar icon's SVG paths (24×24, stroke), for pages that reuse them */
     locked: true,
     reentrant: false,
     url: url,

@@ -1071,3 +1071,132 @@ input::placeholder,textarea::placeholder{font-weight:400}
 .tp-x{position:sticky;top:0;float:right;z-index:3;width:36px;height:36px;padding:0;display:grid;place-items:center;margin:-6px -8px 0 8px}
 body.tp-lock{overflow:hidden}
 .hm-kn{font-size:11px;color:#c9741a}[data-theme=dark] .hm-kn{color:#f2b36a}
+
+/* ---------- Home, round 3 ---------- */
+/* section titles link to their pages, without underlines */
+.hm-sh h2 a{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;border-radius:10px}
+.hm-sh h2 a:hover{color:var(--accent)}.hm-sh h2 a:hover .hm-si{background:color-mix(in srgb,var(--accent) 20%,var(--card))}
+.hm-sh h2 a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.hm-still .hm-kc{animation:none}
+/* icon switches: Charts, Compare, Forecast, New customers, thresholds */
+.hm-tgs{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.hm-tg2{width:34px;height:32px;display:inline-grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer;padding:0}
+.hm-tg2:hover{background:var(--soft);color:var(--ink)}
+.hm-tg2.on{background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent)}
+.hm-tg2:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#hm-thr{border:1px solid var(--line);height:34px;width:36px}
+.hm-tbtn{height:36px}
+/* dates: a pill for custom dates, "vs" for the comparison */
+.hm-pill{display:inline-flex;align-items:center;gap:7px;height:36px;box-sizing:border-box;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.hm-pill:hover{border-color:var(--mut)}.hm-pill svg{color:var(--mut)}
+.hm-vs{font-size:12px;color:var(--mut);font-weight:600;margin:0 2px}
+.hm-cpd .ddb{min-width:0}
+.hm-pop{position:absolute;z-index:90;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:12px 14px;display:grid;gap:8px;min-width:240px;animation:fade .12s}
+.hm-pop>b{font-size:13px}
+.hm-pop label{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;font-size:12.5px;color:var(--mut)}
+.hm-pop label:has(.hm-thd){grid-template-columns:auto 1fr 80px}
+.hm-pop input{height:34px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;padding:0 8px}
+.hm-popb{display:flex;justify-content:flex-end;gap:6px;margin-top:2px}.hm-popb .btn{height:32px;padding:0 12px}
+.hm-thd{width:10px;height:10px;border-radius:50%}
+.hm-thd.y,.hm-thr i.y{background:#e8b100}.hm-thd.o,.hm-thr i.o{background:#e8730c}.hm-thd.r,.hm-thr i.r{background:var(--red)}
+.hm-thr{display:inline-flex;align-items:center;gap:4px}.hm-thr i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:4px}
+/* conversion rates */
+.hm-cv{margin:0 0 12px;padding:14px 16px 10px}
+.hm-cvh{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:6px}
+.hm-cvh h3{margin:0;font-size:14px}
+.hm-cvl{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.hm-cvl i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}.hm-cvl b{color:var(--ink);margin-left:4px}
+.hm-h3{margin:0 0 10px;font-size:14px}
+/* scorecards: forecast mark, unavailable cards, smaller when nothing below the number */
+.hm-fi{color:var(--accent)}
+.hm-kc.dim{opacity:.6}.hm-kc.dim .hm-kv b{color:var(--mut)}
+.hm-kv{min-height:30px}
+/* freshness statuses */
+.hm-st.yellow{color:#b58900}.hm-st.orange{color:#d9650b}.hm-st.red{color:var(--red)}
+[data-theme=dark] .hm-st.yellow{color:#f0c94a}[data-theme=dark] .hm-st.orange{color:#ff9b4f}
+
+/* ---------- Home, round 4 ---------- */
+/* each section is a panel, so it's clear where one ends and the next starts */
+.hm-sec{background:color-mix(in srgb,var(--line) 28%,transparent);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;margin:20px 0 0}
+.hm-sec .card,.hm-sec .hm-kc,.hm-sec .hm-fc{box-shadow:0 1px 2px rgba(3,24,38,.04)}
+[data-theme=dark] .hm-sec{background:color-mix(in srgb,var(--line) 22%,transparent)}
+/* Passenger Acquisition and Demand Fulfilment side by side on wide screens */
+.hm-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;margin-top:20px}
+.hm-pair>.hm-sec{margin:0;min-width:0}
+.hm-pair .hm-sh{flex-direction:column;align-items:stretch;gap:10px}
+.hm-pair .hm-tools{justify-content:flex-start}
+.hm-pair .hm-k3,.hm-pair .hm-k4{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1250px){.hm-pair{grid-template-columns:1fr}.hm-pair .hm-k3{grid-template-columns:repeat(3,minmax(0,1fr))}.hm-pair .hm-k4{grid-template-columns:repeat(4,minmax(0,1fr))}.hm-pair .hm-sh{flex-direction:row;align-items:center}}
+@media(max-width:900px){.hm-pair .hm-k3,.hm-pair .hm-k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.hm-pair .hm-k3,.hm-pair .hm-k4{grid-template-columns:1fr}}
+/* an icon before a scorecard's label */
+.hm-kl{display:inline-flex;align-items:center;gap:6px}.hm-kl svg{flex:none;color:var(--ink);opacity:.75}
+/* sparklines appear when Charts turns on: the space opens, then each line draws from left to right */
+.hm-spanim .hm-sp{animation:spgrow .35s cubic-bezier(.2,.7,.2,1) both;overflow:hidden}
+.hm-spanim .hm-sp svg{animation:spdraw .9s .15s cubic-bezier(.4,.1,.2,1) both}
+@keyframes spgrow{from{opacity:0;max-height:0;padding-top:0}to{opacity:1;max-height:90px}}
+@keyframes spdraw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media(prefers-reduced-motion:reduce){.hm-spanim .hm-sp,.hm-spanim .hm-sp svg{animation:none}}
+.hm-cpw{display:inline-flex;align-items:center;gap:6px}.hm-cpw.off{visibility:hidden}
+
+/* ---------- Home, round 5 ---------- */
+/* header: title (dates beside it on wide sections), then filters left and switches right */
+.hm-sh{justify-content:space-between}
+.hm-sh h2{flex:0 1 auto}
+.hm-ra{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-ra .hm-tag{margin-left:auto}
+.hm-rb{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0 0 12px}
+.hm-fl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-rbr{display:flex;align-items:center;gap:8px;margin-left:auto}
+.hm-rb>.hm-tgs{margin-left:auto}
+.hm-pair .hm-sh{flex-direction:column;align-items:stretch;gap:10px;margin-bottom:10px}
+.hm-pair .hm-ra{justify-content:flex-start}
+@media(max-width:1250px){.hm-pair .hm-sh{flex-direction:row;align-items:center}}
+.hm-tbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px}.hm-tbtn svg{margin:0!important}
+/* matching scorecards in the two columns */
+.hm-pair .hm-kc{min-height:132px}
+.hm-pair .hm-chon .hm-kc{min-height:206px}
+.hm-pair .hm-kc .hm-sp{margin-top:auto}
+/* conversion rates: a compact legend beside the title */
+.hm-cvh{flex-wrap:nowrap}
+.hm-cvl{gap:4px 12px;flex-wrap:wrap;justify-content:flex-end;font-size:12px}
+.hm-cvl span{white-space:nowrap}.hm-cvl b{margin-left:5px}
+/* motion: new values fade in; charts and comparison lines open and fold */
+.hm-swap .hm-kv b,.hm-swap .hm-kd,.hm-swap .hm-ks,.hm-swap .hm-sp,.hm-swap #hm-cvc,.hm-swap .hm-cvl,.hm-swap .hm-adt,.hm-swap .hm-t tbody,.hm-swap .hm-kc.dim{animation:hmswap .35s cubic-bezier(.2,.7,.2,1) both}
+@keyframes hmswap{from{opacity:0;transform:translateY(4px)}}
+.hm-cmpin .hm-kd{animation:hmopen .3s cubic-bezier(.2,.7,.2,1) both;overflow:hidden}
+@keyframes hmopen{from{opacity:0;max-height:0;margin-top:0}to{opacity:1;max-height:40px}}
+.hm-out{animation:hmfold .23s ease forwards;overflow:hidden}
+@keyframes hmfold{from{opacity:1;max-height:90px}to{opacity:0;max-height:0;padding-top:0;margin-top:0}}
+@media(prefers-reduced-motion:reduce){.hm-swap *,.hm-cmpin .hm-kd,.hm-out{animation:none!important}}
+/* Paid Ads: AppsFlyer switch, per-channel AppsFlyer, eye */
+.hm-afs{display:inline-flex;align-items:center;gap:7px;height:36px;box-sizing:border-box;padding:0 12px 0 9px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--mut);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.hm-afs .afi{width:18px;height:18px}
+.hm-afs em{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:var(--soft)}
+.hm-afs.on,.hm-afs.part{color:var(--ink)}.hm-afs.on em{background:var(--accent);color:#fff}.hm-afs.part em{background:color-mix(in srgb,var(--accent) 25%,var(--card));color:var(--ink)}
+.hm-afs:focus-visible,.hm-afb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hm-chn{display:inline-flex;align-items:center;gap:0}
+.hm-afb{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:8px;border:1px solid transparent;border-radius:7px;background:none;cursor:pointer;opacity:.35;filter:grayscale(1);padding:0}
+.hm-afb .afi{width:16px;height:16px}
+.hm-afb:hover{opacity:1;filter:none;background:var(--soft)}
+.hm-afb.on{opacity:1;filter:none;border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+.hm-afm{font-size:9.5px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:4px;padding:0 3px;margin-left:3px;vertical-align:1px}
+.hm-t th.ey,.hm-t td.ey{width:40px;text-align:center;padding-left:4px;padding-right:4px}
+.hm-t tr.hid td:not(.ey){opacity:.42}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hm-cvh h3{white-space:nowrap;flex:none}
+
+/* ---------- Home, round 6 ---------- */
+/* only what changed fades in */
+.hm-chg{animation:hmswap .35s cubic-bezier(.2,.7,.2,1) both}
+@media(prefers-reduced-motion:reduce){.hm-chg{animation:none}}
+/* scorecards size to what's in them; the two columns end at the same line */
+.hm-pair{align-items:stretch}
+.hm-pair .hm-kc,.hm-pair .hm-chon .hm-kc{min-height:0}
+/* one toolbar row: compact dropdowns */
+.hm-rb .dd{min-width:0}
+.hm-rb .dd .ddb{padding:7px 11px;gap:8px;white-space:nowrap}
+.hm-rb .hm-rgd{min-width:132px}.hm-rb .hm-cpd{min-width:140px}.hm-rb .hm-vd{min-width:112px}.hm-rb .hm-ad{min-width:120px}
+.hm-rb .hm-fl{gap:6px}
+.hm-rb .hm-rg{gap:6px;flex-wrap:nowrap}
+.hm-rb .hm-fake{height:34px;padding:0 10px}

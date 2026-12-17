@@ -23,12 +23,13 @@
   /* ---------- sidebar contents ----------
      Each entry is [href, label, icon]. Icon names are the keys of ICONS below. */
   var CHANNELS = [["appsflyer", "AppsFlyer"], ["google", "Google Ads"], ["meta", "Meta Ads"], ["tiktok", "TikTok Ads"], ["pokkt", "Pokkt"], ["apple", "Apple Ads"], ["applovin", "AppLovin"]];
-  var NAV = [["index.html#home", "Home", "home"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
+  var NAV = [["index.html#home", "Home", "home"], ["index.html#integrations", "Integrations", "plug"], "Tools", ["content-calendar.html", "Content Calendar", "calendar"], ["asset-requests.html", "Asset Requests", "assets"], ["ad-structure-editor.html", "Ad Structure Editor", "structure"],
     "Data", ["acquisition.html", "Passenger Acquisition", "acquisition"], ["request-fulfilment.html", "Request Fulfilment", "fulfil"], ["supply.html", "Driver Supply", "supply"], ["demand-heatmap.html", "Demand Heatmap", "heatmap"]]; /* Ad Channels follow: see adNav() */
-  var FOOT = [["index.html#integrations", "Integrations", "plug", "admin"], ["index.html#settings", "Settings", "gear"]];
+  var FOOT = [["index.html#settings", "Settings", "gear"]];
 
   /* ---------- icons: one 24px grid, 2px round stroke, drawn with currentColor so they follow the theme and the active (blue) state ---------- */
   var ICONS = {
+    leaf: "<path d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z'/><path d='M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'/>",
     home: "<path d='M5.217 20.017v-7.4H2.75L12 3.983l9.25 8.633h-2.467v7.4H13.85v-5.55H10.15v5.55z'/>",
     targets: "<path d='M5 21V3.90002C5 3.90002 5.875 3 8.5 3C11.125 3 12.875 4.8 15.5 4.8C18.125 4.8 19 3.9 19 3.9V14.7C19 14.7 18.125 15.6 15.5 15.6C12.875 15.6 11.125 13.8 8.5 13.8C5.875 13.8 5 14.7 5 14.7'/>",
     /* ad channels are drawn from BRANDS below (rounded-square brand tiles) */
@@ -93,7 +94,8 @@
   /* ---------- public API ---------- */
   var readyFns = [], lockFns = [], wipeKeys = ["xpm_rows", "xpm_afrows", "xpm_sync", "xpm_amp", "xpm_cc_posts", "xpm_cc_th", "xpm_cc_events", "xpm_ar_rows", "xpm_acq", "xpm_ampreq", "xpm_map"], booted = false;
   var XPM = window.XPM = {
-    icon: function (k) { return ICONS[k] || ""; }, /* a sidebar icon's SVG paths (24×24, stroke), for pages that reuse them */
+    icon: function (k) { return ICONS[k] || ""; },
+    svg: function (k, sz) { return icon(k, sz); }, /* a sidebar icon as a whole <svg>, brand logos included */ /* a sidebar icon's SVG paths (24×24, stroke), for pages that reuse them */
     locked: true,
     reentrant: false,
     url: url,

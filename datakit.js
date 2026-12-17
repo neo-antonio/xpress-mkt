@@ -47,7 +47,7 @@
   /* ---------- dropdowns, segmented buttons, period picker ---------- */
   function dd(id, opts, val, cls) {
     var c = opts.filter(function (o) { return o[0] === val; })[0] || opts[0];
-    return "<div class='dd dkd" + (cls ? " " + cls : "") + "' id='" + id + "' data-val='" + esc(c[0]) + "'><button type='button' class='ddb'><span>" + esc(c[1]) + "</span><i>▾</i></button><div class='ddl'>" +
+    return "<div class='dd dkd" + (cls ? " " + cls : "") + "' id='" + id + "' data-val='" + esc(c[0]) + "'><button type='button' class='ddb'" + (c[3] ? " title='" + esc(c[1]) + "'" : "") + "><span>" + esc(c[3] || c[1]) + "</span><i>▾</i></button><div class='ddl'>" +
       opts.map(function (o) { return "<button type='button' class='ddo" + (o[0] === c[0] ? " on" : "") + "' data-v='" + esc(o[0]) + "'>" + esc(o[1]) + (o[2] ? " <small>" + esc(o[2]) + "</small>" : "") + "</button>"; }).join("") + "</div></div>";
   }
   function seg(id, opts, val) {
@@ -236,7 +236,8 @@
       var r = sv.getBoundingClientRect(), px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
       var i = n === 1 ? 0 : Math.round((px - L) / ((W - L - R) / (n - 1))); i = Math.max(0, Math.min(n - 1, i));
       xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.style.visibility = "visible";
-      tt.innerHTML = "<b>" + esc(o.tl ? o.tl(o.labels[i]) : o.labels[i]) + "</b>" + o.series.map(function (s) { var v = s.vals[i]; return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "<em>" + (v == null || !isFinite(v) ? "–" : esc(s.tips && s.tips[i] != null ? s.tips[i] : o.fmt(v))) + "</em></span>"; }).join("");
+      tt.innerHTML = "<b>" + esc(o.tl ? o.tl(o.labels[i]) : o.labels[i]) + "</b>" + o.series.filter(function (s) { /* skipNull: leave out lines with no value here (e.g. real vs forecast); notip[i]: a joining point that belongs to another line */
+        var v = s.vals[i]; return !(o.skipNull && (v == null || !isFinite(v))) && !(s.notip && s.notip[i]); }).map(function (s) { var v = s.vals[i]; return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "<em>" + (v == null || !isFinite(v) ? "–" : esc(s.tips && s.tips[i] != null ? s.tips[i] : o.fmt(v))) + "</em></span>"; }).join("");
       tt.hidden = false; var tw = tt.offsetWidth; tt.style.left = Math.min(W - tw - 4, Math.max(4, x(i) + 12 + tw > W ? x(i) - tw - 12 : x(i) + 12)) + "px";
     }
     sv.addEventListener("mousemove", at); sv.addEventListener("touchstart", at, { passive: true }); sv.addEventListener("touchmove", at, { passive: true });

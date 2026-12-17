@@ -876,25 +876,56 @@ function afAllText() {
   return ["google", "meta"].map(function (c) { var q = sy(c + "_af"); return NAME[c] + ": " + (q.err ? q.err : q.at ? q.n + " days, synced " + new Date(q.at).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}) : "not synced yet"); }).join(" · ");
 }
 function afSy() { var a = $("#sy-appsflyer"); if (a) { a.textContent = afAllText(); var c = a.closest(".sync"); if (c) c.classList.toggle("err", !!(sy("google_af").err || sy("meta_af").err)); } }
+/* Integrations: Data Freshness (drawn by home.js into #hm), then the connections (admin) */
+function inIco(d, sz) { return "<svg width='" + (sz || 18) + "' height='" + (sz || 18) + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + d + "</svg>"; }
+var INI = {
+  sync: "<path d='M21 12a9 9 0 0 1-15.5 6.2L3 16'/><path d='M3 21v-5h5'/><path d='M3 12a9 9 0 0 1 15.5-6.2L21 8'/><path d='M21 3v5h-5'/>",
+  link: "<path d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/><path d='M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'/>",
+  sheet: "<rect x='4' y='3' width='16' height='18' rx='2'/><path d='M4 9h16M4 15h16M10 9v12'/>",
+  coin: "<circle cx='12' cy='12' r='9'/><path d='M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v11'/>",
+  code: "<path d='m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14'/>",
+  ext: "<path d='M14 4h6v6M20 4l-9 9'/><path d='M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5'/>",
+  report: "<path d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/><path d='M14 3v6h6M8 17v-3M12 17v-6M16 17v-2'/>"
+};
+function inSec(id, ico, title, tools, body, cls) {
+  return "<section class='hm-sec in-sec" + (cls ? " " + cls : "") + "' id='" + id + "'><div class='hm-sh'><h2><span class='hm-si'>" + inIco(ico) + "</span><span>" + title + "</span></h2>" + (tools ? "<div class='hm-ra'>" + tools + "</div>" : "") + "</div>" + body + "</section>";
+}
 function integrations() {
-  if (!XPM.admin()) return "<div class='top'><div><h1>Integrations</h1></div></div><div class='card'><p class='note' style='margin:0'>Only the admin can see and change the connections.</p></div>";
-  var h = "<div class='top'><div><h1>Integrations</h1><p class='sub'>Where the data comes from. Google Sheets today, direct APIs later.</p></div></div>";
-  h += "<h2 class='gt'>Google Sheets</h2><div class='card'><h2>Connection<span class='mu'>one web app per sheet</span></h2><div class='cf'><label>Main web app URL (Code.gs: calendar, events, heatmap, AMP requests)<input type='text' data-s='metaUrl' value='" + (S.metaUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label><label>Ads web app URL (Ads.gs: ad channels and AppsFlyer)<input type='text' data-s='adsUrl' value='" + (S.adsUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label><label>Asset Requests web app URL (AssetRequests.gs)<input type='text' data-s='assetUrl' value='" + (S.assetUrl || "").replace(/'/g, "&#39;") + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off'></label></div><div class='btns'><button class='chip " + (S.autoSync !== false ? "good" : "") + "' data-auto='1'>Sync when the app opens: " + (S.autoSync !== false ? "on" : "off") + "</button></div></div>";
-  h += "<h2 class='gt'>Channels</h2>";
-  [["google", "Google Ads", "green", "Automatic via Script"], ["meta", "Meta Ads", "orange", "Manual Update"], ["tiktok", "TikTok Ads", "orange", "Manual Update"], ["pokkt", "Pokkt", "orange", "Manual Update"]].forEach(function (c) {
-    h += "<div class='card sync" + (sy(c[0]).err ? " err" : "") + "'><div><b>" + c[1] + "</b>" + lamp(c[2], c[3]) + "<p class='note' style='margin:2px 0' id='sy-" + c[0] + "'>" + syText(c[0]) + "</p></div><button class='btn pri' data-a='sync' data-ch='" + c[0] + "'>Sync now</button></div>";
-  });
-  h += "<div class='card sync'><div><b>AppsFlyer</b>" + lamp("orange", "Manual Update") + "<p class='note' style='margin:2px 0' id='sy-appsflyer'>" + afAllText() + "</p></div><button class='btn pri' data-a='sync' data-ch='appsflyer'>Sync now</button></div>";
-  CH.filter(function (c) { return !shCan(c[0]); }).forEach(function (c) {
-    h += "<div class='card sync off'><div><b>" + c[1] + "</b>" + lamp("gray", "Not Connected") + "</div></div>";
-  });
-  h += "<h2 class='gt'>Currency</h2><div class='card sync'><div><b>Pokkt currency</b><p class='note' style='margin:2px 0' id='fxn'>" + fxText() + "</p></div></div>";
-  h += "<h2 class='gt'>Daily Performance Report</h2><div class='card'><div class='dpr'><div><b>Daily Performance Report sheet</b><p class='note' style='margin:2px 0 8px'>Request Fulfilment and Supply read this sheet. It's updated every 07:00 by another account; the account that runs Code.gs only needs view access. It's built in, so only change it if the report moves.</p>" +
-    "<div class='dprr'><input type='text' id='dpr-in' placeholder='Paste the Google Sheets link' value='" + esc(XPM.app().reportSheet ? "https://docs.google.com/spreadsheets/d/" + XPM.app().reportSheet + "/edit" : "") + "'><button class='btn pri' type='button' id='dpr-sv'>Save</button>" +
-    (XPM.app().reportSheet ? "<a class='btn' target='_blank' rel='noopener' href='https://docs.google.com/spreadsheets/d/" + esc(XPM.app().reportSheet) + "/edit'>Open Sheet</a>" : "") + "</div><p class='note' id='dpr-st' style='margin:6px 0 0'></p></div></div></div>" + "<h2 class='gt'>Advanced</h2><div class='card sync'><div><b>Access Data Backend</b><p class='note' style='margin:2px 0'>Calendar, events, heatmap and Amplitude data requests.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing' target='_blank' rel='noopener'>Open Sheet</a></div>" +
-    "<div class='card sync'><div><b>Access Asset Requests Google Sheet</b><p class='note' style='margin:2px 0'>Active and Archived requests.</p></div><a class='btn' href='" + arSheet() + "' target='_blank' rel='noopener'>Open Sheet</a></div>" +
-    "<div class='card sync'><div><b>Access Ads Google Sheet</b><p class='note' style='margin:2px 0'>Meta, Google, TikTok, Pokkt and their AppsFlyer and Regions tabs.</p></div><a class='btn' href='https://docs.google.com/spreadsheets/d/1yDX6qUPdn1uYujFMRUOOKVx1qi4Z4Q6dlh47r6QiCRk/edit' target='_blank' rel='noopener'>Open Sheet</a></div>";
-  h += "<h2 class='gt'>APIs</h2><div class='card'><p class='note' style='margin:0'>APIs coming soon.</p></div>";
+  var h = "<div id='hm' class='hm'></div>";
+  if (!XPM.admin()) return h + "<p class='note in-adm'>Connection settings are managed by the admin.</p>";
+  var brand = function (k) { return XPM.svg ? XPM.svg(k, 30) : ""; };
+  /* 1. sources you can sync */
+  var src = [["google", "Google Ads", 1], ["meta", "Meta Ads", 0], ["tiktok", "TikTok Ads", 0], ["pokkt", "Pokkt", 0]].map(function (c) {
+    return "<div class='in-t sync" + (sy(c[0]).err ? " err" : "") + "'><div class='in-th'>" + brand(c[0]) + "<b>" + c[1] + "</b><span class='in-md " + (c[2] ? "auto" : "man") + "'>" + (c[2] ? "Automatic" : "Manual") + "</span></div>" +
+      "<p class='in-st' id='sy-" + c[0] + "'>" + esc(syText(c[0])) + "</p><button type='button' class='btn in-sb' data-a='sync' data-ch='" + c[0] + "'>" + inIco(INI.sync, 15) + "Sync now</button></div>";
+  }).join("");
+  src += "<div class='in-t sync" + (sy("google_af").err || sy("meta_af").err ? " err" : "") + "'><div class='in-th'>" + brand("appsflyer") + "<b>AppsFlyer</b><span class='in-md man'>Manual</span></div>" +
+    "<p class='in-st' id='sy-appsflyer'>" + esc(afAllText()) + "</p><button type='button' class='btn in-sb' data-a='sync' data-ch='appsflyer'>" + inIco(INI.sync, 15) + "Sync now</button></div>";
+  src += CH.filter(function (c) { return !shCan(c[0]); }).map(function (c) {
+    return "<div class='in-t off'><div class='in-th'>" + brand(c[0]) + "<b>" + c[1] + "</b><span class='in-md'>Not connected</span></div><p class='in-st'>No sheet or API set up yet.</p></div>";
+  }).join("");
+  var auto = S.autoSync !== false;
+  h += inSec("in-src", INI.sync, "Sources", "<span class='in-lb'>Sync when the app opens</span>" + swBtn("data-auto='1'", auto ? "on" : "off") + "<button type='button' class='btn pri' data-a='syncall'>" + inIco(INI.sync, 15) + "Sync all</button>", "<div class='in-g'>" + src + "</div>");
+  /* 2. connections: one web app per sheet, plus the report sheet */
+  var rows = [["metaUrl", "Main web app", "Code.gs", "Calendar, events, heatmap and Amplitude data requests."], ["adsUrl", "Ads web app", "Ads.gs", "Ad channels and their AppsFlyer tabs."], ["assetUrl", "Asset Requests web app", "AssetRequests.gs", "Active and archived asset requests."]].map(function (r) {
+    var v = S[r[0]] || "";
+    return "<div class='in-r'><div class='in-rl'><b>" + r[1] + "<code>" + r[2] + "</code></b><small>" + r[3] + "</small></div>" +
+      "<div class='in-rf'><span class='in-dot" + (v ? " set" : "") + "' title='" + (v ? "Set" : "Not set") + "'></span><input type='text' data-s='" + r[0] + "' value='" + esc(v) + "' placeholder='https://script.google.com/macros/s/.../exec' autocomplete='off' aria-label='" + r[1] + " URL'></div></div>";
+  }).join("");
+  var rs = XPM.app().reportSheet;
+  rows += "<div class='in-r'><div class='in-rl'><b>Daily Performance Report<code>Sheet</code></b><small>Request Fulfilment, Supply and Home read it. Updated every 07:00 by another account; Code.gs only needs view access.</small></div>" +
+    "<div class='in-rf'><span class='in-dot" + (rs ? " set" : "") + "'></span><input type='text' id='dpr-in' placeholder='Paste the Google Sheets link' value='" + esc(rs ? "https://docs.google.com/spreadsheets/d/" + rs + "/edit" : "") + "' aria-label='Daily Performance Report link'><button class='btn pri' type='button' id='dpr-sv'>Save</button>" +
+    (rs ? "<a class='btn in-ic' target='_blank' rel='noopener' title='Open Sheet' aria-label='Open Sheet' href='https://docs.google.com/spreadsheets/d/" + esc(rs) + "/edit'>" + inIco(INI.ext, 16) + "</a>" : "") + "</div><p class='note in-msg' id='dpr-st'></p></div>";
+  h += inSec("in-con", INI.link, "Connections", "<span class='hm-tag'>One web app per sheet</span>", "<div class='card in-rows'>" + rows + "</div>");
+  /* 3. the sheets themselves | currency and APIs */
+  var sheets = [["Data Backend", "Calendar, events, heatmap and Amplitude requests.", "https://docs.google.com/spreadsheets/d/1i6OFzP9b07wlZ4hY-e7AvkS8XM4WeY7h_Sv_YBBz3jo/edit?usp=sharing"],
+    ["Asset Requests", "Active and archived requests.", arSheet()],
+    ["Ads", "Meta, Google, TikTok, Pokkt and their AppsFlyer and Regions tabs.", "https://docs.google.com/spreadsheets/d/1yDX6qUPdn1uYujFMRUOOKVx1qi4Z4Q6dlh47r6QiCRk/edit"]].map(function (x) {
+    return "<a class='in-l' href='" + x[2] + "' target='_blank' rel='noopener'><span class='in-li'>" + inIco(INI.sheet, 18) + "</span><span class='in-lt'><b>" + x[0] + "</b><small>" + x[1] + "</small></span><span class='in-lo'>Open Sheet" + inIco(INI.ext, 14) + "</span></a>";
+  }).join("");
+  h += "<div class='hm-pair in-pair'>" + inSec("in-sh", INI.sheet, "Google Sheets", "", "<div class='card in-ls'>" + sheets + "</div>") +
+    inSec("in-fx", INI.coin, "Currency &amp; APIs", "", "<div class='card in-c'><div class='in-cr'><span class='in-li'>" + inIco(INI.coin, 18) + "</span><span class='in-lt'><b>Pokkt currency</b><small id='fxn'>" + esc(fxText()) + "</small></span></div>" +
+      "<div class='in-cr dim'><span class='in-li'>" + inIco(INI.code, 18) + "</span><span class='in-lt'><b>Direct APIs</b><small>AppsFlyer Pull API and others. Coming soon.</small></span><span class='in-md'>Soon</span></div></div>") + "</div>";
   return h;
 }
 
@@ -1061,12 +1092,13 @@ function tpDraw() {
 addEventListener("keydown", function (e) { if (e.key === "Escape" && TPOP && !$("#modal .modal")) tpClose(); });
 function render() {
   route = (location.hash || "#home").slice(1); if (route === "d-amplitude") { location.replace("demand-heatmap.html"); return; } if (route.indexOf("d-") === 0) route = "home";
+  if (route === "freshness") { route = "integrations"; try { history.replaceState(null, "", "#integrations"); } catch (e) {} }
   if (route === "targets") { route = "home"; TPOP = true; try { history.replaceState(null, "", "#home"); } catch (e) {} }
   killCharts(); cdef();
   var v = route.indexOf("ch-") === 0 ? chan(route.slice(3)) : route === "settings" ? settings() : route === "integrations" ? integrations() : route === "targets" ? targets() : home();
   $("#main").innerHTML = "<div class='view'>" + v + "</div>"; nav(); wire(); SIG = dataSig(); /* what's on screen now */
   if (route === "settings") { if (XPM.admin()) { var ua = $("#uadd"); if (ua) ua.onclick = function () { userForm(null); }; wireUsers(); if (!USERS) loadUsers(); } else wirePw(); }
-  if (route === "home" && window.XHOME) XHOME.mount($("#hm"), homeCtx());
+  if ((route === "home" || route === "integrations") && window.XHOME) XHOME.mount($("#hm"), homeCtx(), route === "integrations" ? "fresh" : "home");
   if (TPOP) { if (route === "home") tpDraw(); else tpClose(); }
   paint();
 }
@@ -1080,7 +1112,7 @@ function wire() {
   on("[data-t]", function (b) { b.onclick = function () { setTab(b.dataset.t); }; });
   on("[data-th]", function (b) { b.onclick = function () { theme = b.dataset.th; applyTheme(); sv(); render(); }; });
   on("[data-acc]", function (b) { b.onclick = function () { var k = b.dataset.acc; acc[k] = acc[k] ? 0 : 1; sv(); b.className = "chip " + (acc[k] ? "good" : ""); b.textContent = NAME[k] + ": " + (acc[k] ? "ready" : "waiting"); }; });
-  on("[data-s]", function (i) { i.oninput = function () { S[i.dataset.s] = i.value.trim(); sv(); ["meta", "google", "tiktok", "pokkt"].forEach(setSy); }; });
+  on("[data-s]", function (i) { i.oninput = function () { S[i.dataset.s] = i.value.trim(); sv(); var dt = i.parentNode.querySelector(".in-dot"); if (dt) dt.classList.toggle("set", !!S[i.dataset.s]); ["meta", "google", "tiktok", "pokkt"].forEach(setSy); }; });
   on("[data-ilock]", function (b) { b.onclick = function () { /* the switch is "users may import": on = unlocked */
     var lockd = !XPM.app().importLock; b.disabled = true;
     acPost({ action: "settings_save", importLock: lockd }).then(function (j) { XPM.setApp(j.app); swSet(b, lockd ? "off" : "on"); }).catch(function (e) { alert("Couldn't save: " + e.message); }).then(function () { b.disabled = false; });
@@ -1106,7 +1138,7 @@ function wire() {
     S.afSel = sel; sv(); var l = $("#afcl"); if (l) l.textContent = afckLabel(sel); paint();
   }; });
   on("[data-afm]", function (b) { b.onclick = function () { var c = CHN(); if (!afCan(c)) return; afSet(c, function (o) { var all = afState(c) === "on"; AFK.forEach(function (k) { o[k] = all ? 0 : 1; }); }); }; });
-  on("[data-auto]", function (b) { b.onclick = function () { S.autoSync = S.autoSync === false; sv(); b.className = "chip " + (S.autoSync !== false ? "good" : ""); b.textContent = "Sync when the app opens: " + (S.autoSync !== false ? "on" : "off"); }; });
+  on("[data-auto]", function (b) { b.onclick = function () { S.autoSync = S.autoSync === false; sv(); swSet(b, S.autoSync !== false ? "on" : "off"); }; });
   on("[data-f]", function (i) { i.onchange = function () { S[i.dataset.f] = i.value; sv(); paint(); }; });
 }
 function applyTheme() { var h = document.documentElement; if (theme === "system") h.removeAttribute("data-theme"); else h.setAttribute("data-theme", theme); }
@@ -1150,7 +1182,7 @@ function sync(ch) {
     rows = rows.filter(function (r) { return !(r.c === ch && r.sh); });
     j.rows.forEach(function (x) { var o; if (ch === "pokkt") o = pk(x, fx); else o = {c:ch, sh:1, d:x.day, a:x.area || "metro", o:x.obj || "", spend:x.spend, impressions:x.impressions, reach:x.reach, clicks:x.clicks, installs:x.installs, regs:x.registrations, acts:x.purchases, value:x.purchasesValue, ina:x.installsApp, ins:x.installsSkan, rga:x.registrationsApp, rgs:x.registrationsSkan, aca:x.purchasesApp, acs:x.purchasesSkan, vaa:x.purchasesValueApp, vas:x.purchasesValueSkan}; if (x.alone) o.x = 1; rows.push(o); });
     SY[ch] = {at:Date.now(), n:j.rows.length, last:j.rows.length ? j.rows[j.rows.length - 1].day : "", err:"", avail:j.avail, areas:j.areas}; sv();
-    if (route === "targets" || route === "home") redraw(); else { setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") redraw(); }
+    if (route === "targets" || route === "home") redraw(); else if (route === "integrations") { setSy(ch); if (window.XHOME) XHOME.redraw(); } else { setSy(ch); if (route === "ch-" + ch || route === "ch-appsflyer") redraw(); }
   }).catch(function (e) { sy(ch).err = "Could not load the sheet (" + e.message + "). In Apps Script (Ads.gs), deploy as a web app with access set to Anyone, and paste the /exec URL in Integrations."; sv(); setSy(ch); });
   return Promise.all([afp, p]);
 }

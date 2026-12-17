@@ -34,6 +34,8 @@
   var H = ld(KEY, null), busy = false, ERR = {}, CTX = null, EL = null;
   var PF = Object.assign({ r: {}, c: {}, cmp: {}, cc: {}, cmpOn: {}, ch: {}, fc: {}, af: "overview", nc: 0, dArea: "all", aArea: "all", am: "spend" }, ld(PKEY, {}));
   function savePF() { lset(PKEY, PF); }
+  /* a stored choice that no longer exists falls back to the default, so its dropdown always shows */
+  function okv(v, list, d) { return list.some(function (x) { return x[0] === v; }) ? v : d; }
   function on(map, k, def) { return map[k] == null ? def : !!map[k]; }
 
   /* ---------- loading ---------- */
@@ -131,8 +133,8 @@
   /* ---------- dates: each section has its own range and comparison ----------
      R: a, b (the whole period), all (every day of it), days (those up to yesterday), fdays (the future ones), pdays (the comparison),
         sdays (chart days: the period, or the 14 days up to its end when it's shorter than a week), fc (forecast on) */
-  var RANGES = [["yday", "Yesterday"], ["last7", "Last 7 days"], ["last14", "Last 14 days"], ["last30", "Last 30 days"], ["tweek", "This week"], ["tmonth", "This month"], ["lmonth", "Last month"], ["custom", "Custom dates"]];
-  var CMPS = [["prev", "Previous period"], ["custom", "Custom dates"]];
+  var RANGES = [["yday", "Yesterday"], ["last7", "Last 7 days", "", "L7D"], ["last14", "Last 14 days", "", "L14D"], ["last30", "Last 30 days", "", "L30D"], ["tweek", "This week"], ["tmonth", "This month"], ["lmonth", "Last month"], ["custom", "Custom dates"]];
+  var CMPS = [["prev", "Previous period", "", "Prev. period"], ["custom", "Custom dates"]];
   function monthStart(d) { return d.slice(0, 8) + "01"; }
   function monthEnd(d) { var t = new Date(+d.slice(0, 4), +d.slice(5, 7), 0); return t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()); }
   function weekStart(d) { var w = (wday(d) + 6) % 7; return addD(d, -w); } /* Monday */
@@ -373,12 +375,13 @@
       if (fp) l.push(["send", "", "<b>" + fp + "</b> " + plural(fp, "asset needs", "assets need") + " to be scheduled or posted.", "asset-requests.html"]);
     } else l.push(["box", "mu", "Asset requests couldn't load" + (ERR.ar ? " (" + esc(ERR.ar) + ")" : "") + ".", "asset-requests.html"]);
     var body = "<div class='card hm-cal'><ul>" + l.map(function (x) { return "<li class='" + x[1] + "'><a href='" + x[3] + "'>" + ico(I[x[0]], 17) + "<span>" + x[2] + "</span>" + ico(I.arrow, 14) + "</a></li>"; }).join("") + "</ul></div>";
-    return section("hm-cal", navIco("calendar"), "Calendar &amp; Deliverables", "<span class='hm-tag'>Today · " + new Date().toLocaleString("en-US", { month: "long" }) + "</span>", "", body, "content-calendar.html");
+    return section("hm-cal", navIco("calendar"), "Calendar &amp; Deliverables", "", "", body, "content-calendar.html");
   }
 
   /* ---------- Passenger Acquisition ---------- */
   var AFILT = [["overview", "Overview"], ["total", "Total"], ["paid", "Paid"], ["organic", "Organic"]];
   function acqSec() {
+    PF.af = okv(PF.af, AFILT, "overview");
     var sec = "acq", R = range(sec), P = PAL(), f = PF.af, seg = f === "paid" ? "p" : f === "organic" ? "o" : "t", cmp = on(PF.cmpOn, sec, true);
     SHOWSP = on(PF.ch, sec, false);
     function g(k, part) { return function (d) { return aqDay(d)[k][part || seg]; }; }
@@ -434,8 +437,8 @@
         sub: ["Potential · Actual <b>" + (act == null ? "not in the import" : pesoK(act)) + "</b>", split("prev", pesoK)], spark: { days: R.sdays, series: lines("prev", "Potential"), fmt: pesoK } })
     ];
     var area = "<span class='hm-fake' title='No area here: AppsFlyer&#39;s AF Acqui export and the report&#39;s Acquisition tab count every area together. It needs an Area column in one of them.'>All areas<i>▾</i></span>";
-    var rowA = "", rowB = "<div class='hm-fl'>" + dateCtl(sec, R) + XDK.dd("hm-af", AFILT, f, "hm-vd") + area + "</div>" + togs(sec);
-    var body = "<div class='card hm-cv'><div class='hm-cvh'><h3>Conversion rates</h3><div class='hm-cvl' id='hm-cvl'></div></div><div id='hm-cvc'></div></div><div class='hm-kg hm-k3'>" + cards.join("") + "</div>" + (f === "paid" ? srcTable(R) : "");
+    var rowA = "", rowB = "<div class='hm-fl'>" + dateCtl(sec, R) + XDK.dd("hm-af", AFILT, f, "hm-vd") + "</div>" + togs(sec);
+    var body = "<div class='card hm-cv'><div class='hm-cvh'><h3 class='hm-h3'>Conversion rates</h3>" + tog("cv", "cmp", !!PF.cvCmp, I.cmp, "Compare: lighter lines for the comparison dates") + "</div><div id='hm-cvc'></div><div class='hm-cvl' id='hm-cvl'></div></div><div class='hm-kg hm-k3'>" + cards.join("") + "</div>" + (f === "paid" ? srcTable(R) : "");
     SHOWSP = true;
     return section("hm-acq", navIco("acquisition"), "Passenger Acquisition", rowA, rowB, body, "acquisition.html", on(PF.ch, sec, false) ? "hm-chon" : "");
   }
@@ -445,20 +448,23 @@
     var el = $("#hm-cvc"), lg = $("#hm-cvl"); if (!el) return;
     var R = range("acq"), f = PF.af, seg = f === "paid" ? "p" : f === "organic" ? "o" : "t", P = PAL(), cols = [P.p, P.o, P.c3];
     function g(k) { return function (d) { return aqDay(d)[k][seg]; }; }
-    var series = [], sums = [];
+    var series = [], sums = [], cmpOn = !!PF.cvCmp, off = R.pdays.length ? dnum(R.days[0] || R.a) - dnum(R.pdays[0]) : 0;
     CV.forEach(function (c, i) {
-      var a = mline(g(c[0]), R), b = mline(g(c[1]), R), vals = [], fv = [];
-      R.sdays.forEach(function (d, j) { var x = a.vals[j], y = b.vals[j], ok = x != null && y != null && x > 0; var v = ok ? y / x * 100 : null; if (a.fc[j] || b.fc[j]) { vals.push(null); fv.push(v); } else { vals.push(v); fv.push(null); } });
-      /* join the forecast to the last real point */
-      for (var j = 1; j < fv.length; j++) if (fv[j] != null && fv[j - 1] == null && vals[j - 1] != null) fv[j - 1] = vals[j - 1];
+      var a = mline(g(c[0]), R), b = mline(g(c[1]), R), vals = [], fv = [], nt = [];
+      R.sdays.forEach(function (d, j) { var x = a.vals[j], y = b.vals[j], ok = x != null && y != null && x > 0; var v = ok ? y / x * 100 : null; if (a.fc[j] || b.fc[j]) { vals.push(null); fv.push(v); } else { vals.push(v); fv.push(null); } nt.push(false); });
+      /* join the forecast to the last real point; that point's hover belongs to the real line */
+      for (var j = 1; j < fv.length; j++) if (fv[j] != null && fv[j - 1] == null && vals[j - 1] != null) { fv[j - 1] = vals[j - 1]; nt[j - 1] = true; }
+      /* comparison: the same rate on the matching day of the comparison dates, lighter */
+      if (cmpOn) series.push({ name: c[2] + " · " + (R.cmpLab === "previous" ? "previous period" : R.cmpLab), color: cols[i] + "55", vals: R.sdays.map(function (d) { var pd = addD(d, -off), x = g(c[0])(pd), y = g(c[1])(pd); return x != null && y != null && x > 0 ? y / x * 100 : null; }), tips: R.sdays.map(function (d) { return null; }) });
       series.push({ name: c[2], color: cols[i], vals: vals });
-      if (fv.some(function (v) { return v != null; })) series.push({ name: c[2] + " (forecast)", color: cols[i], dash: 1, vals: fv });
+      if (fv.some(function (v) { return v != null; })) series.push({ name: c[2] + " (forecast)", color: cols[i], dash: 1, vals: fv, notip: nt });
       var na = msum(g(c[0]), R.days, R).v, nb = msum(g(c[1]), R.days, R).v; sums.push(na && nb != null ? nb / na * 100 : null);
     });
-    lg.innerHTML = CV.map(function (c, i) { return "<span title='" + esc(c[2]) + "'><i style='background:" + cols[i] + "'></i>" + esc(c[3]) + "<b>" + pct(sums[i]) + "</b></span>"; }).join("");
+    lg.innerHTML = CV.map(function (c, i) { return "<span title='" + esc(c[2]) + "'><i style='background:" + cols[i] + "'></i>" + esc(c[3]) + "<b>" + pct(sums[i]) + "</b></span>"; }).join("") +
+      (cmpOn ? "<span class='hm-cvc2'><i></i>Lighter: " + esc(R.cmpLab === "previous" ? "previous period" : R.cmpLab) + (R.pdays.length ? " (" + esc(rlab(R.pdays[0], R.pdays[R.pdays.length - 1])) + ")" : "") + "</span>" : "");
     if (!series.some(function (s) { return s.vals.some(function (v) { return v != null; }); })) { el.innerHTML = "<div class='empty'>No day here has every stage" + (seg === "t" ? "" : " for " + (seg === "p" ? "paid" : "organic")) + ".</div>"; return; }
     CVSIG = JSON.stringify([R.sdays[0], R.sdays.length, series.map(function (x) { return x.vals; })]);
-    XDK.line(el, { labels: R.sdays, xl: function (d) { return XDK.dlab(d); }, tl: function (d) { return XDK.dlab(d, 1); }, series: series, height: 200, nolegend: 1, fmt: function (v) { return v.toFixed(1) + "%"; }, yfmt: function (v) { return (+v.toFixed(0)) + "%"; }, label: "Daily conversion rates" });
+    XDK.line(el, { labels: R.sdays, xl: function (d) { return XDK.dlab(d); }, tl: function (d) { return XDK.dlab(d, 1); }, series: series, height: 200, nolegend: 1, skipNull: 1, fmt: function (v) { return v.toFixed(1) + "%"; }, yfmt: function (v) { return (+v.toFixed(0)) + "%"; }, label: "Daily conversion rates" });
   }
   /* Paid: the media sources behind it, for the section's dates */
   function srcTable(R) {
@@ -482,6 +488,7 @@
     return o;
   }
   function demSec() {
+    PF.dArea = okv(PF.dArea, DAREAS, "all");
     var sec = "dem", R = range(sec), A = PF.dArea, P = PAL(), cmp = on(PF.cmpOn, sec, true), nc = !!PF.nc;
     SHOWSP = on(PF.ch, sec, false);
     function gd(k) { return function (d) { var x = dmDay(d, A); return x ? x[k] : null; }; }
@@ -563,6 +570,7 @@
   function hidden(c) { return !!(PF.adsHide || {})[c]; }
   function adsSec() {
     if (!CTX) return "";
+    PF.aArea = okv(PF.aArea, AAREAS, "all"); PF.am = okv(PF.am, AM, "spend");
     var sec = "ads", R = range(sec), A = PF.aArea, m = PF.am, cmp = on(PF.cmpOn, sec, true), set = {}, pset = {}; R.days.forEach(function (d) { set[d] = 1; }); R.pdays.forEach(function (d) { pset[d] = 1; });
     var t = today(), ym = t.slice(0, 7), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate(), pace = +t.slice(8) / dim;
     var by = {}, daily = {}, last = {};
@@ -599,8 +607,8 @@
     SPK.ads = { days: R.sdays, series: shown.filter(function (o) { return R.sdays.some(function (x) { return daily[x] && daily[x][o.c]; }); }).map(function (o) { return { name: o.n, color: col(o.c), vals: R.sdays.map(function (x) { return daily[x] ? daily[x][o.c] || 0 : null; }) }; }), fmt: fm };
     if (!SPK.ads.series.length) SPK.ads.series = [{ name: "Total", color: PAL().t, vals: R.sdays.map(function () { return null; }) }];
     var stale = shown.filter(function (o) { return last[o.c] && last[o.c] < (R.days[R.days.length - 1] || R.b); }).map(function (o) { return o.n + " (to " + XDK.dlab(last[o.c]) + ")"; });
-    var top = "<div class='card hm-adt'><div class='hm-adp'><svg viewBox='0 0 120 120' class='hm-pie' role='img' aria-label='Share by ad channel'>" + (pie || "<circle cx='60' cy='60' r='43' fill='none' stroke='var(--line)' stroke-width='22'/>") +
-      "<text x='60' y='57' text-anchor='middle' class='hm-pt'>" + esc(fm(tot)) + "</text><text x='60' y='72' text-anchor='middle' class='hm-ps'>" + esc(mName) + "</text></svg><ul class='hm-plg'>" + (lg || "<li class='mu'>No channel to show.</li>") + "</ul></div>" +
+    var top = "<div class='card hm-adt'><div class='hm-adp'><div class='hm-pw'><svg viewBox='0 0 120 120' class='hm-pie' role='img' aria-label='Share by ad channel'>" + (pie || "<circle cx='60' cy='60' r='43' fill='none' stroke='var(--line)' stroke-width='22'/>") +
+      "<text x='60' y='65' text-anchor='middle' class='hm-pt'>" + esc(fm(tot)) + "</text></svg>" + "<span class='hm-pl'>" + esc(mName) + "</span></div><ul class='hm-plg'>" + (lg || "<li class='mu'>No channel to show.</li>") + "</ul></div>" +
       "<div class='hm-adl'>" + (cmp ? "<div class='hm-kd " + (d == null || m === "spend" ? "" : d >= 0 ? "good" : "bad") + "'>" + (d == null ? "<span>No comparison</span>" : (d >= 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1) + "% <span>vs " + esc(R.cmpLab) + " " + esc(fm(ptot)) + (m === "spend" ? " spend" : " " + mName.toLowerCase()) + "</span>") +
         (stale.length ? " <span class='hm-wi' tabindex='0' role='button' aria-label='Data is incomplete'>" + ico(I.warn, 14) + "<span class='hm-wt' role='tooltip'>Data is incomplete: " + esc(stale.join(", ")) + ".</span></span>" : "") + "</div>" : "") + "<div class='hm-sp hm-spb' data-spk='ads'></div></div></div>";
     function vs(v, tg) { if (v == null || tg == null) return ""; var ok = v <= tg; return " <small class='hm-chip " + (ok ? "ok" : "no") + "' title='Target ₱" + tg.toFixed(2) + "'>" + (ok ? "On target" : "+" + ((v / tg - 1) * 100).toFixed(0) + "%") + "</small>"; }
@@ -659,7 +667,7 @@
       var st = pz ? "pz" : lag == null ? "red" : lag <= 0 ? "ok" : lag >= T.r ? "red" : lag >= T.o ? "orange" : lag >= T.y ? "yellow" : "ok";
       return { x: x, last: last, lag: lag, pz: pz, st: st, link: LK[x[0]] || x[4], rank: pz ? -1 : lag == null ? 9999 : lag };
     });
-    l.sort(function (a, b) { return (a.x[6] ? 1 : 0) - (b.x[6] ? 1 : 0) || b.rank - a.rank; });
+    l.sort(function (a, b) { return (a.pz ? 1 : 0) - (b.pz ? 1 : 0) || b.rank - a.rank; }); /* most behind first, paused last */
     var cards = l.map(function (o) {
       var x = o.x, lab = o.pz ? "Paused" : o.lag == null ? "No data loaded" : o.lag <= 0 ? "Up to date" : o.lag + " " + plural(o.lag, "day", "days") + " behind";
       var menu = adm ? "<div class='hm-mn'><button type='button' class='hm-ic hm-mb' data-mn='" + x[0] + "' aria-label='More for " + esc(x[1]) + "' aria-haspopup='menu' aria-expanded='false' title='More'>" + ico(I.dots, 16) + "</button>" +
@@ -710,21 +718,22 @@
   function header() {
     var errs = Object.keys(ERR).filter(function (k) { return k !== "ar" && k !== "cal"; });
     var d = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-    return "<div class='top' id='hm-top'><div><h1 class='greet'>" + esc(CTX ? CTX.greet() : "Home") + "</h1><p class='sub" + (errs.length ? " err" : "") + "'>" + esc(busy ? d + " · Loading…" : errs.length ? d + " · Some data couldn't load: " + errs.map(function (k) { return k + " (" + ERR[k] + ")"; }).join(", ") : d) + "</p></div>" +
-      "<div class='btns hm-hb'><button type='button' class='btn' data-tgt='1'>" + ico("<path d='M5 21V4M5 4h11l-2 4 2 4H5'/>", 15) + "Targets</button><button type='button' class='btn pri' id='hm-ref'" + (busy ? " disabled" : "") + ">" + (busy ? "Refreshing…" : "Refresh all") + "</button></div></div>";
+    return "<div class='top' id='hm-top'><div><h1 class='greet'>" + esc(MODE === "fresh" ? "Integrations" : CTX ? CTX.greet() : "Home") + "</h1><p class='sub" + (errs.length ? " err" : "") + "'>" + esc(busy ? d + " · Loading…" : errs.length ? d + " · Some data couldn't load: " + errs.map(function (k) { return k + " (" + ERR[k] + ")"; }).join(", ") : d) + "</p></div>" +
+      "<div class='btns hm-hb'>" + (MODE === "fresh" ? "" : "<button type='button' class='btn' data-tgt='1'>" + ico("<path d='M5 21V4M5 4h11l-2 4 2 4H5'/>", 15) + "Targets</button>") + "<button type='button' class='btn pri' id='hm-ref'" + (busy ? " disabled" : "") + ">" + (busy ? "Refreshing…" : "Refresh all") + "</button></div></div>";
   }
   function head() { var t = EL && $("#hm-top", EL); if (!t) return; var w = document.createElement("div"); w.innerHTML = header(); t.replaceWith(w.firstChild); wire($("#hm-top", EL)); }
+  var MODE = "home";
   function draw() {
     if (!EL || !document.body.contains(EL)) return;
     AQ = {}; SPK = {}; closePops();
-    EL.innerHTML = header() + calSec() + "<div class='hm-pair'>" + acqSec() + demSec() + "</div>" + adsSec() + freshSec();
+    EL.innerHTML = MODE === "fresh" ? header() + freshSec() : header() + calSec() + "<div class='hm-pair'>" + acqSec() + demSec() + "</div>" + adsSec();
     wire(EL); after(EL);
   }
   /* redraw one section (a switch, a filter or its dates changed): the rest of the page stays as it is */
   /* anim: "swap" (new values fade in), "ch" (charts open and draw), "cmp" (the comparison lines open) */
   function REDUCE() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
   /* the pieces that can change, compared before and after a redraw: only the ones whose text or data changed fade in */
-  var DIFF = ".hm-kv b, .hm-kd, .hm-ks, .hm-kc.dim, .hm-t tbody tr, .hm-plg li, .hm-cvl span, .hm-pt, .hm-ps, .hm-spn";
+  var DIFF = ".hm-kv b, .hm-kd, .hm-ks, .hm-kc.dim, .hm-t tbody tr, .hm-plg li, .hm-cvl span, .hm-pt, .hm-pl, .hm-spn";
   /* each piece is keyed by its card, row or legend entry (data-k) and its order inside it, so one card growing a line doesn't mark the rest */
   function keys(root) {
     var n = {}, out = [];
@@ -759,9 +768,10 @@
     all("[data-tog]", function (b) { b.onclick = function () {
       var p = b.getAttribute("data-tog").split("|"), s = p[0], k = p[1], sec = $("#hm-" + s);
       var map = k === "nc" ? null : { ch: PF.ch, cmp: PF.cmpOn, fc: PF.fc }[k], def = k === "cmp", was = k === "nc" ? !!PF.nc : on(map, s, def);
+      if (s === "cv") { PF.cvCmp = PF.cvCmp ? 0 : 1; savePF(); cvDraw(); var cb = $("[data-tog='cv|cmp']"); if (cb) { cb.classList.toggle("on", !!PF.cvCmp); cb.setAttribute("aria-pressed", !!PF.cvCmp); cb.title = "Compare: lighter lines for the comparison dates" + (PF.cvCmp ? ": on" : ": off"); cb.classList.remove("hm-just"); void cb.offsetWidth; cb.classList.add("hm-just"); var cc = $("#hm-cvc"); if (cc) { cc.classList.remove("hm-chg"); void cc.offsetWidth; cc.classList.add("hm-chg"); } } return; }
       if (k === "nc") PF.nc = PF.nc ? 0 : 1; else map[s] = !was;
       savePF();
-      function go(anim) { drawSec(s, anim); var nb = $("#hm-" + s + " [data-tog='" + s + "|" + k + "']"); if (nb) nb.focus(); }
+      function go(anim) { drawSec(s, anim); var nb = $("#hm-" + s + " [data-tog='" + s + "|" + k + "']"); if (nb) { nb.classList.add("hm-just"); nb.focus(); } }
       /* charts and the comparison line fold away before the section redraws; everything else fades to its new values */
       var out = was && (k === "ch" || k === "cmp") ? (k === "ch" ? ".hm-sp" : ".hm-kd") : "";
       if (out && sec && !REDUCE()) { sec.querySelectorAll(out).forEach(function (x) { x.classList.add("hm-out"); }); setTimeout(function () { go("none"); }, 230); }
@@ -795,12 +805,16 @@
 
   window.XHOME = {
     /* ctx from app.js: { rows(), afrows(), sy(key), chT(channel), greet(), syncAll(), targets(), importAds(file), acPost(body) } */
-    mount: function (el, ctx) {
-      CTX = ctx; EL = el; index(); draw();
+    mount: function (el, ctx, page) {
+      CTX = ctx; EL = el; MODE = page === "fresh" ? "fresh" : "home"; index(); draw();
       if (!H || Date.now() - (H.at || 0) > 15 * 60e3) load(); /* reload when the saved copy is older than 15 minutes */
     },
     redraw: function () { if (EL && document.body.contains(EL)) draw(); },
     load: load
   };
-  var RZ = 0; addEventListener("resize", function () { clearTimeout(RZ); RZ = setTimeout(function () { if (EL && document.body.contains(EL)) { EL.querySelectorAll("[data-spk]").forEach(sparkDraw); cvDraw(); } }, 150); });
+  var RZ = 0, RW = 0;
+  function redrawCharts() { clearTimeout(RZ); RZ = setTimeout(function () { if (EL && document.body.contains(EL)) { EL.querySelectorAll("[data-spk]").forEach(sparkDraw); cvDraw(); } }, 120); }
+  addEventListener("resize", redrawCharts);
+  /* the sidebar folding or opening changes the page's width without resizing the window */
+  if (window.ResizeObserver) new ResizeObserver(function (en) { var w = Math.round(en[0].contentRect.width); if (RW && Math.abs(w - RW) > 2) redrawCharts(); RW = w; }).observe(document.querySelector("#main") || document.body);
 })();

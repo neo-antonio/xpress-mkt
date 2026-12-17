@@ -16,11 +16,21 @@
     /* filter bar: one search field and compact filter chips (a native select laid over each chip keeps it keyboard and screen-reader friendly) */
     ".ar-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 12px}",
     ".ar-q{position:relative;flex:1 1 300px;max-width:460px}",
-    ".ar-q svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}",
+    ".ar-q>svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}",
     ".ar-q input{width:100%;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 36px 10px 38px;font:inherit;font-size:13.5px;transition:border-color .2s,box-shadow .2s}",
     ".ar-q input::-webkit-search-cancel-button{display:none}",
+    /* search suggestions */
+    ".ar-qs{position:absolute;left:0;top:calc(100% + 6px);z-index:60;width:max(100%,560px);max-width:calc(100vw - 32px);max-height:420px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(3,24,38,.2);padding:6px;animation:arPop .14s ease-out}",
+    ".ar-qs[hidden]{display:none}",
+    ".ar-qsh{display:flex;justify-content:space-between;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);padding:8px 10px 4px}.ar-qsh span{text-transform:none;letter-spacing:0;font-weight:600}",
+    ".ar-q .ar-qs .ar-qsi{position:static;transform:none;display:flex;align-items:center;gap:10px;width:100%;height:auto;border:0;border-radius:8px;background:none;padding:8px 10px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}",
+    ".ar-q .ar-qs .ar-qsi.on{background:color-mix(in srgb,var(--accent) 9%,var(--card))}.ar-q .ar-qsi:hover{color:var(--ink)}",
+    ".ar-qsi .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ar-qsi .nm b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ar-qsi .mt{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".ar-qsi mark{background:color-mix(in srgb,#f0a020 32%,transparent);color:inherit;border-radius:3px;padding:0 1px}",
+    ".ar-qsi .go{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--accent)}.ar-qsi .go svg{width:14px;height:14px}",
+    ".ar-qse{padding:16px 10px;color:var(--mut);font-size:13px}",
+    ".ar-qsf{display:flex;align-items:center;gap:5px;padding:8px 10px 4px;margin-top:4px;border-top:1px solid var(--line);font-size:11.5px;color:var(--mut)}.ar-qsf kbd{font:600 10.5px Inter,system-ui,sans-serif;border:1px solid var(--line);border-radius:4px;padding:1px 5px;background:var(--soft);color:var(--ink)}.ar-qsf kbd:nth-of-type(2){margin-left:10px}",
     ".ar-q input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}",
-    ".ar-q kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 11px Inter,system-ui,sans-serif;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--soft)}",
     ".ar-q button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:var(--soft);color:var(--mut);width:22px;height:22px;border-radius:50%;cursor:pointer;display:none;place-items:center;padding:0}",
     ".ar-q.has button{display:grid}.ar-q button:hover{color:var(--ink)}",
     ".ar-fc{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;box-sizing:border-box;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13px;color:var(--mut);white-space:nowrap;transition:border-color .2s,background .2s,box-shadow .2s}",
@@ -183,8 +193,21 @@
     ".ar-acts{display:flex;flex-direction:column;gap:14px}",
     ".ar-act{display:flex;gap:10px;font-size:13.5px;line-height:1.45;color:var(--ink)}.ar-act>div{min-width:0;flex:1}",
     ".ar-ah{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.ar-act time{font-size:12px;color:var(--accent)}.ar-act.ac time{display:block}",
+    /* comments: the box with its attachments, and pictures in comments */
+    ".ar-cbox{border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 1px 2px rgba(3,24,38,.05);transition:border-color .2s,box-shadow .2s}",
+    ".ar-cbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}.ar-cbox.drop{border-color:var(--accent);border-style:dashed;background:color-mix(in srgb,var(--accent) 6%,var(--card))}",
+    ".ar-cin .ar-cbox textarea{border:0!important;box-shadow:none!important;background:none;border-radius:10px}",
+    ".ar-catt{display:none;flex-wrap:wrap;gap:6px;padding:0 9px 9px}.ar-cbox.has .ar-catt{display:flex}",
+    ".ar-ca{position:relative;display:inline-block}.ar-ca .ar-pv.sm{width:56px;height:56px}.ar-ca button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#1d2a33;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}.ar-ca button svg{width:10px;height:10px}",
+    ".ar-ca.up{width:56px;height:56px;border-radius:6px;background:var(--soft);display:grid;place-items:center}.ar-ca.up i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:arSpin .8s linear infinite}",
+    "@keyframes arSpin{to{transform:rotate(360deg)}}",
+    ".ar-cat{display:inline-flex;align-items:center;gap:5px;border:0;background:none;color:var(--mut);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:5px 6px;border-radius:6px}.ar-cat:hover{background:var(--soft);color:var(--ink)}",
+    ".ar-cms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}.ar-cms.one{grid-template-columns:minmax(0,1fr)}",
+    ".ar-cms .ar-cpv{width:100%;height:150px;border-radius:10px}.ar-cms.one .ar-cpv{height:auto;aspect-ratio:auto;min-height:120px;max-height:260px}.ar-cms.one .ar-cpv img{position:static;width:100%;height:auto;max-height:260px;object-fit:contain;background:var(--soft)}",
+    ".ar-bub a{color:var(--accent);overflow-wrap:anywhere}",
     ".ar-bub{margin-top:5px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;box-shadow:0 1px 2px rgba(3,24,38,.06);white-space:pre-wrap;overflow-wrap:anywhere}",
-    ".ar-nocm{margin:0;color:var(--mut);font-size:13px}",
+    ".ar-nocm{margin:0;color:var(--mut);font-size:13px}.ar-nocm.only{display:none}.ar-acts.noact .ar-nocm.only{display:block}",
+    ".ar-acts.noact .ar-act.ac{display:none}",
     /* click-to-change fields: they look the same as when reading, with a soft highlight on hover */
     "[data-ed]{cursor:text;border-radius:7px;transition:background .15s,box-shadow .15s}",
     ".ar-cl [data-ed]:hover:not(.editing){background:color-mix(in srgb,var(--soft) 85%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--soft) 85%,transparent)}",
@@ -345,6 +368,7 @@
   function cover(r) { var u = links(r.output).concat(links(r.refs)).filter(thumbOf)[0]; return u ? thumbOf(u) : ""; }
   function ccount(r) { return (D.comments && D.comments[r.id] || []).filter(function (c) { return c.kind === "comment"; }).length; }
   var IC = {
+    img: "<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='16' rx='2.5'/><circle cx='9' cy='9.5' r='1.8'/><path d='m21 16-5.2-5.2L6 20'/></svg>",
     dots: "<svg viewBox='0 0 24 24' width='16' height='16' fill='currentColor' aria-hidden='true'><circle cx='12' cy='5' r='1.8'/><circle cx='12' cy='12' r='1.8'/><circle cx='12' cy='19' r='1.8'/></svg>",
     user: "<svg viewBox='0 0 24 24' width='13' height='13' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/></svg>",
     pen: "<svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z'/></svg>",
@@ -394,13 +418,59 @@
       ["backlog", "done", "posted"].map(function (k) { return "<button type='button' class='btn ar-lb' data-a='list' data-k='" + k + "'>" + LISTS[k][0] + "<span class='ar-pnc' id='ar-n-" + k + "'></span></button>"; }).join("") +
       (ed ? "<button type='button' class='btn' data-a='archive'>Archive</button><button type='button' class='btn pri' data-a='new'>New request</button>" : "") + "</div></div>" +
       (ed ? "" : XPM.viewBar("Open any request to read and comment on it. You can take unassigned requests, and change a request's status and output.")) +
-      "<div class='ar-bar'><div class='ar-q' id='ar-qw'>" + ICON_SEARCH + "<input type='search' id='ar-q' placeholder='Search requests' aria-label='Search requests' autocomplete='off'><button type='button' id='ar-qx' aria-label='Clear search'>" + ICON_X + "</button></div>" +
+      "<div class='ar-bar'><div class='ar-q' id='ar-qw'>" + ICON_SEARCH + "<input type='search' id='ar-q' placeholder='Search requests' aria-label='Search requests' autocomplete='off' role='combobox' aria-expanded='false' aria-controls='ar-qs' aria-autocomplete='list'><div class='ar-qs' id='ar-qs' role='listbox' hidden></div><button type='button' id='ar-qx' aria-label='Clear search'>" + ICON_X + "</button></div>" +
       "<label class='ar-fc' id='fc-st'><span>Status</span><b></b><select id='ar-fst' aria-label='Status'></select></label>" +
       "<label class='ar-fc' id='fc-pu'><span>Purpose</span><b></b><select id='ar-fpu' aria-label='Purpose'></select></label>" +
       "<label class='ar-fc' id='fc-ty'><span>Type</span><b></b><select id='ar-fty' aria-label='Asset type'></select></label>" +
       "<label class='ar-fc' id='fc-ln'><span>Calendar</span><b></b><select id='ar-fln' aria-label='Calendar link'></select></label>" +
       "<button type='button' class='ar-clr' id='ar-clr' hidden>Clear filters</button></div>" +
       "<div class='ar-top' id='ar-top'></div><div id='ar-body'></div></div>";
+  }
+  /* search suggestions: matching requests (any status, so finished ones can be found too) and people; Enter opens the highlighted one */
+  var SG = { i: -1, items: [] };
+  function applyQ(v) { F.q = String(v || "").trim(); lset("xpm_ar_f", F); chips(); body(); }
+  function suggClose() { var b = $("#ar-qs"); if (b) { b.hidden = true; b.innerHTML = ""; } var q = $("#ar-q"); if (q) q.setAttribute("aria-expanded", "false"); SG = { i: -1, items: [] }; }
+  function hl(t, ws) { var h = esc(t); ws.forEach(function (w) { if (w.length > 1) h = h.replace(new RegExp("(" + esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); }); return h; }
+  function sugg() {
+    var box = $("#ar-qs"), q = $("#ar-q").value.trim().toLowerCase(); if (!box) return;
+    if (!q) { suggClose(); return; }
+    var ws = q.split(/\s+/).filter(Boolean);
+    function hay(r) { return [r.deliverables, r.instructions, r.captions, r.assigned, r.type, r.purpose, r.status, calLab(r), r.source].join(" ").toLowerCase(); }
+    var rs = D.rows.filter(function (r) { var h = hay(r); return ws.every(function (w) { return h.indexOf(w) > -1; }); })
+      .map(function (r) { var t = String(r.deliverables || "").toLowerCase(); return { r: r, s: (t.indexOf(q) === 0 ? 0 : t.indexOf(q) > -1 ? 1 : 2) + (working(r) ? 0 : .5) }; })
+      .sort(function (a, b) { return a.s - b.s || byDue(a.r, b.r); }).slice(0, 7).map(function (x) { return x.r; });
+    var ps = assignees().filter(function (p) { return p.toLowerCase().indexOf(q) > -1; }).slice(0, 3);
+    SG.items = rs.map(function (r) { return { k: "r", r: r }; }).concat(ps.map(function (p) { return { k: "p", p: p }; })); SG.i = -1; /* nothing picked until ↓: Enter filters the boards */
+    var n = D.rows.filter(function (r) { var h = hay(r); return ws.every(function (w) { return h.indexOf(w) > -1; }); }).length;
+    box.innerHTML = (rs.length ? "<div class='ar-qsh'>Requests<span>" + n + (n === 1 ? " match" : " matches") + "</span></div>" : "") + rs.map(function (r, i) {
+      var a = String(r.assigned || "").trim();
+      return "<button type='button' class='ar-qsi' role='option' data-sg='" + i + "' tabindex='-1'><span class='nm'><b>" + hl(r.deliverables || "Untitled", ws) + "</b><span class='mt'>" + esc([isCal(r) ? calLab(r) : /ad structure/i.test(r.source) ? "Ad plan" : "Request", r.purpose, r.type].filter(Boolean).join(" · ")) + "</span></span>" + due(r) +
+        (a ? av(a, 22) : "<span class='ar-av un' style='width:22px;height:22px;font-size:10px'>?</span>") + "<span class='ar-chip sm' style='" + stStyle(r.status) + "'>" + esc(r.status || "Not set") + "</span></button>";
+    }).join("") +
+      (ps.length ? "<div class='ar-qsh'>People</div>" + ps.map(function (p, j) { var c = D.rows.filter(function (r) { return working(r) && String(r.assigned || "").trim().toLowerCase() === p.toLowerCase(); }).length; return "<button type='button' class='ar-qsi p' role='option' data-sg='" + (rs.length + j) + "' tabindex='-1'>" + av(p, 26) + "<span class='nm'><b>" + hl(p, ws) + "</b><span class='mt'>" + c + (c === 1 ? " request" : " requests") + " in progress</span></span><span class='go'>Go to board " + IC.right + "</span></button>"; }).join("") : "") +
+      (!rs.length && !ps.length ? "<div class='ar-qse'>No requests match “" + esc($("#ar-q").value.trim()) + "”.</div>" : "<div class='ar-qsf'><kbd>Enter</kbd> filter the boards <kbd>↑</kbd><kbd>↓</kbd> pick a suggestion</div>");
+    box.hidden = false; $("#ar-q").setAttribute("aria-expanded", "true"); suggMark();
+    box.querySelectorAll("[data-sg]").forEach(function (b) {
+      b.onmousedown = function (e) { e.preventDefault(); };
+      b.onclick = function () { suggGo(+b.getAttribute("data-sg")); };
+      b.onmouseenter = function () { SG.i = +b.getAttribute("data-sg"); suggMark(); };
+    });
+  }
+  function suggMark() { var box = $("#ar-qs"); if (!box) return; box.querySelectorAll("[data-sg]").forEach(function (b) { var on = +b.getAttribute("data-sg") === SG.i; b.classList.toggle("on", on); if (on) b.scrollIntoView({ block: "nearest" }); }); }
+  function suggGo(i) {
+    var it = SG.items[i]; if (!it) return;
+    suggClose(); $("#ar-q").blur();
+    if (it.k === "r") { openCard(it.r); return; }
+    var col = document.querySelector(".ar-col[data-col='" + it.p.replace(/'/g, "\\'") + "']");
+    if (!col) { F.q = ""; $("#ar-q").value = ""; lset("xpm_ar_f", F); chips(); body(); col = document.querySelector(".ar-col[data-col='" + it.p.replace(/'/g, "\\'") + "']"); }
+    if (col) { col.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); col.classList.add("flash"); setTimeout(function () { col.classList.remove("flash"); }, 1400); }
+  }
+  function suggKey(e) {
+    var box = $("#ar-qs"); if (!box || box.hidden) { if (e.key === "ArrowDown") sugg(); else if (e.key === "Enter") { e.preventDefault(); applyQ($("#ar-q").value); } return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); SG.i = Math.min(SG.items.length - 1, SG.i + 1); suggMark(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); SG.i = Math.max(0, SG.i - 1); suggMark(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (SG.i > -1) suggGo(SG.i); else { applyQ($("#ar-q").value); suggClose(); } }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); suggClose(); }
   }
   function chips() {
     [["st", "#ar-fst", "open"], ["pu", "#ar-fpu", ""], ["ty", "#ar-fty", ""], ["ln", "#ar-fln", ""]].forEach(function (x) {
@@ -409,14 +479,17 @@
       w.classList.toggle("set", F[x[0]] !== x[2]);
     });
     var any = F.q || F.st !== "open" || F.pu || F.ty || F.ln; $("#ar-clr").hidden = !any;
-    $("#ar-qw").classList.toggle("has", !!F.q);
+    $("#ar-qw").classList.toggle("has", !!($("#ar-q") && $("#ar-q").value || F.q));
   }
   function render() {
     if (!$("#ar-body")) {
       $("#main").innerHTML = frame();
       $("#ar-q").value = F.q;
-      var qt; $("#ar-q").addEventListener("input", function () { F.q = this.value; lset("xpm_ar_f", F); chips(); clearTimeout(qt); qt = setTimeout(body, 120); });
-      $("#ar-qx").onclick = function () { F.q = ""; $("#ar-q").value = ""; lset("xpm_ar_f", F); chips(); body(); $("#ar-q").focus(); };
+      $("#ar-q").addEventListener("input", function () { $("#ar-qw").classList.toggle("has", !!this.value); if (!this.value.trim() && F.q) applyQ(""); sugg(); });
+      $("#ar-q").addEventListener("focus", sugg);
+      $("#ar-q").addEventListener("keydown", suggKey);
+      $("#ar-q").addEventListener("blur", function () { setTimeout(function () { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest("#ar-qw")) suggClose(); }, 150); });
+      $("#ar-qx").onclick = function () { F.q = ""; $("#ar-q").value = ""; lset("xpm_ar_f", F); chips(); body(); suggClose(); $("#ar-q").focus(); };
       $("#ar-clr").onclick = function () { F.q = ""; F.st = "open"; F.pu = F.ty = F.ln = ""; lset("xpm_ar_f", F); render(); };
       [["#ar-fst", "st"], ["#ar-fty", "ty"], ["#ar-fpu", "pu"], ["#ar-fln", "ln"]].forEach(function (x) { $(x[0]).addEventListener("change", function () { F[x[1]] = this.value; lset("xpm_ar_f", F); chips(); body(); }); });
     }
@@ -639,6 +712,16 @@
     var m = md.querySelector(".modal"); if (!m || m.classList.contains("closing")) { if (!m) md.innerHTML = ""; return; }
     m.classList.add("closing"); setTimeout(function () { if (m.parentNode === md) md.innerHTML = ""; }, 170);
   }
+  var CATT = {}; /* attachments waiting to be sent, per request */
+  /* a comment: its words with links made clickable; image and video links show as pictures under them */
+  function cmtHtml(t) {
+    var lines = String(t || "").split("\n"), media = [], words = [];
+    lines.forEach(function (l) { var u = l.trim(); if (/^https?:\/\/\S+$/i.test(u) && (thumbOf(u) || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u))) media.push(u); else words.push(l); });
+    var txt = words.join("\n").trim(), h = "";
+    if (txt) h += "<div class='ar-bub'>" + esc(txt).replace(/https?:\/\/[^\s<]+/g, function (u) { return "<a href='" + u + "' target='_blank' rel='noopener noreferrer'>" + u + "</a>"; }) + "</div>";
+    if (media.length) h += "<div class='ar-cms" + (media.length === 1 ? " one" : "") + "'>" + media.map(function (u) { return prev(u, "ar-pv ar-cpv"); }).join("") + "</div>";
+    return h;
+  }
   function when(at) { var d = new Date(at); return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); }
   function openCard(r, back) { CARD = r.id; BACK = back || null; cardDraw(r, true); }
   var SRCS = [["PAX Calendar", "PAX Calendar"], ["DAX Calendar", "DAX Calendar"], ["COM Calendar", "COM Calendar"], ["Ad Structure Editor", "Ad plan"], ["Asset Requests", "Request"]];
@@ -647,7 +730,7 @@
     var scr = md.querySelector(".ar-cl"), sc = scr ? scr.scrollTop : 0, draft = $("#cm-in") ? $("#cm-in").value : "";
     var ed = canEdit(), refs = links(r.refs), outs = links(r.output), c = cover(r);
     var refTxt = String(r.refs || "").split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^https?:\/\//i.test(l); }).join("\n");
-    var acts = (D.comments && D.comments[r.id] || []).slice().reverse().filter(function (x) { return SHOWACT || x.kind === "comment"; });
+    var acts = (D.comments && D.comments[r.id] || []).slice().reverse(), ncm = acts.filter(function (x) { return x.kind === "comment"; }).length;
     var asn = String(r.assigned || "").trim(), E = function (f) { return ed ? " data-ed='" + f + "' tabindex='0' role='button' title='Click to change'" : ""; };
     function sec(t, inner, f, ok) { return "<div class='ar-dvs'><h3>" + t + "</h3><div class='ar-edw'" + (ok ? " data-ed='" + f + "' tabindex='0' role='button' title='Click to change'" : "") + ">" + inner + "</div></div>"; }
     function txt(v, empty) { return v && String(v).trim() ? "<div class='tx'>" + esc(v) + "</div>" : "<div class='tx mu'>" + empty + "</div>"; }
@@ -676,11 +759,13 @@
         (ed ? "<div class='ar-cft'><button type='button' class='ar-lnk dng' id='cm-del'>Delete request</button></div>" : "") +
         "<input type='file' id='cm-file' accept='image/*,video/mp4,video/quicktime,video/webm' multiple hidden>" +
       "</div><aside class='ar-cr'><div class='ar-crh'>" + IC.chat + "<b>Comments and activity</b><button type='button' class='btn sm' id='cm-det'>" + (SHOWACT ? "Hide activity" : "Show activity") + "</button></div>" +
-        "<div class='ar-cin'>" + av(meName(), 30) + "<div><textarea id='cm-in' rows='2' placeholder='Write a comment…' aria-label='Write a comment'></textarea><div class='ar-cinb'><button type='button' class='btn pri sm' id='cm-send'>Comment</button><span class='ar-err' id='cm-cerr'></span></div></div></div>" +
-        "<div class='ar-acts'>" + (acts.map(function (x) {
-          return x.kind === "comment" ? "<div class='ar-act cm'>" + av(x.name || x.u, 30) + "<div><div class='ar-ah'><b>" + esc(x.name || x.u) + "</b><time>" + esc(when(x.at)) + "</time></div><div class='ar-bub'>" + esc(x.text) + "</div></div></div>"
+        "<div class='ar-cin'>" + av(meName(), 30) + "<div><div class='ar-cbox' id='cm-box'><textarea id='cm-in' rows='2' placeholder='Write a comment…' aria-label='Write a comment'></textarea><div class='ar-catt' id='cm-att'></div></div>" +
+          "<div class='ar-cinb'><button type='button' class='btn pri sm' id='cm-send'>Comment</button><button type='button' class='ar-cat' id='cm-pick' title='Attach images or videos. You can also paste or drop them in the box.' aria-label='Attach images or videos'>" + IC.img + "Attach</button><span class='ar-err' id='cm-cerr'></span></div>" +
+          "<input type='file' id='cm-cf' accept='image/*,video/mp4,video/quicktime,video/webm' multiple hidden></div></div>" +
+        "<div class='ar-acts" + (SHOWACT ? "" : " noact") + "' id='cm-acts'>" + (acts.map(function (x) {
+          return x.kind === "comment" ? "<div class='ar-act cm'>" + av(x.name || x.u, 30) + "<div><div class='ar-ah'><b>" + esc(x.name || x.u) + "</b><time>" + esc(when(x.at)) + "</time></div>" + cmtHtml(x.text) + "</div></div>"
             : "<div class='ar-act ac'>" + av(x.name || x.u, 30) + "<div><div><b>" + esc(x.name || x.u) + "</b> " + esc(x.text) + "</div><time>" + esc(when(x.at)) + "</time></div></div>";
-        }).join("") || "<p class='ar-nocm'>" + (SHOWACT ? "No comments or activity yet." : "No comments yet.") + "</p>") + "</div></aside></div></div></div>";
+        }).join("") + (!acts.length ? "<p class='ar-nocm'>No comments or activity yet.</p>" : !ncm ? "<p class='ar-nocm only'>No comments yet.</p>" : "")) + "</div></aside></div></div></div>";
     var nl = md.querySelector(".ar-cl"); if (nl) nl.scrollTop = sc;
     if (draft) $("#cm-in").value = draft;
     $("#a-x").onclick = function () { closeForm(true); }; $("#ar-back").onclick = function (e) { if (e.target.id === "ar-back") closeForm(true); };
@@ -704,13 +789,38 @@
         var k2 = upTo === "output" ? "output" : "refs", o = {}; o[k2] = (String(r[k2] || "").trim() ? String(r[k2]).trim() + "\n" : "") + urls.join("\n"); update(r, o);
       }).catch(function (e) { err.style.color = ""; err.textContent = "Couldn't upload: " + e.message; });
     };
-    $("#cm-det").onclick = function () { SHOWACT = !SHOWACT; lset("xpm_ar_act", SHOWACT); cardDraw(r); };
+    $("#cm-det").onclick = function () { SHOWACT = !SHOWACT; lset("xpm_ar_act", SHOWACT); $("#cm-acts").classList.toggle("noact", !SHOWACT); this.textContent = SHOWACT ? "Hide activity" : "Show activity"; };
+    /* attachments: uploaded to the shared Drive folder, then sent as links (shown as pictures) with the comment */
+    var ATT = CATT[r.id] = CATT[r.id] || [], ups = 0;
+    function attDraw() {
+      $("#cm-att").innerHTML = ATT.map(function (u, i) { return "<span class='ar-ca'>" + (prev(u, "ar-pv sm") || "<a href='" + esc(u) + "' target='_blank' rel='noopener'>" + IC.img + "</a>") + "<button type='button' data-catx='" + i + "' aria-label='Remove this attachment'>" + ICON_X + "</button></span>"; }).join("") + (ups ? "<span class='ar-ca up'><i></i></span>" : "");
+      $("#cm-box").classList.toggle("has", !!(ATT.length || ups));
+      $("#cm-att").querySelectorAll("[data-catx]").forEach(function (x) { x.onclick = function () { ATT.splice(+x.getAttribute("data-catx"), 1); attDraw(); }; });
+      $("#cm-send").disabled = !!ups; $("#cm-send").textContent = ups ? "Uploading…" : "Comment";
+    }
+    function attach(files) {
+      files = [].slice.call(files || []).filter(function (f) { return /^(image|video)\//.test(f.type); }); if (!files.length) return;
+      $("#cm-cerr").textContent = "";
+      files.forEach(function (f) {
+        ups++; attDraw();
+        upload(f).then(function (u) { ATT.push(u); }, function (e) { $("#cm-cerr").textContent = "Couldn't upload " + f.name + ": " + e.message; }).then(function () { ups--; if (CARD === r.id && $("#cm-att")) attDraw(); });
+      });
+    }
+    attDraw();
+    $("#cm-pick").onclick = function () { $("#cm-cf").click(); };
+    $("#cm-cf").onchange = function () { var f = this.files; attach(f); this.value = ""; };
+    $("#cm-in").addEventListener("paste", function (e) { var f = e.clipboardData && e.clipboardData.files; if (f && f.length) { e.preventDefault(); attach(f); } });
+    var bx = $("#cm-box");
+    bx.addEventListener("dragover", function (e) { if (e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], "Files") > -1) { e.preventDefault(); bx.classList.add("drop"); } });
+    bx.addEventListener("dragleave", function () { bx.classList.remove("drop"); });
+    bx.addEventListener("drop", function (e) { bx.classList.remove("drop"); if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); attach(e.dataTransfer.files); } });
     function send() {
-      var t = $("#cm-in").value.trim(), b = $("#cm-send"); if (!t) return;
+      if (ups) return;
+      var t = ($("#cm-in").value.trim() + (ATT.length ? "\n" + ATT.join("\n") : "")).trim(), b = $("#cm-send"); if (!t) return;
       b.disabled = true; b.textContent = "Saving…";
       apiPost({ action: "comment", id: r.id, text: t }).then(function (x) {
         if (!x.ok) throw new Error(x.error === "Unknown action" ? "The Asset Requests script needs redeploying as a new version first." : x.error || "Unknown error");
-        addItems(r.id, x.item); lset("xpm_ar_rows", D); $("#cm-in").value = ""; QUIET = true; body(); QUIET = false; if (CARD === r.id) cardDraw(r);
+        addItems(r.id, x.item); lset("xpm_ar_rows", D); $("#cm-in").value = ""; ATT.length = 0; QUIET = true; body(); QUIET = false; if (CARD === r.id) cardDraw(r);
       }).catch(function (e) { b.disabled = false; b.textContent = "Comment"; $("#cm-cerr").textContent = "Couldn't save: " + e.message; });
     }
     $("#cm-send").onclick = send;

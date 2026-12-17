@@ -218,7 +218,7 @@
     $("#sbf").innerHTML = FOOT.filter(function (n) { return n[3] !== "admin" || adm; }).map(function (n) { return link(n[0], n[1], n[2]); }).join("") +
       (m ? "<div class='who' title='" + esc(m.u) + "'><span>" + esc(adm ? "Neo" : m.name || m.u) + "</span><small>" + (adm ? "Full access" : ["cal", "ads", "assets"].some(function (k) { return m[k] === "edit"; }) ? "Can edit some tools" : "View only") + "</small></div>" : "") +
       "<button class='nav so' id='so' type='button'>" + icon("signout") + "<span>Sign out</span></button>" +
-      "<div class='cred'>Xpress MKT v1.29<br>Developed by Neo Antonio<br><a href='mailto:neo.a@xpress.com.ph'>neo.a@xpress.com.ph</a></div>";
+      "<div class='cred'>Xpress MKT v1.38<br>Developed by Neo Antonio<br><a href='mailto:neo.a@xpress.com.ph'>neo.a@xpress.com.ph</a></div>";
     $("#so").onclick = signOut; markActive();
   }
   var navBack = function () {}; /* puts the menu back where it was scrolled to (set in start) */

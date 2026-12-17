@@ -9,6 +9,27 @@
   /* ---------- styles: built on the tool's own variables (--card, --ink, --mut, --line, --soft, --accent, --red, --good) ---------- */
   var css = [
     ".cc,#cc-modal{--c-fb:#1877f2;--c-ig:#d62976;--c-li:#0a66c2}",
+    /* search */
+    ".cc-q{position:relative;display:flex;align-items:center}.cc-q>.ico{position:absolute;left:10px;color:var(--mut);pointer-events:none}",
+    ".cc-q input{width:200px;height:38px;box-sizing:border-box;padding:0 30px 0 32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;transition:width .2s,border-color .2s}",
+    ".cc-q input:focus{outline:none;border-color:var(--accent);width:240px}.cc-q input::-webkit-search-cancel-button{display:none}",
+    ".cc-qx{position:absolute;right:4px;width:26px;height:26px;border:0;border-radius:6px;background:none;color:var(--mut);font-size:17px;line-height:1;cursor:pointer}.cc-qx:hover{background:var(--soft);color:var(--ink)}.cc-qx[hidden]{display:none}",
+    ".cc-qr{position:absolute;top:calc(100% + 6px);left:0;width:340px;max-width:calc(100vw - 24px);max-height:380px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(4,35,60,.22);z-index:70;padding:6px}",
+    ".cc-qr[hidden]{display:none}.cc-qh{font-size:11.5px;font-weight:700;color:var(--mut);padding:6px 8px 4px;text-transform:uppercase;letter-spacing:.03em}",
+    ".cc-qi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--ink);text-align:left;padding:8px;border-radius:8px;cursor:pointer;font:inherit}.cc-qi:hover,.cc-qi:focus-visible{background:var(--soft);outline:none}",
+    ".cc-qi .qd{flex:none;width:46px;text-align:center;font-size:11px;font-weight:700;color:var(--mut);line-height:1.15}.cc-qi .qd b{display:block;font-size:16px;color:var(--ink)}",
+    ".cc-qi .qt{flex:1;min-width:0;display:flex;flex-direction:column}.cc-qi .qt b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cc-qi .qt small{font-size:11.5px;color:var(--mut)}",
+    ".cc-qi .qs{flex:none;width:6px;align-self:stretch;border-radius:3px;background:var(--cf)}",
+    ".cc-qe{padding:14px 10px;color:var(--mut);font-size:13px}.cc-qm{font-size:12px;color:var(--mut);padding:6px 8px}",
+    ".cc-hit{box-shadow:0 0 0 2px var(--accent)!important}",
+    /* +N more: the whole day in a popup */
+    ".cc-dpop{position:fixed;z-index:80;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(4,35,60,.25);padding:10px;display:flex;flex-direction:column;gap:4px;max-height:60vh;overflow:auto;animation:ccpop .14s ease-out}",
+    ".cc-dpop .cc-dph{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:700;color:var(--mut);padding:0 2px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}.cc-dpop .cc-dph b{font-size:20px;color:var(--ink)}",
+    ".cc-dpop .cc-chip{width:100%}",
+    "@keyframes ccpop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}",
+    ".cc-dl .ddl .cc-dlh{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;padding:8px 10px 2px}.cc-dl .ddl .cc-dlh+.ddo{margin-top:0}.cc-dl .ddl hr{border:0;border-top:1px solid var(--line);margin:4px 2px}",
+    ".cc-dl .ddo.dng .ico{color:var(--red)}",
+    ".cc-dl .ddl{max-height:none}",
     ".t-image{--tc:var(--accent)}.t-video{--tc:var(--red)}.t-carousel{--tc:var(--good)}",
     ".view.cc{display:flex;flex-direction:column;min-height:calc(100dvh - 90px)}",
     ".cc .tabs{margin-bottom:0}.cc-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}",
@@ -231,6 +252,7 @@
   function calSrc(p) { return CALS[calOf(p)][0] + " Calendar"; } /* the Source written in Asset Requests */
   /* custom icons: 24px grid, drawn with currentColor so they follow the theme */
   var ICO = {
+    search: "<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>",
     image: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><circle cx='8.5' cy='9.5' r='1.6'/><path d='M3.5 16.5l4.6-4.4a1.6 1.6 0 0 1 2.2 0l3.2 3.1 2.2-2a1.6 1.6 0 0 1 2.2 0l2.6 2.5'/>",
     video: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><path d='M10 9.2v5.6a.6.6 0 0 0 .9.5l4.6-2.8a.6.6 0 0 0 0-1l-4.6-2.8a.6.6 0 0 0-.9.5z' fill='currentColor'/>",
     carousel: "<rect x='7' y='4.5' width='10' height='15' rx='2.5'/><path d='M3.5 8.5v7M20.5 8.5v7'/>",
@@ -288,7 +310,7 @@
   function longDate(s) { var d = parse(s); return d ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear() : ""; }
   function newId() { return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function byId(id) { for (var i = 0; i < posts.length; i++) if (posts[i].id === id) return posts[i]; return null; }
-  function onDay(s) { return !show.posts ? [] : posts.filter(function (p) { return p.date === s && calOn[calOf(p)] && (show.held || stOf(p) !== "cancelled"); }).sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); }); }
+  function onDay(s) { return !show.posts ? [] : posts.filter(function (p) { return p.date === s && calOn[calOf(p)] && (show.held || stOf(p) !== "cancelled") && (!Q || exporting || qPost(p)); }).sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); }); }
   var STCH = ["facebook", "instagram"]; /* channels that take stories */
   function storiesOf(p) { return Array.isArray(p.stories) ? p.stories.filter(function (c) { return STCH.indexOf(c) > -1; }) : p.story ? STCH.slice() : []; }
   /* one marker per channel: solid for a post, an outline circle in the same colour when it goes up as a story */
@@ -335,7 +357,7 @@
     }
     return "";
   }
-  function evsOn(s) { return show.events ? events.filter(function (e) { return occ(e, s); }).sort(function (a, b) { return a.title.localeCompare(b.title); }) : []; }
+  function evsOn(s) { return show.events ? events.filter(function (e) { return occ(e, s) && (!Q || exporting || qEv(e)); }).sort(function (a, b) { return a.title.localeCompare(b.title); }) : []; }
   function ordinal(n) { var v = n % 100, x = ["th", "st", "nd", "rd"]; return n + (x[(v - 20) % 10] || x[v] || x[0]); }
   function evLabel(e, s) { var t = e.title || "Untitled event", o = s ? occ(e, s) : ""; if (e.yearly && /anniv/i.test(t) && o) { var k = +o.slice(0, 4) - +e.date.slice(0, 4); if (k > 0) t += " · " + ordinal(k); } return t; }
   function evById(id) { for (var i = 0; i < events.length; i++) if (events[i].id === id) return events[i]; return null; }
@@ -601,8 +623,13 @@
   }
   function dlHtml() {
     var it = [["html", "code", "HTML", "Web page you can open or share"], ["pdf", "doc", "PDF", "Print-ready document"], ["png", "image", "PNG", "Picture of the calendar"]];
-    return "<div class='dd cc-dl' id='cc-dl'><button type='button' class='ddb btn cc-ib' id='cc-dlb' data-act='dl' aria-haspopup='menu' aria-expanded='false' title='Download'><span class='cc-dlt'>" + ico("dl", 18) + "<span class='cc-sr' id='cc-dll'>Download</span></span></button><div class='ddl' role='menu'>" +
-      it.map(function (x) { return "<button type='button' class='ddo' role='menuitem' data-act='xp' data-fmt='" + x[0] + "'>" + ico(x[1], 18) + "<span><b>" + x[2] + "</b><small>" + x[3] + "</small></span></button>"; }).join("") + "</div></div>";
+    return "<div class='dd cc-dl' id='cc-dl'><button type='button' class='ddb btn cc-ib' id='cc-dlb' data-act='dl' aria-haspopup='menu' aria-expanded='false' title='Download, import or export'><span class='cc-dlt'>" + ico("dl", 18) + "<span class='cc-sr' id='cc-dll'>Download</span></span></button><div class='ddl' role='menu'>" +
+      "<div class='cc-dlh'>Download</div>" + it.map(function (x) { return "<button type='button' class='ddo' role='menuitem' data-act='xp' data-fmt='" + x[0] + "'>" + ico(x[1], 18) + "<span><b>" + x[2] + "</b><small>" + x[3] + "</small></span></button>"; }).join("") +
+      "<hr><div class='cc-dlh'>Import &amp; export</div>" + jsItems() + "</div><input type='file' id='cc-jsf' accept='.json,application/json' hidden></div>";
+  }
+  function jsItems() {
+    var it = [["jx", "dl", "Export month", "This month's posts as a .json file"]].concat(canEdit() ? [["ji", "up", "Import posts", "Add posts from a .json file"], ["jc", "trash", "Clear month", "Delete this month's posts"]] : []);
+    return it.map(function (x) { return "<button type='button' class='ddo" + (x[0] === "jc" ? " dng" : "") + "' role='menuitem' data-act='" + x[0] + "'>" + ico(x[1], 18) + "<span><b>" + x[2] + "</b><small>" + x[3] + "</small></span></button>"; }).join("");
   }
   /* the legend: post types, channels, stages, stories, calendars shown, events and holidays (on the page and in exports) */
   function legendHtml() {
@@ -626,7 +653,8 @@
      so nothing else reloads or replays its animation. */
   function frameHtml() {
     return "<div class='view cc'><div class='top'><div><h1>Content Calendar</h1><div class='cc-st' id='cc-st'>" + stHtml() + "</div></div>" +
-      "<div class='cc-tools'><div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm'>Month</button><button type='button' data-act='vw'>Week</button></div>" +
+      "<div class='cc-tools'><div class='cc-q' id='cc-qw'>" + ico("search", 16) + "<input type='search' id='cc-q' placeholder='Search' aria-label='Search posts and events' autocomplete='off'><button type='button' class='cc-qx' id='cc-qx' aria-label='Clear the search' hidden>×</button><div class='cc-qr' id='cc-qr' role='listbox' hidden></div></div>" +
+      "<div class='tabs' role='group' aria-label='Calendar view'><button type='button' data-act='vm'>Month</button><button type='button' data-act='vw'>Week</button></div>" +
       "<div class='cc-nav'><button type='button' class='btn' data-act='prev' aria-label='Previous'>‹</button><button type='button' class='btn' data-act='today'>Today</button><button type='button' class='btn' data-act='next' aria-label='Next'>›</button></div>" +
       /* which calendars to show (PAX, DAX, COM): ticked per browser */
       "<div class='cc-cfgw cc-calw' id='cc-calw'><button type='button' class='btn cc-gear' data-act='cals' aria-label='Calendars to show' aria-haspopup='dialog' aria-expanded='false' title='Calendars to show'>" + ico("users", 17) + "<i class='cc-calb' id='cc-calb' hidden></i></button>" +
@@ -642,7 +670,7 @@
         return "<label class='cc-ccl'><span><b>" + CALS[k][0] + "</b> " + CALS[k][1] + "</span><span class='cc-ccs'>" + ["#e4effd", "#fdf0db", "#e1f5e8", "#f3e8fd", "#fde4ea", "#eceff2"].map(function (c) { return "<button type='button' class='cc-sws' data-act='calc' data-k='" + k + "' data-c='" + c + "' style='background:" + c + "' title='" + c + "'" + (canEdit() ? "" : " disabled") + "></button>"; }).join("") +
           "<input type='color' data-calc='" + k + "' value='" + cfill(k) + "' title='Pick any colour'" + (canEdit() ? "" : " disabled") + "></span></label>";
       }).join("") + "<p class='cc-cch' id='cc-cch'>" + (canEdit() ? "Light colours read best. Saved for everyone." : "Only calendar editors can change these.") + "</p></div></div>" +
-      dlHtml() + jsHtml() + (canEdit() ? "<button type='button' class='btn cc-ib' data-act='reqm' title='Request month: send every post of the month on screen to Asset Requests' aria-label='Request month'>" + ico("send", 17) + "</button><button type='button' class='btn' data-act='newev'>New event</button><button type='button' class='btn pri' data-act='new'>New post</button>" : "") + "</div></div>" +
+      dlHtml() + (canEdit() ? "<button type='button' class='btn cc-ib' data-act='reqm' title='Request month: send every post of the month on screen to Asset Requests' aria-label='Request month'>" + ico("send", 17) + "</button><button type='button' class='btn' data-act='newev'>New event</button><button type='button' class='btn pri' data-act='new'>New post</button>" : "") + "</div></div>" +
       (canEdit() ? "" : XPM.viewBar("You can browse the calendar and open posts, but not add, move or change them.")) +
       "<div class='cc-th2'><div class='cc-title' id='cc-ttl'></div></div><div id='cc-body'></div><div class='xs-lg cc-lgd' id='cc-lgd' aria-label='Legend'></div></div>";
   }
@@ -662,6 +690,88 @@
   function step(dir) { cur = view === "month" ? new Date(cur.getFullYear(), cur.getMonth() + dir, 1) : addDays(cur, 7 * dir); }
   function setView(v) { view = v; lset("xpm_cc_view", v); render(); }
 
+  /* ---------- search: filters the calendar on screen and lists every match, any month ---------- */
+  var Q = "", QT = null;
+  function norm(t) { return String(t || "").toLowerCase(); }
+  function qWords() { return norm(Q).split(/\s+/).filter(Boolean); }
+  function qText(p) { return norm([p.title, p.caption, p.notes, (TYPES[p.type] || [])[0], CALS[calOf(p)] ? CALS[calOf(p)].join(" ") : "", stName(p), chOf(p).map(function (x) { return CHS[x.c]; }).join(" ")].join(" ")); }
+  function qPost(p) { var t = qText(p); return qWords().every(function (w) { return t.indexOf(w) > -1; }); }
+  function qEv(e) { var t = norm([e.title, e.notes, e.place].join(" ")); return qWords().every(function (w) { return t.indexOf(w) > -1; }); }
+  function qList() {
+    var ps = posts.filter(function (p) { return calOn[calOf(p)] && (show.held || stOf(p) !== "cancelled") && qPost(p); }).map(function (p) { return { k: "post", d: p.date, t: (p.time || ""), o: p }; });
+    var es = events.filter(qEv).map(function (e) { return { k: "ev", d: e.date, t: "", o: e }; });
+    var today = ymd(new Date());
+    /* coming up first (soonest first), then the past (most recent first) */
+    return ps.concat(es).sort(function (a, b) { var fa = a.d >= today, fb = b.d >= today; if (fa !== fb) return fa ? -1 : 1; return fa ? (a.d + a.t).localeCompare(b.d + b.t) : (b.d + b.t).localeCompare(a.d + a.t); });
+  }
+  function qDraw() {
+    var r = $("#cc-qr"), x = $("#cc-qx"); if (!r) return;
+    x.hidden = !Q;
+    if (!Q) { r.hidden = true; r.innerHTML = ""; return; }
+    var l = qList(), np = l.filter(function (i) { return i.k === "post"; }).length, ne = l.length - np;
+    var h = "<div class='cc-qh'>" + (l.length ? np + (np === 1 ? " post" : " posts") + (ne ? ", " + ne + (ne === 1 ? " event" : " events") : "") : "No matches") + "</div>";
+    if (!l.length) h += "<div class='cc-qe'>Nothing matches \u201c" + esc(Q) + "\u201d in the calendars shown.</div>";
+    h += l.slice(0, 40).map(function (i) {
+      var d = parse(i.d), o = i.o, cf = i.k === "post" ? cfill(calOf(o)) : "var(--line)";
+      var sub = i.k === "post" ? CALS[calOf(o)][0] + " · " + (TYPES[o.type] || [""])[0] + (o.time ? " · " + fmtTime(o.time) : "") + " · " + stName(o) : "Event";
+      return "<button type='button' class='cc-qi' role='option' data-act='qhit' data-k='" + i.k + "' data-id='" + esc(o.id) + "' data-day='" + i.d + "'><span class='qs' style='--cf:" + cf + "'></span><span class='qd'>" + MONTHS[d.getMonth()].slice(0, 3) + "<b>" + d.getDate() + "</b>" + (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() : "") + "</span><span class='qt'><b>" + esc((i.k === "post" ? o.title || "Untitled post" : o.title || "Untitled event")) + "</b><small>" + esc(sub) + "</small></span></button>";
+    }).join("") + (l.length > 40 ? "<div class='cc-qm'>Showing 40 of " + l.length + ". Add a word to narrow it down.</div>" : "");
+    r.innerHTML = h; r.hidden = false;
+  }
+  function qSet(v) { Q = v.trim(); qDraw(); render(); }
+  function qGo(k, id, day) {
+    var r = $("#cc-qr"); if (r) r.hidden = true;
+    cur = parse(day); render();
+    var el = document.querySelector((k === "post" ? ".cc-chip[data-id='" : "[data-act=ev][data-id='") + id + "'], .cc-card[data-id='" + id + "']");
+    if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("cc-hit"); setTimeout(function () { el.classList.remove("cc-hit"); }, 1800); }
+    if (k === "post") openPost(id); else openEvent(id);
+  }
+  document.addEventListener("input", function (e) { if (e.target.id === "cc-q") { var v = e.target.value; clearTimeout(QT); QT = setTimeout(function () { qSet(v); }, 120); } });
+  document.addEventListener("focusin", function (e) { if (e.target.id === "cc-q" && Q) qDraw(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.id === "cc-q") {
+      if (e.key === "Escape") { if (Q) { e.target.value = ""; qSet(""); } else e.target.blur(); }
+      if (e.key === "ArrowDown") { var f = document.querySelector("#cc-qr .cc-qi"); if (f) { e.preventDefault(); f.focus(); } }
+      if (e.key === "Enter") { var g = document.querySelector("#cc-qr .cc-qi"); if (g) g.click(); }
+    } else if (e.target.closest && e.target.closest("#cc-qr")) {
+      var it = [].slice.call(document.querySelectorAll("#cc-qr .cc-qi")), i = it.indexOf(e.target);
+      if (e.key === "ArrowDown" && it[i + 1]) { e.preventDefault(); it[i + 1].focus(); }
+      if (e.key === "ArrowUp") { e.preventDefault(); (it[i - 1] || $("#cc-q")).focus(); }
+      if (e.key === "Escape") $("#cc-q").focus();
+    }
+    if (e.key === "Escape") dayPopClose();
+  });
+  document.addEventListener("click", function (e) {
+    if (e.target.id === "cc-qx") { var q = $("#cc-q"); q.value = ""; qSet(""); q.focus(); return; }
+    if (!e.target.closest || !e.target.closest("#cc-qw")) { var r = $("#cc-qr"); if (r) r.hidden = true; }
+    if (DPOP && (!e.target.closest || (!e.target.closest(".cc-dpop") && !e.target.closest(".cc-more")))) dayPopClose();
+  });
+
+  /* ---------- +N more: every post of that day in a popup over the day; it closes when the pointer leaves it ---------- */
+  var DPOP = null;
+  function dayPopClose() { if (!DPOP) return; clearTimeout(DPOP.t); DPOP.el.remove(); DPOP = null; }
+  function dayPop(btn) {
+    dayPopClose();
+    var day = btn.getAttribute("data-day"), cell = btn.closest(".cc-dp") || btn, d = parse(day), ps = onDay(day);
+    var el = document.createElement("div"); el.className = "cc-dpop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Posts on " + longDate(day));
+    el.innerHTML = "<div class='cc-dph'><b>" + d.getDate() + "</b>" + DOW[d.getDay()] + ", " + MONTHS[d.getMonth()] + " · " + ps.length + " posts</div>" + ps.map(chip).join("");
+    $("#main").appendChild(el);
+    var r = cell.getBoundingClientRect(), w = Math.max(r.width + 40, 230);
+    el.style.width = w + "px";
+    var left = Math.max(8, Math.min(r.left - 20, innerWidth - w - 8)), top = Math.max(8, r.top - 36);
+    if (top + el.offsetHeight > innerHeight - 8) top = Math.max(8, innerHeight - el.offsetHeight - 8);
+    el.style.left = left + "px"; el.style.top = top + "px";
+    DPOP = { el: el, day: day, btn: btn, t: null };
+    function stay() { if (DPOP) clearTimeout(DPOP.t); }
+    function leave() { if (DPOP) { clearTimeout(DPOP.t); DPOP.t = setTimeout(dayPopClose, 220); } }
+    el.addEventListener("mouseenter", stay); el.addEventListener("mouseleave", leave);
+    btn.addEventListener("mouseleave", leave); btn.addEventListener("mouseenter", stay);
+    el.addEventListener("click", function (e) { if (e.target.closest("[data-act=post]")) setTimeout(dayPopClose, 0); });
+  }
+  addEventListener("scroll", function () { dayPopClose(); }, true);
+  /* hovering the link opens it too (mouse only; a tap or a click opens it as well) */
+  document.addEventListener("mouseover", function (e) { var b = e.target.closest && e.target.closest(".cc-more"); if (b && (!DPOP || DPOP.day !== b.getAttribute("data-day"))) dayPop(b); });
+
   $("#main").addEventListener("click", function (e) {
     var el = e.target.closest("[data-act]"); if (!el) return;
     var a = el.getAttribute("data-act");
@@ -672,7 +782,7 @@
     else if (a === "vw") setView("week");
     else if (a === "new" && canEdit()) openForm(null, ymd(view === "week" ? weekStart(cur) : new Date()));
     else if (a === "day" && canEdit()) openForm(null, el.getAttribute("data-day"));
-    else if (a === "more") { cur = parse(el.getAttribute("data-day")); setView("week"); }
+    else if (a === "more") { if (DPOP && DPOP.day === el.getAttribute("data-day")) dayPopClose(); else dayPop(el); }
     else if (a === "post") openPost(el.getAttribute("data-id"));
     else if (a === "ev") openEvent(el.getAttribute("data-id"));
     else if (a === "hol") openHoliday(el.getAttribute("data-day"));
@@ -686,9 +796,10 @@
     else if (a === "show") { var k = el.getAttribute("data-k"); show[k] = show[k] ? 0 : 1; lset("xpm_cc_show", show); render(); }
     else if (a === "dl") toggleDl();
     else if (a === "js") toggleJs();
-    else if (a === "jx") { closeJs(); exportMonth(); }
-    else if (a === "ji" && canEdit()) { closeJs(); $("#cc-jsf").click(); }
-    else if (a === "jc" && canEdit()) { closeJs(); clearMonth(); }
+    else if (a === "jx") { closeDl(); exportMonth(); }
+    else if (a === "ji" && canEdit()) { closeDl(); $("#cc-jsf").click(); }
+    else if (a === "jc" && canEdit()) { closeDl(); clearMonth(); }
+    else if (a === "qhit") { qGo(el.getAttribute("data-k"), el.getAttribute("data-id"), el.getAttribute("data-day")); }
     else if (a === "xp") { closeDl(); exportAs(el.getAttribute("data-fmt")); }
   });
   $("#main").addEventListener("keydown", function (e) {

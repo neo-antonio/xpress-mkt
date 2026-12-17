@@ -1284,3 +1284,85 @@ body.tp-lock{overflow:hidden}
 .in-lo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--mut);white-space:nowrap}
 .in-cr.dim .in-li{background:var(--soft);color:var(--mut)}
 .in-cr+.in-cr{border-top:1px solid var(--line);border-radius:0}
+
+/* ---------- Home toolbar: one row, always (smaller type; dropdowns give way before anything wraps) ---------- */
+.hm-rb{flex-wrap:nowrap;gap:8px}
+.hm-rb .hm-fl,.hm-rb .hm-rg,.hm-rb .hm-cpw{flex-wrap:nowrap;min-width:0;gap:5px}
+.hm-rb .hm-fl{flex:1 1 auto}
+.hm-rb .dd{flex:0 1 auto;min-width:0}
+.hm-rb .dd .ddb{padding:6px 9px;gap:6px;font-size:12.5px;height:32px;box-sizing:border-box}
+.hm-rb .dd .ddb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hm-rb .dd .ddb i{flex:none;font-size:10px}
+.hm-rb .hm-rgd,.hm-rb .hm-cpd,.hm-rb .hm-vd,.hm-rb .hm-ad{min-width:0}
+.hm-rb .dd .ddl{min-width:170px}
+.hm-rb .hm-vs{font-size:11.5px;margin:0}
+.hm-rb .hm-tgs{flex:none;padding:2px;gap:1px}
+.hm-rb .hm-tg2{width:30px;height:28px}
+.hm-rb .hm-tg2 svg{width:16px;height:16px}
+.hm-sh .hm-ra .dd .ddb{padding:6px 9px;font-size:12.5px}
+/* Paid Ads: totals under the channels */
+.hm-t tfoot .hm-tot td{border-top:1px solid var(--line);background:color-mix(in srgb,var(--line) 22%,var(--card));font-weight:700}
+.hm-t tfoot .hm-tot:first-child td{border-top:2px solid var(--line)}
+.hm-t tfoot .hm-tot.mx td{background:color-mix(in srgb,var(--accent) 6%,var(--card));font-weight:600}
+.hm-t tfoot .hm-tot td:first-child{white-space:nowrap}
+.hm-mxn{font-size:11px;font-weight:600;color:var(--mut)}
+.hm-pie text.hm-pt{letter-spacing:-.02em}
+.hm-rb .dd .ddb{padding:6px 7px 6px 9px;gap:4px;font-size:12px;letter-spacing:-.005em}
+.hm-rb .dd .ddb i{font-size:9px}
+.hm-rb .hm-fl,.hm-rb .hm-rg,.hm-rb .hm-cpw{gap:4px}
+.hm-rb .hm-vs{font-size:11px}
+.hm-rb .hm-tgs{gap:0}
+.hm-rb .hm-tg2{width:27px;height:28px}
+.hm-rb .hm-tg2 svg{width:15px;height:15px}
+
+/* ---------- Home: changed numbers roll to their new value; other changes fade in place (no movement) ---------- */
+@keyframes hmswap{from{opacity:.25}}
+.hm-chg{animation:hmfadein .45s ease-out both}
+@keyframes hmfadein{from{opacity:.2}}
+.hm-roll{font-variant-numeric:tabular-nums}
+
+/* ---------- Targets popup ---------- */
+.tp-box .tp-top{margin-bottom:10px}
+.tp-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+.tp-bar .tabs{margin:0}
+.tp-bar .mnav{margin:0}
+.tp-bar .mnav b{font-size:15px;min-width:140px}
+.tp-bar .mnav .btn{padding:5px 11px}
+.tp-box .card.tp-card{padding:18px 20px}
+.tp-box .card h2 .mu{font-weight:500}
+.tp-box table th{background:var(--soft);color:var(--ink);font-size:12px;font-weight:700;border-bottom:1px solid var(--line)}
+.tp-box .mx th small{opacity:1;color:var(--mut)}
+.tp-box .mx td{border-bottom:1px solid var(--line)}
+.tp-box .mx tbody tr:last-child td{border-bottom:0}
+.tg-sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
+.tg-sum span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--mut);background:var(--soft);border-radius:999px;padding:5px 11px}
+.tg-sum span::before{content:"";width:8px;height:8px;border-radius:50%;background:#1e9e4a}
+.tg-sum span.w::before{background:#f0a020}.tg-sum span.b::before{background:var(--red)}.tg-sum span.m::before{background:var(--line)}
+.tg-sum b{color:var(--ink)}
+.tg-sum small{margin-left:auto;font-size:12px;color:var(--mut)}
+.tg-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tg-c{position:relative;display:flex;flex-direction:column;gap:8px;padding:14px 16px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.tg-c::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line)}
+.tg-c.ok::before{background:#1e9e4a}.tg-c.warn::before{background:#f0a020}.tg-c.bad::before{background:var(--red)}
+.tg-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--mut)}
+.tg-s{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--mut);white-space:nowrap}
+.tg-s.ok{background:color-mix(in srgb,#1e9e4a 14%,var(--card));color:#1a8a41}
+.tg-s.warn{background:color-mix(in srgb,#f0a020 18%,var(--card));color:#b0700c}
+.tg-s.bad{background:color-mix(in srgb,var(--red) 13%,var(--card));color:var(--red)}
+.tg-v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tg-v>b{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.tg-t{display:inline-flex;align-items:baseline;gap:4px;font-size:12.5px;color:var(--mut)}
+.tg-t .te{font-weight:600;color:var(--ink)}
+.tg-c.none .tg-t .tt{color:var(--accent)}
+.tg-bar{position:relative;height:6px;border-radius:6px;background:var(--soft)}
+.tg-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--line);transition:width .5s}
+.tg-bar i.ok{background:#1e9e4a}.tg-bar i.warn{background:#f0a020}.tg-bar i.bad{background:var(--red)}.tg-bar i.idle{background:var(--mut)}
+.tg-bar u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink);opacity:.55;border-radius:2px}
+.tg-f{font-size:12px;color:var(--mut);min-height:16px}
+.tg-f b{color:var(--ink)}
+/* Paid Ads table: fixed columns, so switching AppsFlyer on or off never moves them */
+.hm-t.hm-tads{table-layout:fixed;width:100%;min-width:980px}
+.hm-tads col.c-ch{width:17%}.hm-tads col.c-sp{width:10%}.hm-tads col.c-n{width:9.5%}.hm-tads col.c-c{width:9%}.hm-tads col.c-bud{width:auto}.hm-tads col.c-ey{width:44px}
+.hm-tads td,.hm-tads th{overflow:hidden;text-overflow:ellipsis}
+.hm-tads td.n{white-space:nowrap}
+.hm-tads .hm-chip{display:block;width:max-content;margin:2px 0 0 auto}

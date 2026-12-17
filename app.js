@@ -216,7 +216,9 @@ function fm(u, v) {
   if (u === "p0") return P(v);
   if (u === "p2") return "₱" + v.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
   if (u === "pc") return v.toFixed(2) + "%";
-  if (u === "x") return v.toFixed(2) + "x";
+  if (u === "x" || u === "x2") return v.toFixed(2) + "x";
+  if (u === "n1") return v.toLocaleString("en-US", {maximumFractionDigits:1});
+  if (u === "h") return v.toFixed(1) + " h";
   return N(v);
 }
 function tk(u, v) { var s = v >= 1e6 ? +(v / 1e6).toFixed(1) + "M" : v >= 1e3 ? +(v / 1e3).toFixed(1) + "K" : +v.toFixed(2); return u === "p0" || u === "p2" ? "₱" + s : u === "pc" ? s + "%" : s; }
@@ -547,7 +549,8 @@ function budgetOf(c) { var b = chT(c).budget; return has(b) && +b > 0 ? +b : 0; 
 function home() { return "<div id='hm' class='hm'></div>"; }
 function homeCtx() {
   return { rows: function () { return rows; }, afrows: function () { return AFROWS; }, sy: function (k) { return SY[k]; }, chT: function (c) { return chT(c); }, greet: greet, syncAll: syncAll,
-    targets: function () { TPOP = true; tpDraw(); }, importAds: impPick, acPost: acPost };
+    targets: function () { TPOP = true; tpDraw(); }, importAds: impPick, acPost: acPost,
+    loaded: function () { if (TPOP && $("#tpop") && (TPT === "acq" || TPT === "dem")) tpDraw(); } };
 }
 
 /* ---------- Targets ---------- */
@@ -569,11 +572,16 @@ function krState(rule, v, t, mi) {
 }
 function naFor(c, k) { var l = NAK[c]; return !!l && l.indexOf(k) > -1; }
 function teHtml(scope, k, u, txt) { return "<span class='te'><span class='tt'>" + txt + "</span><button type='button' class='tpen' data-te='" + scope + "|" + k + "|" + u + "' aria-label='Edit target' title='Edit target'>" + PEN + "</button></span>"; }
-function tget(sc, k) { var t = tgMonth(TYM).t; return sc === "main" ? (t.main || {})[k] : sc === "fut" ? (t.fut || {})[k] : ((t.ch || {})[sc] || {})[k]; }
+function tget(sc, k) {
+  var t = tgMonth(TYM).t;
+  if (sc === "acq" || sc === "dem") { var v = (t[sc] || {})[k]; if (v == null && sc === "acq" && k === "d7" && window.XDK) { var x = XDK.tget("ret|pd7"); v = x == null || x === "" || isNaN(+x) ? undefined : +x; } return v; }
+  return sc === "main" ? (t.main || {})[k] : sc === "fut" ? (t.fut || {})[k] : ((t.ch || {})[sc] || {})[k];
+}
 function tset(sc, k, v) { /* editing a carried-over month saves a copy for this month first */
   var t = tgMonth(TYM, true).t; t.main = t.main || {}; t.fut = t.fut || {}; t.ch = t.ch || {};
   if (sc === "main") { if (v == null) delete t.main[k]; else t.main[k] = v; }
   else if (sc === "fut") { if (v == null) delete t.fut[k]; else t.fut[k] = v; }
+  else if (sc === "acq" || sc === "dem") { t[sc] = t[sc] || {}; if (v == null) delete t[sc][k]; else t[sc][k] = v; if (sc === "acq" && k === "d7" && TYM === YM && window.XDK && XDK.tset) XDK.tset("ret|pd7", v == null ? "" : v); /* Home and Passenger Acquisition read this one */ }
   else { t.ch[sc] = t.ch[sc] || {}; if (v == null) delete t.ch[sc][k]; else t.ch[sc][k] = v; }
   sv();
 }
@@ -582,7 +590,7 @@ function editT(btn) {
   var p = btn.dataset.te.split("|"), sc = p[0], k = p[1], u = p[2], box = btn.closest(".te"), cur = tget(sc, k);
   if (!box || box.classList.contains("ed")) return;
   box.classList.add("ed"); if (box.closest("td")) box.closest("td").classList.add("editing");
-  box.innerHTML = "<span class='tin'>" + (u === "p0" || u === "p2" ? "<i>₱</i>" : "") + "<input type='number' step='any' min='0' inputmode='decimal' value='" + (has(cur) ? cur : "") + "' placeholder='No target' aria-label='Target'>" + (u === "pc" ? "<i>%</i>" : u === "x" ? "<i>x</i>" : "") + "</span>";
+  box.innerHTML = "<span class='tin'>" + (u === "p0" || u === "p2" ? "<i>₱</i>" : "") + "<input type='number' step='any' min='0' inputmode='decimal' value='" + (has(cur) ? cur : "") + "' placeholder='No target' aria-label='Target'>" + (u === "pc" ? "<i>%</i>" : u === "x" || u === "x2" ? "<i>x</i>" : u === "h" ? "<i>h</i>" : "") + "</span>";
   var i = box.querySelector("input"), done = 0; i.focus(); i.select();
   function end(save) {
     if (done) return; done = 1;
@@ -658,14 +666,75 @@ function targets() {
   var G = has(M.vol) && +M.vol > 0 ? +M.vol : 0, got = a[k] || 0, pct = G ? Math.min(100, got / G * 100) : 0, left = Math.max(0, G - got), dleft = Math.max(1, mi.dim - mi.day + 1);
   var cost = div(a.spend, got), cT = has(M.cost) && +M.cost > 0 ? +M.cost : null, proj = hv ? paceIn(got, mi) : null;
   var period = isCur ? "month to date" : TYM < YM ? "full month" : "not started yet";
-  var h = "<div class='top'><div><h1>Targets</h1><p class='sub'>" + (isCur ? "Day " + DAY + " of " + DIM + ", month to date." : TYM < YM ? "Past month, full-month results." : "Upcoming month. Set targets ahead of time.") + "</p></div>" + tools() + "</div>";
-  h += "<div class='mnav'><button type='button' class='btn' data-tm='-1' aria-label='Previous month'>‹</button><b>" + ymName(TYM) + "</b><button type='button' class='btn' data-tm='1' aria-label='Next month'>›</button>" + (isCur ? "" : "<button type='button' class='btn' data-tm='0'>This month</button>") + "</div>";
+  var h = "<div class='top tp-top'><div><h1>Targets</h1><p class='sub'>" + (isCur ? "Day " + DAY + " of " + DIM + ", month to date." : TYM < YM ? "Past month, full-month results." : "Upcoming month. Set targets ahead of time.") + "</p></div>" + tools() + "</div>";
+  h += "<div class='tp-bar'><div class='tabs tp-tabs' role='tablist'>" + TPTABS.map(function (x) { return "<button type='button' role='tab' data-tpt='" + x[0] + "' aria-selected='" + (TPT === x[0]) + "' class='" + (TPT === x[0] ? "on" : "") + "'>" + x[1] + "</button>"; }).join("") + "</div>" +
+    "<div class='mnav tp-mnav'><button type='button' class='btn' data-tm='-1' aria-label='Previous month'>‹</button><b>" + ymName(TYM) + "</b><button type='button' class='btn' data-tm='1' aria-label='Next month'>›</button>" + (isCur ? "" : "<button type='button' class='btn' data-tm='0'>This month</button>") + "</div></div>";
   if (tm.from !== TYM) h += "<p class='mnote'>" + (tm.from ? "No targets saved for " + ymName(TYM) + " yet, so " + ymName(tm.from) + "'s are shown. Editing any target saves a copy for " + ymName(TYM) + "." : "No targets set for " + ymName(TYM) + ".") + "</p>";
+  if (TPT === "acq" || TPT === "dem") return h + tgArea(TPT, period);
+  if (TPT === "fut") {
+  h += "<div class='card tp-card'><h2>Future KPIs<span class='mu'>waiting on data access</span></h2><div class='wrap' id='t-fut'>" + futHtml() + "</div><p class='note'>● access ready, ○ waiting on access. Change access in Settings. The content target is set in the Content Calendar with its gear icon.</p></div>";
+    return h;
+  }
   h += "<div class='card hero lite'><button type='button' class='hgear' data-hcfg='1' aria-label='Main target settings' data-tip='Main target: conversion, monthly goal and cost goal'>" + GEARSVG + "</button><div><small>" + cv[1] + ", all channels, " + period + "</small><div class='big'>" + N(got) + " <small style='font-size:18px;font-weight:600'>/ " + (G ? N(G) : "—") + "</small></div><div class='track'><div class='fill' style='width:" + pct + "%'></div></div><small>" + (!G ? "Set a monthly goal with the gear icon" : pct.toFixed(1) + "% of goal" + (isCur ? " · " + N(left) + " to go · needs " + N(left / dleft) + " a day from today" : TYM < YM ? (got >= G ? " · goal reached" : " · missed by " + N(left)) : "")) + "</small></div>";
   h += "<div class='side'><small><span class='tip' data-tip='" + cv[3] + "'>" + cv[2] + "</span> goal " + (cT != null ? "≤ " + fm("p2", cT) : "not set") + "</small><div class='big'>" + (cost ? fm("p2", cost) : "—") + "</div><small>" + (cost ? (cT == null ? "No target set" : cost <= cT ? "On target" : "Over target by " + fm("p2", cost - cT)) : "Add spend and " + lc + " to see it") + (isCur ? "<br>Month-end pace: " + (proj != null && hv ? N(proj) + " " + lc : "—") : "") + (cT && G ? "<br>Full goal budget: about ₱" + short(Math.round(G * cT)) + " (" + short(G) + " × ₱" + cT + ")" : "") + "</small></div></div>";
-  h += "<div class='card'><h2>Targets by channel<span class='mu'>" + period + " · hover a cell and press the pencil to set its target</span></h2><div class='wrap' id='t-mx'>" + mxHtml() + "</div><p class='note'>Green is on target, red is against it. Costs are on target at or under, rates at or over. Installs, Registrations and Activations are judged on their month-end pace, and Budget turns red once spend goes past it. Each channel's page uses the current month's targets.</p></div>";
-  h += "<div class='card'><h2>Future KPIs<span class='mu'>waiting on data access</span></h2><div class='wrap' id='t-fut'>" + futHtml() + "</div><p class='note'>● access ready, ○ waiting on access. Change access in Settings. The content target is set in the Content Calendar with its gear icon.</p></div>";
+  h += "<div class='card tp-card'><h2>By channel<span class='mu'>" + period + " · hover a cell and press the pencil to set its target</span></h2><div class='wrap' id='t-mx'>" + mxHtml() + "</div><p class='note'>Green is on target, red is against it. Costs are on target at or under, rates at or over. Installs, Registrations and Activations are judged on their month-end pace, and Budget turns red once spend goes past it. Each channel's page uses the current month's targets.</p></div>";
   return h;
+}
+
+/* ---------- Targets: Passenger Acquisition and Demand Fulfilment (monthly, saved with the month's other targets) ----------
+   [key, name, unit, kind ("vol": a monthly total judged on its month-end forecast, "hi": at or over, "lo": at or under), what it is] */
+var TPTABS = [["ads", "Paid Ads"], ["acq", "Passenger Acquisition"], ["dem", "Demand Fulfilment"], ["fut", "Future KPIs"]];
+var TPT = (function () { try { var v = localStorage.getItem("xpm_tp_tab"); return TPTABS.some(function (x) { return x[0] === v; }) ? v : "ads"; } catch (e) { return "ads"; } })();
+var TG = {
+  acq: [["installs", "Installs", "n", "vol", "Every install, paid and organic: AppsFlyer, or Databricks on days AppsFlyer doesn't have yet."],
+    ["regs", "Registrations", "n", "vol", "Completed sign-ups (Databricks)."],
+    ["acts", "Activations", "n", "vol", "First booking request, ever (Databricks)."],
+    ["rides", "First Rides", "n", "vol", "First completed trip, ever (Databricks)."],
+    ["regr", "Registration Rate", "pc", "hi", "Registrations ÷ Installs."],
+    ["actr", "Activation Rate", "pc", "hi", "Activations ÷ Registrations."],
+    ["conv", "Install to Activation", "pc", "hi", "Activations ÷ Installs."],
+    ["d7", "D7 Retention", "pc", "hi", "Share of each day's sign-ups still active 7 days later (Databricks). Also used by Home and Passenger Acquisition."],
+    ["cac", "Blended CAC", "p2", "lo", "Ad spend across every channel ÷ First Rides, organic included."]],
+  dem: [["req", "Ride Requests", "n", "vol", "Every ride request (Databricks), all areas."],
+    ["uq", "Unique Passengers", "n", "vol", "Distinct passengers who requested, counted per day and added up."],
+    ["comp", "Rides Completed", "n", "vol", "Every completed ride (Databricks), all areas."],
+    ["ful", "Fulfilment Rate", "pc", "hi", "Rides Completed ÷ Ride Requests."],
+    ["bf", "Booking Frequency", "x2", "hi", "Ride Requests ÷ Unique Passengers."],
+    ["don", "Drivers Online", "n1", "hi", "Car and moto taxi drivers online, average per day (Supply tab, Metro Manila)."],
+    ["hcar", "Mean Hours Online (Car)", "h", "hi", "The day's median hours online per car driver, averaged over the month (Metro Manila)."],
+    ["hmoto", "Mean Hours Online (Moto)", "h", "hi", "The day's median hours online per moto taxi driver, averaged over the month (Metro Manila)."]]
+};
+function tgArea(sc, period) {
+  var M = window.XHOME && XHOME.month ? XHOME.month(TYM) : null, isCur = TYM === YM, fut = TYM > YM, d = M ? M[sc] : {};
+  var n = { ok: 0, warn: 0, bad: 0, none: 0, set: 0 };
+  var cards = TG[sc].map(function (r) {
+    var k = r[0], u = r[2], kind = r[3], t = tget(sc, k), ht = has(t) && +t > 0, x = d[k], vol = kind === "vol", v = vol ? (x ? x.v : null) : x;
+    var st = "none", lab = "No target", foot = "", bar = "";
+    if (ht) {
+      n.set++; t = +t;
+      if (fut) { st = "idle"; lab = "Not started"; }
+      else if (v == null) { st = "idle"; lab = "No data yet"; }
+      else if (vol) {
+        var pr = isCur ? (x.proj != null ? x.proj : v) : v, q = pr / t;
+        st = q >= 1 ? "ok" : q >= .9 ? "warn" : "bad"; lab = isCur ? (q >= 1 ? "On pace" : q >= .9 ? "Slightly behind" : "Behind") : (q >= 1 ? "Hit" : "Missed");
+        var need = isCur && M.rest ? Math.max(0, t - v) / M.rest : 0;
+        foot = isCur ? "Month-end forecast <b>" + fm(u, pr) + "</b> (" + Math.round(q * 100) + "%)" + (need && q < 1 ? " · needs " + fm(u, need) + " a day" : "") : Math.round(v / t * 100) + "% of the target";
+      } else {
+        var good = kind === "lo" ? v <= t : v >= t, gap = v - t;
+        st = good ? "ok" : (kind === "lo" ? v <= t * 1.1 : v >= t * .9) ? "warn" : "bad"; lab = good ? "On target" : kind === "lo" ? "Above target" : "Below target";
+        foot = (u === "pc" ? (gap >= 0 ? "+" : "−") + Math.abs(gap).toFixed(2) + " pts" : (gap >= 0 ? "+" : "−") + fm(u, Math.abs(gap))) + " against the target";
+      }
+      if (st === "ok" || st === "warn" || st === "bad") n[st]++;
+    } else { n.none++; if (vol && isCur && x && x.proj != null) foot = "Month-end forecast <b>" + fm(u, x.proj) + "</b>"; }
+    if (vol) { var pc = ht && v != null ? Math.min(100, v / t * 100) : 0; bar = "<div class='tg-bar'><i class='" + st + "' style='width:" + pc + "%'></i>" + (isCur && ht ? "<u style='left:" + (M ? M.days / M.dim * 100 : 0) + "%' title='Where an even pace would be today'></u>" : "") + "</div>"; }
+    var tt = ht ? (vol ? fm(u, t) : (kind === "lo" ? "≤ " : "≥ ") + fm(u, t)) : "Set target";
+    return "<div class='tg-c " + st + "'><div class='tg-h'><span class='tip' data-tip='" + esc(r[4]) + "'>" + r[1] + "</span><span class='tg-s " + st + "'>" + lab + "</span></div>" +
+      "<div class='tg-v'><b>" + (fut ? "—" : fm(u, v)) + "</b><span class='tg-t'>" + (vol ? "of " : "target ") + teHtml(sc, k, u, tt) + "</span></div>" + bar + "<div class='tg-f'>" + (foot || (fut ? "Set it ahead of time." : "&nbsp;")) + "</div></div>";
+  }).join("");
+  var sum = !M ? "<p class='mnote'>Loading this month's numbers…</p>" : "<div class='tg-sum'><span><b>" + n.ok + "</b> on track</span><span class='w'><b>" + n.warn + "</b> close</span><span class='b'><b>" + n.bad + "</b> off track</span><span class='m'><b>" + n.none + "</b> without a target</span>" +
+    "<small>" + (fut ? "Upcoming month" : M.days + " of " + M.dim + " days have data") + " · " + period + "</small></div>";
+  return "<div class='card tp-card'><h2>" + (sc === "acq" ? "Passenger Acquisition" : "Demand Fulfilment") + "<span class='mu'>" + (sc === "acq" ? "all users, all channels" : "all areas") + " · hover a target and press the pencil to change it</span></h2>" + sum + "<div class='tg-g'>" + cards + "</div>" +
+    "<p class='note'>Totals are judged on their month-end forecast (same weekday average for the days left); rates and averages on the month so far. Green is on track, amber within 10%, red further off.</p></div>";
 }
 
 /* Ad channel page */
@@ -1080,6 +1149,7 @@ function tpDraw() {
     o.addEventListener("click", function (e) {
       if (e.target === o || e.target.closest(".tp-x")) { tpClose(); return; }
       var m = e.target.closest("[data-tm]"); if (m) { var n = +m.dataset.tm; TYM = n ? ymShift(TYM, n) : YM; tpDraw(); return; }
+      var tb = e.target.closest("[data-tpt]"); if (tb) { TPT = tb.dataset.tpt; try { localStorage.setItem("xpm_tp_tab", TPT); } catch (x) {} tpDraw(); return; }
       if (e.target.closest("[data-hcfg]")) { mainForm(); return; }
       var b = e.target.closest("button.tpen"); if (b) { e.preventDefault(); editT(b); }
     });

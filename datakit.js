@@ -47,7 +47,7 @@
   /* ---------- dropdowns, segmented buttons, period picker ---------- */
   function dd(id, opts, val, cls) {
     var c = opts.filter(function (o) { return o[0] === val; })[0] || opts[0];
-    return "<div class='dd dkd" + (cls ? " " + cls : "") + "' id='" + id + "' data-val='" + esc(c[0]) + "'><button type='button' class='ddb'" + (c[3] ? " title='" + esc(c[1]) + "'" : "") + "><span>" + esc(c[3] || c[1]) + "</span><i>▾</i></button><div class='ddl'>" +
+    return "<div class='dd dkd" + (cls ? " " + cls : "") + "' id='" + id + "' data-val='" + esc(c[0]) + "'><button type='button' class='ddb' title='" + esc(c[1]) + "'><span>" + esc(c[3] || c[1]) + "</span><i>▾</i></button><div class='ddl'>" +
       opts.map(function (o) { return "<button type='button' class='ddo" + (o[0] === c[0] ? " on" : "") + "' data-v='" + esc(o[0]) + "'>" + esc(o[1]) + (o[2] ? " <small>" + esc(o[2]) + "</small>" : "") + "</button>"; }).join("") + "</div></div>";
   }
   function seg(id, opts, val) {
@@ -315,5 +315,5 @@
   }
   var PDFICO = "<svg viewBox='0 0 24 24' width='16' height='16' aria-hidden='true' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5M12 11v6M9 14l3 3 3-3'/></svg>";
   function pdfBtn(id) { return "<button class='btn dk-pdf' id='" + id + "' type='button' title='Save this whole view as a PDF'>" + PDFICO + "<span>PDF</span></button>"; }
-  window.XDK = { tget: function (k) { return db().t[k]; }, multi: multi, toggle: toggle, exportable: exportable, pagePdf: pagePdf, pdfBtn: pdfBtn, RANGES: RANGES, range: range, rlab: rlab, rangeBar: rangeBar, rangeWire: rangeWire, money: money, kpi: kpi, kpis: kpis, line: line, span: span, esc: esc, N: N, fv: fv, has: has, addD: addD, pkey: pkey, pdays: pdays, prev: prev, plabel: plabel, dlab: dlab, VW: VW, dd: dd, seg: seg, picker: picker, onPick: onPick, table: table, db: db };
+  window.XDK = { tget: function (k) { return db().t[k]; }, tset: function (k, v) { dbSet("t", k, v); }, multi: multi, toggle: toggle, exportable: exportable, pagePdf: pagePdf, pdfBtn: pdfBtn, RANGES: RANGES, range: range, rlab: rlab, rangeBar: rangeBar, rangeWire: rangeWire, money: money, kpi: kpi, kpis: kpis, line: line, span: span, esc: esc, N: N, fv: fv, has: has, addD: addD, pkey: pkey, pdays: pdays, prev: prev, plabel: plabel, dlab: dlab, VW: VW, dd: dd, seg: seg, picker: picker, onPick: onPick, table: table, db: db };
 })();

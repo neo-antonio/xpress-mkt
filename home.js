@@ -2,7 +2,7 @@
    Sections (each redraws on its own; its title and icon link to its page):
      Calendar & Deliverables  posts scheduled today, missed posts this month, active asset requests
      Passenger Acquisition    Overview / Total / Paid / Organic; conversion rates (line chart), scorecards; Paid lists the media sources
-     Demand Fulfilment        requests, passengers, rides, fulfilment, frequency, drivers; a New customers switch
+     Request Fulfilment        requests, passengers, rides, fulfilment, frequency, drivers; a New customers switch
      Paid Ads Optimization    spend / installs / registrations / activations by ad channel (pie), the daily line, each channel's table
      Data Freshness           each data tab: latest day and status (thresholds set by the admin), import, report link, pause
    Each data section has its own dates and comparison (previous period or custom dates), and icon switches:
@@ -116,10 +116,12 @@
     var af = AF[d] ? parts(d) : null, db = DB[d], o = {};
     function sum(k, t) { var v = 0; af.forEach(function (p) { if (!t || p.t === t) v += p[k] || 0; }); return v; }
     var ch = null; if (!af && db) ["google_af", "meta_af"].forEach(function (c) { var x = chanDay(c, d); if (x) { ch = ch || { i: 0, s: 0, b: 0, r: 0 }; ["i", "s", "b", "r"].forEach(function (k) { ch[k] += x[k]; }); } });
-    o.fb = !af && !!db;
-    if (af) o.i = { t: sum("i"), p: sum("i", "paid"), o: sum("i", "organic") };
-    else if (db && db.i != null) o.i = { t: db.i, p: ch ? ch.i : null, o: ch ? Math.max(0, db.i - ch.i) : null };
-    else o.i = { t: null, p: null, o: null };
+    /* installs: the report (Databricks) first, AppsFlyer on days the report doesn't have yet */
+    var dbi = db && db.i != null ? db.i : null, afi = af ? sum("i") : null, pi = af ? sum("i", "paid") : ch ? ch.i : null;
+    o.fb = dbi == null && afi != null;
+    o.i = dbi != null ? { t: dbi, p: pi, o: pi != null ? Math.max(0, dbi - pi) : null } : af ? { t: afi, p: pi, o: sum("i", "organic") } : { t: null, p: pi, o: null };
+    /* AppsFlyer's own counts, for the cards switched to AppsFlyer */
+    o.A = {}; ["i", "s", "b", "r"].forEach(function (k) { o.A[k] = af ? { t: sum(k), p: sum(k, "paid"), o: sum(k, "organic") } : { t: null, p: ch ? ch[k] : null, o: null }; });
     o.prev = af ? { t: sum("prev"), p: sum("prev", "paid"), o: sum("prev", "organic") } : { t: null, p: null, o: null };
     o.rev = af ? { t: sum("rev"), p: sum("rev", "paid"), o: sum("rev", "organic") } : { t: null, p: null, o: null };
     [["s", "s"], ["b", "bx"], ["r", "rx"]].forEach(function (m) {
@@ -323,7 +325,7 @@
     var w = (c.warn || []).filter(Boolean);
     var wi = w.length ? "<span class='hm-wi' tabindex='0' role='button' aria-label='About this number'>" + ico(I.warn, 15) + "<span class='hm-wt' role='tooltip'>" + w.map(esc).join("<br>") + "</span></span>" : "";
     var fi = c.fc && c.fc.n ? "<span class='hm-wi hm-fi' tabindex='0' role='button' aria-label='Includes a forecast'>" + ico(I.trend, 15) + "<span class='hm-wt' role='tooltip'>Includes a forecast for " + c.fc.n + " " + plural(c.fc.n, "day", "days") + " (" + esc(rlab(c.fc.days[0], c.fc.days[c.fc.days.length - 1])) + "): " + esc(FCM[c.fc.model]) + ".</span></span>" : "";
-    var h = "<div class='hm-kc" + (c.dim ? " dim" : "") + "' data-k='" + c.k.replace(/^dn|^dx/, "d") + "'><span class='hm-kl' title='" + esc(c.src) + "'>" + (c.ico || "") + esc(c.label) + "</span><div class='hm-kv'><b>" + fmtU(c.u, c.val) + "</b>" + fi + wi + "</div>";
+    var h = "<div class='hm-kc" + (c.dim ? " dim" : "") + "' data-k='" + c.k.replace(/^dn|^dx/, "d") + "'><span class='hm-kl' title='" + esc(c.src) + "'>" + (c.ico || "") + esc(c.label) + "</span>" + (c.btn || "") + "<div class='hm-kv'><b>" + fmtU(c.u, c.val) + "</b>" + fi + wi + "</div>";
     if (c.cmp) h += d != null ? "<div class='hm-kd " + (good ? "good" : "bad") + "'>" + (d >= 0 ? "▲ " : "▼ ") + (c.u === "pc" ? Math.abs(d).toFixed(2) + " pts" : Math.abs(d).toFixed(1) + "%") + " <span>vs " + esc(c.cmpLab || "previous") + " " + esc(c.avg ? fmtU(c.u === "n" ? "n1" : c.u, c.prev) : fmtU(c.u, c.prev)) + (c.noun ? " " + esc(c.noun) : "") + (c.avg ? " a day" : "") + "</span></div>" : "<div class='hm-kd'><span>No comparison</span></div>";
     h += (c.sub || []).filter(Boolean).map(function (s) { return "<div class='hm-ks'>" + s + "</div>"; }).join("");
     if (c.spark && SHOWSP) { SPK[c.k] = c.spark; h += "<div class='hm-sp' data-spk='" + c.k + "'></div>"; }
@@ -392,12 +394,12 @@
     PF.af = okv(PF.af, AFILT, "overview");
     var sec = "acq", R = range(sec), P = PAL(), f = PF.af, seg = f === "paid" ? "p" : f === "organic" ? "o" : "t", cmp = on(PF.cmpOn, sec, true);
     SHOWSP = on(PF.ch, sec, false);
-    function g(k, part) { return function (d) { return aqDay(d)[k][part || seg]; }; }
-    var fbn = R.days.filter(function (d) { return aqDay(d).fb; }).length;
+    function g(k, part) { return function (d) { return k === "i" || k === "s" || k === "b" || k === "r" ? aqv(d, k, part || seg) : aqDay(d)[k][part || seg]; }; }
+    var fbn = acqAf("i") ? 0 : R.days.filter(function (d) { return aqDay(d).fb; }).length;
     function notes(k, m) {
-      var w = [missLine(m, R, seg === "t" ? (k === "i" ? "Neither AppsFlyer nor the report has the other days" : k === "prev" ? "Revenue comes only from the AppsFlyer import" : "The Daily Performance Report has no row for the other days") : "The paid side needs AppsFlyer, or the Meta AF and Google AF tabs, for the day")];
-      if (fbn && (k === "i")) w.push(fbn + " " + plural(fbn, "day comes", "days come") + " from the report: no AppsFlyer import yet.");
-      if (f === "total") { var nt = R.days.filter(function (d) { return aqDay(d)[k].t != null; }).length, ns = R.days.filter(function (d) { return aqDay(d)[k].o != null; }).length; if (ns < nt) w.push("Paid and organic cover " + ns + " of " + nt + " days: no paid data for the rest."); }
+      var w = [missLine(m, R, seg === "t" ? (k === "prev" || acqAf(k) ? "AppsFlyer (the AF Acqui import) has no row for the other days" : k === "i" ? "Neither the report nor AppsFlyer has the other days" : "The Daily Performance Report has no row for the other days") : "The paid side needs AppsFlyer, or the Meta AF and Google AF tabs, for the day")];
+      if (fbn && (k === "i")) w.push(fbn + " " + plural(fbn, "day comes", "days come") + " from AppsFlyer: not in the report yet.");
+      if (f === "total") { var nt = R.days.filter(function (d) { return g(k, "t")(d) != null; }).length, ns = R.days.filter(function (d) { return g(k, "o")(d) != null; }).length; if (ns < nt) w.push("Paid and organic cover " + ns + " of " + nt + " days: no paid data for the rest."); }
       return w;
     }
     function lines(k, name) {
@@ -411,8 +413,10 @@
       return "<span class='hm-dot' style='--c:" + P.p + "'></span>Paid " + (p == null ? "—" : fm(p)) + " · <span class='hm-dot' style='--c:" + P.o + "'></span>Organic " + (o == null ? "—" : fm(o));
     }
     function mcard(k, label, src, noun) {
-      var m = msum(g(k), R.days, R), cp = cmpOf(g(k), R, m);
-      return card({ k: "a" + k, label: label, src: src, u: "n", noun: noun, val: m.v, cur: cp && cp.a, prev: cp && cp.b, avg: cp && cp.avg, cmp: cmp, cmpLab: R.cmpLab,
+      var m = msum(g(k), R.days, R), cp = cmpOf(g(k), R, m), af = acqAf(k);
+      src = af ? "AppsFlyer (AF Acqui)" : src;
+      var btn = "<button type='button' class='hm-afb hm-afk" + (af ? " on" : "") + "' data-acs='" + k + "' aria-pressed='" + af + "' title='" + (af ? "Showing AppsFlyer's " + noun + ". Click for Databricks" : "Showing Databricks. Click for AppsFlyer's " + noun) + (seg === "p" ? " (paid is always AppsFlyer)" : "") + "'>" + AFIMG + "</button>";
+      return card({ k: "a" + k, label: label, src: src, btn: btn, u: "n", noun: noun, val: m.v, cur: cp && cp.a, prev: cp && cp.b, avg: cp && cp.avg, cmp: cmp, cmpLab: R.cmpLab,
         fc: m.fn ? { n: m.fn, days: m.fdays, model: fcModel(R) } : null, warn: notes(k, m).concat(cmp ? [cmpNote(cp)] : []), sub: [split(k, N)], spark: { days: R.sdays, series: lines(k, label), fmt: N } });
     }
     /* D7: the sign-up days in the range that have passed day 7; when none have, the latest that has (said in the ⚠) */
@@ -433,7 +437,7 @@
     var rv = msum(g("prev"), R.days, R), prv = cmpOf(g("prev"), R, rv), act = H && H.af && H.af.hasRev ? msum(g("rev"), R.days).v : null;
     var d7l = mline(gR, R), d7s = d7l.vals;
     var cards = [
-      mcard("i", "Installs", "AppsFlyer (the report on days without an import)", "installs"),
+      mcard("i", "Installs", "Databricks (AppsFlyer on days the report doesn't have yet)" + (seg === "p" ? "; paid: AppsFlyer" : ""), "installs"),
       mcard("s", "Registrations", "Databricks" + (seg === "p" ? " (paid: AppsFlyer)" : ""), "registrations"),
       mcard("b", "Activation", "Databricks" + (seg === "p" ? " (paid: AppsFlyer)" : ""), "activations"),
       mcard("r", "First Ride", "Databricks" + (seg === "p" ? " (paid: AppsFlyer)" : ""), "first rides"),
@@ -452,10 +456,13 @@
   }
   /* conversion between the stages, by day (rates from the day's counts; forecast days dashed) */
   var CVSIG = "", CV = [["i", "s", "Install → Registration", "Install → Reg."], ["s", "b", "Registration → Activation", "Reg. → Activation"], ["b", "r", "Activation → First Ride", "Activation → Ride"]];
+  /* each acquisition card reads Databricks unless its AppsFlyer button is on */
+  function acqAf(k) { return !!(PF.acqSrc || {})[k]; }
+  function aqv(d, k, part) { var q = aqDay(d); return (acqAf(k) && q.A[k] ? q.A[k] : q[k])[part]; }
   function cvDraw() {
     var el = $("#hm-cvc"), lg = $("#hm-cvl"); if (!el) return;
     var R = range("acq"), f = PF.af, seg = f === "paid" ? "p" : f === "organic" ? "o" : "t", P = PAL(), cols = [P.p, P.o, P.c3];
-    function g(k) { return function (d) { return aqDay(d)[k][seg]; }; }
+    function g(k) { return function (d) { return aqv(d, k, seg); }; }
     var series = [], sums = [], cmpOn = !!PF.cvCmp, off = R.pdays.length ? dnum(R.days[0] || R.a) - dnum(R.pdays[0]) : 0;
     CV.forEach(function (c, i) {
       var a = mline(g(c[0]), R), b = mline(g(c[1]), R), vals = [], fv = [], nt = [];
@@ -486,7 +493,7 @@
       "<p class='hm-ft'>AppsFlyer media sources marked Paid (gear icon on Passenger Acquisition). Days without an import use the Meta AF and Google AF tabs.</p></div>";
   }
 
-  /* ---------- Demand Fulfilment (orders by area; drivers: Metro Manila) ---------- */
+  /* ---------- Request Fulfilment (orders by area; drivers: Metro Manila) ---------- */
   var DAREAS = [["all", "All areas"], ["metro", "Metro Manila"], ["bataan", "Bataan"], ["pampanga", "Pampanga"], ["other", "Other areas"]], PAXCOL = { all: 1, metro: 2, bataan: 3, pampanga: 4, other: 5 };
   function dmDay(d, area) {
     var rows = ORD[d]; if (!rows) return null;
@@ -561,7 +568,7 @@
     ]);
     var rowA = "", rowB = "<div class='hm-fl'>" + dateCtl(sec, R) + XDK.dd("hm-da", DAREAS, A, "hm-ad") + "</div>" + togs(sec, tog(sec, "nc", nc, I.users, "New customers only"));
     var chon = SHOWSP; SHOWSP = true;
-    return section("hm-dem", navIco("fulfil"), "Demand Fulfilment", rowA, rowB, "<div class='hm-kg hm-k4'>" + cards.join("") + "</div>", "request-fulfilment.html", chon ? "hm-chon" : "");
+    return section("hm-dem", navIco("fulfil"), "Request Fulfilment", rowA, rowB, "<div class='hm-kg hm-k4'>" + cards.join("") + "</div>", "request-fulfilment.html", chon ? "hm-chon" : "");
   }
 
   /* ---------- Paid Ads Optimization ----------
@@ -637,7 +644,7 @@
       shown.forEach(function (o) { var T = CTX.chT(o.c) || {}; P.spend += o.spend; P.installs += o.installs; P.regs += o.regs; P.acts += o.acts; P.month += o.month; if (+T.budget > 0) P.bud += +T.budget; });
       /* installs: Databricks (the Daily Performance Report), or AppsFlyer's total once the AppsFlyer switch is on; registrations and activations: Databricks */
       var mAf = afState() !== "off", M = { i: 0, s: 0, b: 0, n: 0 };
-      if (A === "all") R.days.forEach(function (x) { var q = aqDay(x), di = mAf ? q.i.t : DB[x] && DB[x].i != null ? DB[x].i : null; if (di != null) { M.i += di; M.n++; } if (q.s.t != null) M.s += q.s.t; if (q.b.t != null) M.b += q.b.t; });
+      if (A === "all") R.days.forEach(function (x) { var q = aqDay(x), di = mAf ? q.A.i.t : DB[x] && DB[x].i != null ? DB[x].i : null; if (di != null) { M.i += di; M.n++; } if (q.s.t != null) M.s += q.s.t; if (q.b.t != null) M.b += q.b.t; });
       var mSrc = "Installs: " + (mAf ? "AppsFlyer (all media sources)" : "Databricks") + ". Registrations and activations: Databricks. Spend: every channel shown.";
       var mOk = A === "all" && M.n > 0, mTip = A === "all" ? (M.n < R.days.length ? mSrc + " Installs cover " + M.n + " of " + R.days.length + " days." : mSrc) : "Mixed totals are for all areas only.";
       var ppc = P.bud ? P.month / P.bud * 100 : 0, pst = !P.bud ? "nb" : P.month > P.bud ? "over" : P.month > P.bud * pace * 1.1 ? "ahead" : "";
@@ -840,6 +847,7 @@
     all("[data-lk]", function (b) { b.onclick = function () { closeMenus(); changeLink(b.getAttribute("data-lk")); }; });
     all("[data-mn]", function (b) { b.onclick = function (e) { e.stopPropagation(); var l = b.nextElementSibling, o = l.hidden; closeMenus(); l.hidden = !o; b.setAttribute("aria-expanded", o); if (o) { var f = l.querySelector("button"); if (f) f.focus(); } }; });
     all(".hm-wi", function (w) { w.onclick = function (e) { e.stopPropagation(); var o = w.classList.contains("open"); document.querySelectorAll(".hm-wi.open").forEach(function (x) { x.classList.remove("open"); }); if (!o) w.classList.add("open"); }; });
+    all("[data-acs]", function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.getAttribute("data-acs"); PF.acqSrc = PF.acqSrc || {}; PF.acqSrc[k] = PF.acqSrc[k] ? 0 : 1; savePF(); drawSec("acq", "diff"); }; });
     all("[data-afc]", function (b) { b.onclick = function () { var c = b.getAttribute("data-afc"); PF.adsAf = PF.adsAf || {}; PF.adsAf[c] = PF.adsAf[c] ? 0 : 1; savePF(); drawSec("ads", "diff"); }; });
     var afs = $("#hm-afs", root); if (afs) afs.onclick = function () { var all2 = afState() === "on"; PF.adsAf = {}; AFCH.forEach(function (c) { PF.adsAf[c] = all2 ? 0 : 1; }); savePF(); drawSec("ads", "diff"); };
     all("[data-eye]", function (b) { b.onclick = function () { var c = b.getAttribute("data-eye"); PF.adsHide = PF.adsHide || {}; PF.adsHide[c] = PF.adsHide[c] ? 0 : 1; savePF(); drawSec("ads", "diff"); var nb = $("#hm-ads [data-eye='" + c + "']"); if (nb) nb.focus(); }; });

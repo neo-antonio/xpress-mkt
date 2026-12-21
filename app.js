@@ -681,12 +681,12 @@ function targets() {
   return h;
 }
 
-/* ---------- Targets: Passenger Acquisition and Demand Fulfilment (monthly, saved with the month's other targets) ----------
+/* ---------- Targets: Passenger Acquisition and Request Fulfilment (monthly, saved with the month's other targets) ----------
    [key, name, unit, kind ("vol": a monthly total judged on its month-end forecast, "hi": at or over, "lo": at or under), what it is] */
-var TPTABS = [["ads", "Paid Ads"], ["acq", "Passenger Acquisition"], ["dem", "Demand Fulfilment"], ["fut", "Future KPIs"]];
+var TPTABS = [["ads", "Paid Ads"], ["acq", "Passenger Acquisition"], ["dem", "Request Fulfilment"], ["fut", "Future KPIs"]];
 var TPT = (function () { try { var v = localStorage.getItem("xpm_tp_tab"); return TPTABS.some(function (x) { return x[0] === v; }) ? v : "ads"; } catch (e) { return "ads"; } })();
 var TG = {
-  acq: [["installs", "Installs", "n", "vol", "Every install, paid and organic: AppsFlyer, or Databricks on days AppsFlyer doesn't have yet."],
+  acq: [["installs", "Installs", "n", "vol", "Every install, paid and organic: Databricks, or AppsFlyer on days the report doesn't have yet."],
     ["regs", "Registrations", "n", "vol", "Completed sign-ups (Databricks)."],
     ["acts", "Activations", "n", "vol", "First booking request, ever (Databricks)."],
     ["rides", "First Rides", "n", "vol", "First completed trip, ever (Databricks)."],
@@ -733,7 +733,7 @@ function tgArea(sc, period) {
   }).join("");
   var sum = !M ? "<p class='mnote'>Loading this month's numbers…</p>" : "<div class='tg-sum'><span><b>" + n.ok + "</b> on track</span><span class='w'><b>" + n.warn + "</b> close</span><span class='b'><b>" + n.bad + "</b> off track</span><span class='m'><b>" + n.none + "</b> without a target</span>" +
     "<small>" + (fut ? "Upcoming month" : M.days + " of " + M.dim + " days have data") + " · " + period + "</small></div>";
-  return "<div class='card tp-card'><h2>" + (sc === "acq" ? "Passenger Acquisition" : "Demand Fulfilment") + "<span class='mu'>" + (sc === "acq" ? "all users, all channels" : "all areas") + " · hover a target and press the pencil to change it</span></h2>" + sum + "<div class='tg-g'>" + cards + "</div>" +
+  return "<div class='card tp-card'><h2>" + (sc === "acq" ? "Passenger Acquisition" : "Request Fulfilment") + "<span class='mu'>" + (sc === "acq" ? "all users, all channels" : "all areas") + " · hover a target and press the pencil to change it</span></h2>" + sum + "<div class='tg-g'>" + cards + "</div>" +
     "<p class='note'>Totals are judged on their month-end forecast (same weekday average for the days left); rates and averages on the month so far. Green is on track, amber within 10%, red further off.</p></div>";
 }
 

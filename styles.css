@@ -1366,3 +1366,7 @@ body.tp-lock{overflow:hidden}
 .hm-tads td,.hm-tads th{overflow:hidden;text-overflow:ellipsis}
 .hm-tads td.n{white-space:nowrap}
 .hm-tads .hm-chip{display:block;width:max-content;margin:2px 0 0 auto}
+/* Passenger Acquisition cards: AppsFlyer switch per card (top right) */
+.hm-kc{position:relative}
+.hm-kc .hm-afk{position:absolute;top:10px;right:10px;margin:0;width:26px;height:26px}
+.hm-kc .hm-afk~.hm-kv,.hm-kc .hm-kl:has(+.hm-afk){padding-right:30px}

@@ -71,7 +71,7 @@
     if (H && H.af) H.af.rows.forEach(function (r) { (AF[r.day] || (AF[r.day] = [])).push(r); });
     AFDAYS = Object.keys(AF).sort();
     if (H && H.dpr) {
-      H.dpr.acq.forEach(function (r) { if (r[2] != null) DB[r[0]] = { i: r[1], s: r[2] || 0, bx: r[3] || 0, rx: r[5] || 0, d7: r[7] }; });
+      H.dpr.acq.forEach(function (r) { if (r[2] != null) DB[r[0]] = { i: r[1], s: r[2] || 0, bx: r[3] || 0, rx: r[5] || 0, d0: r[4], d1: r[6], d7: r[7] }; });
       H.dpr.orders.forEach(function (r) { (ORD[r[0]] || (ORD[r[0]] = [])).push(r); });
       (H.dpr.pax || []).forEach(function (r) { PX[r[0]] = r; });
       H.dpr.supply.forEach(function (r) { SUP[r.day] = r; });
@@ -128,7 +128,7 @@
       var t = db ? db[m[1]] : null, p = af ? sum(m[0], "paid") : ch ? ch[m[0]] : null;
       o[m[0]] = { t: t, p: p, o: t != null && p != null ? Math.max(0, t - p) : null };
     });
-    o.d7 = db && db.d7 != null ? { n: db.d7, d: db.s } : null;
+    ["d0", "d1", "d7"].forEach(function (k) { o[k] = db && db[k] != null ? { n: db[k], d: db.s } : null; });
     return (AQ[d] = o);
   }
 
@@ -419,21 +419,26 @@
       return card({ k: "a" + k, label: label, src: src, btn: btn, u: "n", noun: noun, val: m.v, cur: cp && cp.a, prev: cp && cp.b, avg: cp && cp.avg, cmp: cmp, cmpLab: R.cmpLab,
         fc: m.fn ? { n: m.fn, days: m.fdays, model: fcModel(R) } : null, warn: notes(k, m).concat(cmp ? [cmpNote(cp)] : []), sub: [split(k, N)], spark: { days: R.sdays, series: lines(k, label), fmt: N } });
     }
-    /* D7: the sign-up days in the range that have passed day 7; when none have, the latest that has (said in the ⚠) */
-    function d7Of(days) { var n = 0, s = 0, c = 0; days.forEach(function (d) { var x = aqDay(d).d7; if (x) { n += x.n; s += x.d; c++; } }); return s ? { v: n / s * 100, n: c } : null; }
-    var d7 = d7Of(R.days), lastD7 = DBDAYS.filter(function (d) { return DB[d].d7 != null; }).pop(), d7w = [];
+    /* Retention, day 0, 1 or 7 (the switch on the card): the sign-up days in the range that have reached that day; when none
+       have, the latest that has (said in the ⚠). Day 0 = sign-ups who requested a ride on their sign-up day (the report's
+       "first booking request, same day"); day 1 and 7 = the report's retained D1 and D7. */
+    var RK = okv(PF.ret, [["d0"], ["d1"], ["d7"]], "d7"), RN = { d0: "D0", d1: "D1", d7: "D7" }[RK], RD = { d0: "day 0", d1: "day 1", d7: "day 7" }[RK];
+    function d7Of(days) { var n = 0, s = 0, c = 0; days.forEach(function (d) { var x = aqDay(d)[RK]; if (x) { n += x.n; s += x.d; c++; } }); return s ? { v: n / s * 100, n: c } : null; }
+    var d7 = d7Of(R.days), lastD7 = DBDAYS.filter(function (d) { return DB[d][RK] != null; }).pop(), d7w = [];
     var d7fb = false;
-    if (!d7 && lastD7) { d7 = d7Of([lastD7]); d7fb = true; d7w.push("No sign-up day in these dates has reached day 7 yet; showing the latest complete day, " + XDK.dlab(lastD7, 1) + "."); }
-    else if (d7 && d7.n < R.days.length) d7w.push("Covers " + d7.n + " of " + R.days.length + " sign-up days: the newer ones haven't reached day 7.");
-    if (f !== "overview" && f !== "total") d7w.push("D7 has no paid or organic split: this is every user.");
-    var gR = function (d) { var x = aqDay(d).d7; return x && x.d ? x.n / x.d * 100 : null; }, gS = function (d) { return DB[d] ? DB[d].s : null; }, d7fc = null;
+    if (!d7 && lastD7) { d7 = d7Of([lastD7]); d7fb = true; d7w.push("No sign-up day in these dates has reached " + RD + " yet; showing the latest complete day, " + XDK.dlab(lastD7, 1) + "."); }
+    else if (d7 && d7.n < R.days.length) d7w.push("Covers " + d7.n + " of " + R.days.length + " sign-up days: the newer ones haven't reached " + RD + ".");
+    if (RK === "d0") d7w.push("Day 0: sign-ups who requested a ride on the day they signed up.");
+    if (f !== "overview" && f !== "total") d7w.push(RN + " has no paid or organic split: this is every user.");
+    var gR = function (d) { var x = aqDay(d)[RK]; return x && x.d ? x.n / x.d * 100 : null; }, gS = function (d) { return DB[d] ? DB[d].s : null; }, d7fc = null;
     if (R.fc) {
       var tg7 = R.days.filter(function (d) { return gR(d) == null; }).concat(R.fdays), fr = forecast(gR, tg7, fcModel(R)), fsg = forecast(gS, tg7.filter(function (d) { return gS(d) == null; }), fcModel(R));
-      var nn = 0, ss = 0, fd = []; R.days.forEach(function (d) { var x = aqDay(d).d7; if (x && x.d) { nn += x.n; ss += x.d; } });
+      var nn = 0, ss = 0, fd = []; R.days.forEach(function (d) { var x = aqDay(d)[RK]; if (x && x.d) { nn += x.n; ss += x.d; } });
       tg7.forEach(function (d) { var sg = gS(d) != null ? gS(d) : fsg[d]; if (fr[d] != null && sg) { nn += fr[d] / 100 * sg; ss += sg; fd.push(d); } });
       if (ss && fd.length) { d7 = { v: nn / ss * 100, n: R.days.length }; d7fb = false; d7w = d7w.filter(function (x) { return !/latest complete|newer ones/.test(x); }); d7fc = { n: fd.length, days: fd, model: fcModel(R) }; }
     }
-    var t7 = XDK.tget("ret|pd7"), tg = t7 == null || t7 === "" || isNaN(+t7) ? null : +t7, pd7 = d7Of(R.pdays);
+    var t7 = XDK.tget("ret|p" + RK), tg = t7 == null || t7 === "" || isNaN(+t7) ? null : +t7, pd7 = d7Of(R.pdays);
+    var rsw = "<span class='hm-rsw' role='group' aria-label='Retention day'>" + ["d0", "d1", "d7"].map(function (k) { return "<button type='button' data-ret='" + k + "' class='" + (k === RK ? "on" : "") + "' aria-pressed='" + (k === RK) + "' title='" + { d0: "Day 0: requested a ride on their sign-up day", d1: "Day 1 retention", d7: "Day 7 retention" }[k] + "'>" + k.toUpperCase() + "</button>"; }).join("") + "</span>";
     var rv = msum(g("prev"), R.days, R), prv = cmpOf(g("prev"), R, rv), act = H && H.af && H.af.hasRev ? msum(g("rev"), R.days).v : null;
     var d7l = mline(gR, R), d7s = d7l.vals;
     var cards = [
@@ -441,9 +446,9 @@
       mcard("s", "Registrations", "Databricks" + (seg === "p" ? " (paid: AppsFlyer)" : ""), "registrations"),
       mcard("b", "Activation", "Databricks" + (seg === "p" ? " (paid: AppsFlyer)" : ""), "activations"),
       mcard("r", "First Ride", "Databricks" + (seg === "p" ? " (paid: AppsFlyer)" : ""), "first rides"),
-      card({ k: "ad7", label: "D7 Retention", src: "Databricks", u: "pc", val: d7 ? d7.v : null, prev: d7fb ? null : pd7 ? pd7.v : null, cmp: cmp, cmpLab: R.cmpLab, warn: d7w, fc: d7fc,
+      card({ k: "ad7", label: RN + " Retention", src: "Databricks", btn: rsw, u: "pc", val: d7 ? d7.v : null, prev: d7fb ? null : pd7 ? pd7.v : null, cmp: cmp, cmpLab: R.cmpLab, warn: d7w, fc: d7fc,
         sub: [tg != null ? "<span class='hm-tg " + (d7 && d7.v >= tg ? "ok" : "no") + "'>Target " + (+tg.toFixed(2)) + "%</span>" : ""],
-        spark: { days: R.sdays, series: [{ name: "D7", color: P.d, vals: d7s, fc: d7l.fc }].concat(tg != null ? [{ name: "Target", color: P.d, dash: 1, vals: R.sdays.map(function () { return tg; }) }] : []), fmt: function (v) { return v.toFixed(2) + "%"; } } }),
+        spark: { days: R.sdays, series: [{ name: RN, color: P.d, vals: d7s, fc: d7l.fc }].concat(tg != null ? [{ name: "Target", color: P.d, dash: 1, vals: R.sdays.map(function () { return tg; }) }] : []), fmt: function (v) { return v.toFixed(2) + "%"; } } }),
       card({ k: "arev", label: "Revenue", src: "AppsFlyer", u: "peso", val: rv.v, cur: prv && prv.a, prev: prv && prv.b, avg: prv && prv.avg, cmp: cmp, cmpLab: R.cmpLab, noun: "potential revenue",
         fc: rv.fn ? { n: rv.fn, days: rv.fdays, model: fcModel(R) } : null, warn: notes("prev", rv).concat(cmp ? [cmpNote(prv)] : []),
         sub: ["Potential · Actual <b>" + (act == null ? "not in the import" : pesoK(act)) + "</b>", split("prev", pesoK)], spark: { days: R.sdays, series: lines("prev", "Potential"), fmt: pesoK } })
@@ -847,6 +852,7 @@
     all("[data-lk]", function (b) { b.onclick = function () { closeMenus(); changeLink(b.getAttribute("data-lk")); }; });
     all("[data-mn]", function (b) { b.onclick = function (e) { e.stopPropagation(); var l = b.nextElementSibling, o = l.hidden; closeMenus(); l.hidden = !o; b.setAttribute("aria-expanded", o); if (o) { var f = l.querySelector("button"); if (f) f.focus(); } }; });
     all(".hm-wi", function (w) { w.onclick = function (e) { e.stopPropagation(); var o = w.classList.contains("open"); document.querySelectorAll(".hm-wi.open").forEach(function (x) { x.classList.remove("open"); }); if (!o) w.classList.add("open"); }; });
+    all("[data-ret]", function (b) { b.onclick = function (e) { e.stopPropagation(); if (PF.ret === b.getAttribute("data-ret")) return; PF.ret = b.getAttribute("data-ret"); savePF(); drawSec("acq", "diff"); }; });
     all("[data-acs]", function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.getAttribute("data-acs"); PF.acqSrc = PF.acqSrc || {}; PF.acqSrc[k] = PF.acqSrc[k] ? 0 : 1; savePF(); drawSec("acq", "diff"); }; });
     all("[data-afc]", function (b) { b.onclick = function () { var c = b.getAttribute("data-afc"); PF.adsAf = PF.adsAf || {}; PF.adsAf[c] = PF.adsAf[c] ? 0 : 1; savePF(); drawSec("ads", "diff"); }; });
     var afs = $("#hm-afs", root); if (afs) afs.onclick = function () { var all2 = afState() === "on"; PF.adsAf = {}; AFCH.forEach(function (c) { PF.adsAf[c] = all2 ? 0 : 1; }); savePF(); drawSec("ads", "diff"); };

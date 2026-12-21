@@ -1370,3 +1370,9 @@ body.tp-lock{overflow:hidden}
 .hm-kc{position:relative}
 .hm-kc .hm-afk{position:absolute;top:10px;right:10px;margin:0;width:26px;height:26px}
 .hm-kc .hm-afk~.hm-kv,.hm-kc .hm-kl:has(+.hm-afk){padding-right:30px}
+/* Retention card: D0 / D1 / D7 switch (top right) */
+.hm-kc .hm-rsw{position:absolute;top:9px;right:10px;display:inline-flex;gap:1px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.hm-rsw button{border:0;background:none;padding:3px 7px;border-radius:6px;font:inherit;font-size:11px;font-weight:700;color:var(--mut);cursor:pointer;transition:background .2s,color .2s}
+.hm-rsw button:hover{color:var(--ink);background:var(--soft)}
+.hm-rsw button.on{background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent)}
+.hm-rsw button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}

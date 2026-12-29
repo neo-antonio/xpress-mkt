@@ -571,7 +571,7 @@
       card({ k: "dhc", label: "Mean Hours Online (Car)", ico: ico(XPM.icon ? XPM.icon("supply") : "", 15), src: "Databricks (Supply tab), Metro Manila: the day's median hours online per driver, averaged over the days", u: "n1", noun: "hours", val: c.hrs, cur: fs ? cc2.hrs : null, prev: fs ? pc.hrs : null, cmp: cmp, cmpLab: R.cmpLab, warn: [sw, aw, cmp ? dnote : ""], spark: { days: R.sdays, series: [{ name: "Car", color: P.p, vals: sl("car", "hrs") }], fmt: function (v) { return v.toFixed(1) + " h"; }, zero: false } }),
       card({ k: "dhm", label: "Mean Hours Online (Moto)", ico: ico(I.moto, 15), src: "Databricks (Supply tab), Metro Manila: the day's median hours online per driver, averaged over the days", u: "n1", noun: "hours", val: m.hrs, cur: fs ? cm2.hrs : null, prev: fs ? pm.hrs : null, cmp: cmp, cmpLab: R.cmpLab, warn: [sw, aw, cmp ? dnote : ""], spark: { days: R.sdays, series: [{ name: "Moto", color: P.a, vals: sl("moto", "hrs") }], fmt: function (v) { return v.toFixed(1) + " h"; }, zero: false } })
     ]);
-    var rowA = "", rowB = "<div class='hm-fl'>" + dateCtl(sec, R) + XDK.dd("hm-da", DAREAS, A, "hm-ad") + "</div>" + togs(sec, tog(sec, "nc", nc, I.users, "New customers only"));
+    var rowA = "", rowB = "<div class='hm-fl'>" + dateCtl(sec, R) + XDK.dd("hm-da", DAREAS, A, "hm-area") + "</div>" + togs(sec, tog(sec, "nc", nc, I.users, "New customers only"));
     var chon = SHOWSP; SHOWSP = true;
     return section("hm-dem", navIco("fulfil"), "Request Fulfilment", rowA, rowB, "<div class='hm-kg hm-k4'>" + cards.join("") + "</div>", "request-fulfilment.html", chon ? "hm-chon" : "");
   }
@@ -627,9 +627,9 @@
     SPK.ads = { days: R.sdays, series: shown.filter(function (o) { return R.sdays.some(function (x) { return daily[x] && daily[x][o.c]; }); }).map(function (o) { return { name: o.n, color: col(o.c), vals: R.sdays.map(function (x) { return daily[x] ? daily[x][o.c] || 0 : null; }) }; }), fmt: fm };
     if (!SPK.ads.series.length) SPK.ads.series = [{ name: "Total", color: PAL().t, vals: R.sdays.map(function () { return null; }) }];
     var stale = shown.filter(function (o) { return last[o.c] && last[o.c] < (R.days[R.days.length - 1] || R.b); }).map(function (o) { return o.n + " (to " + XDK.dlab(last[o.c]) + ")"; });
-    var top = "<div class='card hm-adt'><div class='hm-adp'><div class='hm-pw'><svg viewBox='0 0 120 120' class='hm-pie' role='img' aria-label='Share by ad channel'>" + (pie || "<circle cx='60' cy='60' r='43' fill='none' stroke='var(--line)' stroke-width='22'/>") +
+    var top = "<div class='card hm-pxt'><div class='hm-pxp'><div class='hm-pw'><svg viewBox='0 0 120 120' class='hm-pie' role='img' aria-label='Share by ad channel'>" + (pie || "<circle cx='60' cy='60' r='43' fill='none' stroke='var(--line)' stroke-width='22'/>") +
       "<text x='60' y='60' text-anchor='middle' dominant-baseline='central' class='hm-pt' style='font-size:" + Math.min(17, 54 / (Math.max(3, fm(tot).length) * .62)).toFixed(1) + "px'>" + esc(fm(tot)) + "</text></svg>" + "<span class='hm-pl'>" + esc(mName) + "</span></div><ul class='hm-plg'>" + (lg || "<li class='mu'>No channel to show.</li>") + "</ul></div>" +
-      "<div class='hm-adl'>" + (cmp ? "<div class='hm-kd " + (d == null || m === "spend" ? "" : d >= 0 ? "good" : "bad") + "'>" + (d == null ? "<span>No comparison</span>" : (d >= 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1) + "% <span>vs " + esc(R.cmpLab) + " " + esc(fm(ptot)) + (m === "spend" ? " spend" : " " + mName.toLowerCase()) + "</span>") +
+      "<div class='hm-pxl'>" + (cmp ? "<div class='hm-kd " + (d == null || m === "spend" ? "" : d >= 0 ? "good" : "bad") + "'>" + (d == null ? "<span>No comparison</span>" : (d >= 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1) + "% <span>vs " + esc(R.cmpLab) + " " + esc(fm(ptot)) + (m === "spend" ? " spend" : " " + mName.toLowerCase()) + "</span>") +
         (stale.length ? " <span class='hm-wi' tabindex='0' role='button' aria-label='Data is incomplete'>" + ico(I.warn, 14) + "<span class='hm-wt' role='tooltip'>Data is incomplete: " + esc(stale.join(", ")) + ".</span></span>" : "") + "</div>" : "") + "<div class='hm-sp hm-spb' data-spk='ads'></div></div></div>";
     function vs(v, tg) { if (v == null || tg == null) return ""; var ok = v <= tg; return " <small class='hm-chip " + (ok ? "ok" : "no") + "' title='Target ₱" + tg.toFixed(2) + "'>" + (ok ? "On target" : "+" + ((v / tg - 1) * 100).toFixed(0) + "%") + "</small>"; }
     function cost(sp, n) { return n ? "₱" + (sp / n).toFixed(2) : "—"; }
@@ -662,7 +662,7 @@
     tb += "</table></div></div>";
     var st = afState();
     var afSw = "<button type='button' class='hm-afs " + st + "' id='hm-afs' aria-pressed='" + (st !== "off") + "' title='AppsFlyer numbers for Google Ads and Meta Ads (installs, registrations, activations)'>" + AFIMG + "<span>AppsFlyer</span><em>" + (st === "on" ? "On" : st === "part" ? "Partial" : "Off") + "</em></button>";
-    var rowA = dateCtl(sec, R), rowB = "<div class='hm-fl'>" + XDK.dd("hm-aa", AAREAS, A, "hm-ad") + XDK.seg("hm-am", AM, m) + afSw + "</div><div class='hm-rbr'>" + togs(sec) + "<button type='button' class='btn hm-tbtn' data-tgt='1'>" + ico(I.flag, 15) + "<span>Targets</span></button></div>";
+    var rowA = dateCtl(sec, R), rowB = "<div class='hm-fl'>" + XDK.dd("hm-aa", AAREAS, A, "hm-area") + XDK.seg("hm-am", AM, m) + afSw + "</div><div class='hm-rbr'>" + togs(sec) + "<button type='button' class='btn hm-tbtn' data-tgt='1'>" + ico(I.flag, 15) + "<span>Targets</span></button></div>";
     return section("hm-ads", ico(I.ads, 18), "Paid Ads Optimization", rowA, rowB, top + tb, "index.html#ch-appsflyer");
   }
 

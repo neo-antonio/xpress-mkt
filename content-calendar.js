@@ -9,6 +9,19 @@
   /* ---------- styles: built on the tool's own variables (--card, --ink, --mut, --line, --soft, --accent, --red, --good) ---------- */
   var css = [
     ".cc,#cc-modal{--c-fb:#1877f2;--c-ig:#d62976;--c-li:#0a66c2}",
+    ".cc-as{flex:none;display:inline-flex;align-items:center;gap:3px;padding:1px 3px 1px 4px;border-radius:999px;font-size:10px;line-height:1;margin-left:2px}",
+    ".cc-as .ico{width:12px;height:12px}",
+    ".cc-av{width:15px;height:15px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:#fff;letter-spacing:0;line-height:1;box-sizing:border-box}",
+    ".cc-av.q{background:transparent;border:1px dashed currentColor;color:inherit;font-size:9px;padding:0}",
+    ".cc-as.s-none{color:var(--mut);border:1px dashed color-mix(in srgb,var(--mut) 60%,transparent);padding:1px 3px;cursor:pointer}.cc-as.s-none:hover{color:var(--accent);border-color:var(--accent)}",
+    ".cc-as.s-req{background:var(--card);color:var(--mut)}",
+    ".cc-as.s-prog{background:#e6f1fb;color:#0c447c}",
+    ".cc-as.s-ready{background:#eaf3de;color:#27500a}",
+    ".cc-as.s-risk{background:#faeeda;color:#633806}",
+    ".cc-as.s-miss{background:#e24b4a;color:#fff}",
+    ".cc-as.s-done{color:var(--mut);padding:1px 2px}",
+    ".cc-as.s-hold{background:var(--soft);color:var(--mut)}",
+    ".cc-month.nodots .cc-dots{display:none}",
     /* search */
     ".cc-q{position:relative;display:flex;align-items:center}.cc-q>.ico{position:absolute;left:10px;color:var(--mut);pointer-events:none}",
     ".cc-q input{width:200px;height:38px;box-sizing:border-box;padding:0 30px 0 32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;transition:width .2s,border-color .2s}",
@@ -252,6 +265,14 @@
   function calSrc(p) { return CALS[calOf(p)][0] + " Calendar"; } /* the Source written in Asset Requests */
   /* custom icons: 24px grid, drawn with currentColor so they follow the theme */
   var ICO = {
+    aplus: "<path d='M12 7v10M7 12h10'/>",
+    aclock: "<circle cx='12' cy='12' r='8'/><path d='M12 8v4.5l3 1.8'/>",
+    aprog: "<circle cx='12' cy='12' r='8'/><path d='M12 4a8 8 0 0 1 0 16z' fill='currentColor' stroke='none'/>",
+    acheck: "<path d='m5.5 12.5 4 4 9-9'/>",
+    arisk: "<circle cx='12' cy='12' r='8'/><path d='M12 8v4.5M12 15.8v.2'/>",
+    amiss: "<path d='M12 4.5 3.5 19h17z'/><path d='M12 10v4M12 16.8v.2'/>",
+    adone: "<path d='m3.5 12.5 3.5 3.5 7.5-7.5M12.5 15l1 1 7.5-7.5'/>",
+    ahold: "<circle cx='12' cy='12' r='8'/><path d='M10 9v6M14 9v6'/>",
     search: "<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>",
     image: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><circle cx='8.5' cy='9.5' r='1.6'/><path d='M3.5 16.5l4.6-4.4a1.6 1.6 0 0 1 2.2 0l3.2 3.1 2.2-2a1.6 1.6 0 0 1 2.2 0l2.6 2.5'/>",
     video: "<rect x='3' y='4.5' width='18' height='15' rx='3'/><path d='M10 9.2v5.6a.6.6 0 0 0 .9.5l4.6-2.8a.6.6 0 0 0 0-1l-4.6-2.8a.6.6 0 0 0-.9.5z' fill='currentColor'/>",
@@ -290,7 +311,7 @@
   function stName(p) { var s = String((p && p.status) || "").trim(); return ST_OLD[s] || s || (arSt && arSt[0]) || ST_DEF[0]; }
   function stOf(p) { return arGroup(stName(p)); }
   var HKIND = { regular: "Regular holiday", special: "Special non-working day", working: "Special working day" };
-  var events = ls("xpm_cc_events", []), evSync = true, show = Object.assign({ posts: 1, events: 1, holidays: 1, time: 0, held: 0, legend: 0 }, ls("xpm_cc_show", {})), editingEv = null;
+  var events = ls("xpm_cc_events", []), evSync = true, show = Object.assign({ posts: 1, events: 1, holidays: 1, time: 0, held: 0, legend: 0, nodots: 0 }, ls("xpm_cc_show", {})), editingEv = null;
   function canEdit() { return XPM.can ? XPM.can("cal") : true; }
   /* content target per month (gear icon): {"2026-12": {total, facebook, instagram, tiktok}}. A month with none uses the latest earlier month's.
      The Targets page reads it for "Content output vs calendar". */
@@ -556,14 +577,62 @@
 
   /* ---------- calendar views ---------- */
   function chip(p) {
-    var st = stOf(p);
-    return "<button type='button' class='cc-chip ccf t-" + p.type + "' style='--cf:" + cfill(calOf(p)) + "' data-act='post' data-id='" + esc(p.id) + "'" + (DRAG ? " draggable='true'" : "") + " title='" + esc((p.title || "Untitled post") + " · " + CALS[calOf(p)][0] + " · " + stName(p)) + "'><span class='ti'>" + ico(p.type, 13) + "</span><span class='si s-" + st + "'>" + ico(st, 13) + "</span>" +
-      (p.time && show.time ? "<span class='tm'>" + hourOnly(p.time) + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + "</button>";
+    var st = stOf(p), A = asState(p);
+    return "<button type='button' class='cc-chip ccf t-" + p.type + "' style='--cf:" + cfill(calOf(p)) + "' data-act='post' data-id='" + esc(p.id) + "'" + (DRAG ? " draggable='true'" : "") + " title='" + esc((p.title || "Untitled post") + " · " + CALS[calOf(p)][0] + " · " + stName(p) + (A ? "\n" + A.t : "")) + "'><span class='ti'>" + ico(p.type, 13) + "</span>" + (A ? "" : "<span class='si s-" + st + "'>" + ico(st, 13) + "</span>") +
+      (p.time && show.time ? "<span class='tm'>" + hourOnly(p.time) + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + asBadge(p, A) + "</button>";
+  }
+  /* ---------- the asset behind each post: its request's status, who has it, and whether it's on time ----------
+     Due = posting date minus the lead time (Settings). At risk: due within 2 days and not ready. Missed: past due, not ready. */
+  var ARX = ls("xpm_cc_arx", null), AVC = ["#f59f1b", "#2f7de1", "#1e9e4a", "#8e5bd8", "#e2457a", "#0aa5a5", "#d4622b", "#5a6b7d"];
+  function lead() { var a = XPM.app ? XPM.app() : null, v = a && a.assetLead; return v == null || isNaN(+v) ? 2 : +v; }
+  function initials(n) { var q = String(n || "?").trim().split(/\s+/); return ((q[0] || "?")[0] + (q.length > 1 ? q[q.length - 1][0] : (q[0] || "")[1] || "")).toUpperCase(); }
+  function avCol(n) { var h = 0; String(n || "").split("").forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AVC[h % AVC.length]; }
+  function asState(p) {
+    if (!ARX || exporting || !arUrl() || !parse(p.date)) return null;
+    var x = ARX[p.id], g = arGroup(stName(p));
+    var due = addDays(parse(p.date), -lead()), dd = Math.round((due - parse(ymd(new Date()))) / 864e5);
+    var dl = MONTHS[due.getMonth()].slice(0, 3) + " " + due.getDate(), when = dd < 0 ? "was due " + dl : dd === 0 ? "due today" : "due " + dl + (dd <= 7 ? " (in " + dd + (dd === 1 ? " day)" : " days)") : "");
+    if (!x) return g !== "todo" || p.date < ymd(new Date()) ? null : { k: "none", t: "Asset: no request yet" + (canEdit() ? " (click the + to request it)" : "") + " · " + when };
+    var s = String(x.s || "").trim() || "Requested", lo = s.toLowerCase(), a = String(x.a || "").trim(), who = a ? " · " + a : "", cm = x.n ? " · " + x.n + (x.n === 1 ? " comment" : " comments") : "";
+    if (/^(posted|done)$/.test(lo)) return { k: "done", t: "Asset: " + s + who + cm };
+    if (!a) who = "";
+    if (lo === "for posting") return { k: "ready", t: "Asset: ready (For Posting)" + who + cm, a: a };
+    if (/hold|archiv/.test(lo)) return { k: "hold", t: "Asset: " + s + who + cm, a: a };
+    var k = a ? "prog" : "req", lab = a ? "in progress (" + s + ")" : "requested, unassigned";
+    if (dd < 0) return { k: "miss", t: "Asset: missed, " + lab + who + " · " + when + cm, a: a };
+    if (dd <= 2) return { k: "risk", t: "Asset: at risk, " + lab + who + " · " + when + cm, a: a };
+    return { k: k, t: "Asset: " + lab + who + " · " + when + cm, a: a };
+  }
+  var AIC = { none: "aplus", req: "aclock", prog: "aprog", ready: "acheck", risk: "arisk", miss: "amiss", done: "adone", hold: "ahold" };
+  function asBadge(p, A) {
+    if (!A) return "";
+    var av = A.k === "req" ? "<span class='cc-av q'>?</span>" : A.a ? "<span class='cc-av' style='background:" + avCol(A.a) + "'>" + esc(initials(A.a)) + "</span>" : "";
+    return "<span class='cc-as s-" + A.k + "'" + (A.k === "none" && canEdit() ? " data-act='areq' data-id='" + esc(p.id) + "'" : "") + " title='" + esc(A.t) + "' aria-label='" + esc(A.t) + "'>" + ico(AIC[A.k], 12) + av + "</span>";
+  }
+  function arLoad() {
+    var u = arUrl(); if (!u) return;
+    fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now() + "&token=" + encodeURIComponent(XPM.token())).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r || !r.ok) return;
+      var o = {}, cm = r.comments || {};
+      (r.rows || []).forEach(function (x) { o[x.id] = { s: x.status, a: x.assigned, d: x.date, n: (cm[x.id] || []).filter(function (c) { return c.kind === "comment"; }).length }; });
+      ARX = o; lset("xpm_cc_arx", o);
+      if (r.sync && (r.sync.toCalendar || r.sync.created)) load(); else render(); /* the server's check moved some posts: read the calendar again */
+    }).catch(function () {});
+  }
+  function arItem(p, status) {
+    return { id: p.id, deliverables: p.title || "Untitled post", purpose: "Socials", type: TYPES[p.type] ? TYPES[p.type][0] : "", source: calSrc(p), date: p.date, instructions: p.notes || "", captions: p.caption || "",
+      refs: refsOf(p.ref).concat(/^https?:\/\//i.test(p.cover || "") ? ["Cover: " + p.cover] : []).join("\n"), status: status };
+  }
+  /* Settings > Calendar and Asset Requests, "when a post is saved": a new request for a saved post that has none */
+  function autoReq(p) {
+    var a = XPM.app ? XPM.app() : null, q = a && a.autoReq; if (!arUrl() || !q || q.mode !== "save" || (q.cals || []).indexOf(calOf(p)) < 0) return;
+    if (ARX && ARX[p.id]) return; var g = arGroup(stName(p)); if (g !== "todo" || p.date < ymd(new Date())) return;
+    arPost({ action: "push", items: [arItem(p, stName(p) || "Requested")] }).then(function (r) { if (r.added) { setStatus("Asset requested for “" + (p.title || "Untitled post") + "”."); arLoad(); } }).catch(function () {});
   }
   function monthHtml(o) {
     o = o || {};
     var first = new Date(cur.getFullYear(), cur.getMonth(), 1), start = weekStart(first), last = new Date(cur.getFullYear(), cur.getMonth() + 1, 0);
-    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-grid cc-month'><div class='cc-dows'>";
+    var weeks = Math.ceil(((last - start) / 864e5 + 1) / 7), today = o.st ? "" : ymd(new Date()), h = "<div class='cc-grid cc-month" + (show.nodots ? " nodots" : "") + "'><div class='cc-dows'>";
     for (var i = 0; i < 7; i++) h += "<div class='cc-dow'>" + DOW[(WEEK_START + i) % 7] + "</div>";
     h += "</div>";
     for (var w = 0; w < weeks; w++) {
@@ -662,7 +731,7 @@
       CALK.map(function (k) { return "<button type='button' class='cc-sw cc-cal' data-act='calon' data-k='" + k + "' role='switch'><span><i class='cc-csw' data-csw='" + k + "'></i><b>" + CALS[k][0] + "</b> " + CALS[k][1] + "</span><i class='trk'><b></b></i></button>"; }).join("") + "</div></div>" +
       "<div class='cc-cfgw' id='cc-cfgw'><button type='button' class='btn cc-gear' data-act='cfg' aria-label='Calendar settings' aria-haspopup='dialog' aria-expanded='false' title='Calendar settings'>" + ico("gear", 17) + "</button>" +
       "<div class='cc-cfgp' id='cc-cfgp' role='dialog' aria-label='Calendar settings'><div class='cc-cfgh'>Show on the calendar</div>" +
-      [["posts", "Posts"], ["held", "On hold and cancelled posts"], ["events", "Events"], ["holidays", "Holidays"], ["time", "Time of each post"], ["legend", "Legend"]].map(function (x) { return "<button type='button' class='cc-sw' data-act='show' data-k='" + x[0] + "' role='switch'><span>" + x[1] + "</span><i class='trk'><b></b></i></button>"; }).join("") +
+      [["posts", "Posts"], ["held", "On hold and cancelled posts"], ["events", "Events"], ["holidays", "Holidays"], ["time", "Time of each post"], ["nodots", "Hide channel dots in month view"], ["legend", "Legend"]].map(function (x) { return "<button type='button' class='cc-sw' data-act='show' data-k='" + x[0] + "' role='switch'><span>" + x[1] + "</span><i class='trk'><b></b></i></button>"; }).join("") +
       "<div class='cc-cfgh' style='margin-top:6px'>Week</div><div class='cc-wks' role='radiogroup' aria-label='Week format'>" +
       [[1, "Mon – Sun"], [0, "Sun – Sat"]].map(function (x) { return "<button type='button' data-act='wkst' data-k='" + x[0] + "' role='radio'>" + x[1] + "</button>"; }).join("") + "</div>" +
       /* calendar fill colours: the same for everyone, changed by calendar editors */
@@ -783,6 +852,7 @@
     else if (a === "new" && canEdit()) openForm(null, ymd(view === "week" ? weekStart(cur) : new Date()));
     else if (a === "day" && canEdit()) openForm(null, el.getAttribute("data-day"));
     else if (a === "more") { if (DPOP && DPOP.day === el.getAttribute("data-day")) dayPopClose(); else dayPop(el); }
+    else if (a === "areq") { var rp = byId(el.getAttribute("data-id")); if (rp && canEdit()) requestPosts([rp], rp.title || "Untitled post"); }
     else if (a === "post") openPost(el.getAttribute("data-id"));
     else if (a === "ev") openEvent(el.getAttribute("data-id"));
     else if (a === "hol") openHoliday(el.getAttribute("data-day"));
@@ -859,8 +929,7 @@
       var linked = x && !x.archived, out = String((x && x.output) || "").split(/\s+/).filter(function (u) { return /^https?:\/\//i.test(u); })[0] || "";
       pop.innerHTML = "<div class='cc-popc' role='dialog' aria-modal='true' aria-label='Change status'><h3>" + (saved ? "Status changed to " : "Change status to ") + stChip(st) + "</h3>" +
         (x === undefined ? "<p class='cc-hint'>Checking the Asset Requests sheet…</p>" :
-          linked ? "<div class='cc-popq'><b>Do you want to move this asset to “" + esc(st) + "” in Asset Requests too?</b><small>“" + esc(x.deliverables || "Untitled request") + "” is " + esc(x.status || "not set") + " there.</small>" +
-            "<div class='cc-yn'><label><input type='radio' name='pq' value='1' checked> Yes, move it</label><label><input type='radio' name='pq' value='0'> No, only the calendar</label></div></div>"
+          linked ? "<p class='cc-hint' style='margin:0'>Its asset request, “" + esc(x.deliverables || "Untitled request") + "”, moves to “" + esc(st) + "” in Asset Requests too (it's " + esc(x.status || "not set") + " there now).</p>"
           : "<p class='cc-hint' style='margin:0'>" + (x && x.archived ? "Its asset request is archived, so only the calendar changes." : "This post isn't linked to an asset request, so only the calendar changes.") + "</p>") +
         (needsOut(st) && x !== undefined ? "<div class='cc-f'><label for='pq-out'>Output link</label><input type='text' id='pq-out' value='" + esc(out) + "' placeholder='Link to the finished image or video'><span class='cc-hint'>A Google Drive <b>file</b> link (not a folder) also becomes this post's preview.</span></div>" : "") +
         (arGroup(st) === "posted" && x !== undefined ? "<div class='cc-f'><label for='pq-soc'>Social media link <span class='cc-opt'>(optional)</span></label><input type='text' id='pq-soc' value='" + esc(p.social || "") + "' placeholder='Link to the published post'></div>" : "") +
@@ -869,7 +938,7 @@
       pop.onclick = function (e) {
         var b = e.target.closest("[data-pq]"); if (!b) return;
         if (b.getAttribute("data-pq") === "no") { pop.remove(); return; }
-        var ar = linked && pop.querySelector("input[name=pq]:checked") && pop.querySelector("input[name=pq]:checked").value === "1";
+        var ar = linked; /* calendar and Asset Requests keep one status */
         var o = pop.querySelector("#pq-out"), nout = o ? o.value.trim() : "";
         if (nout && !/^https?:\/\//i.test(nout)) { draw(x, "The output link must start with http:// or https://"); return; }
         var so = pop.querySelector("#pq-soc"), nsoc = so ? so.value.trim() : p.social || "";
@@ -883,7 +952,7 @@
         step.then(function () {
           var f2 = {}; if (ar) f2.status = st; if (linked && nout && nout !== out) f2.output = nout;
           if (!Object.keys(f2).length) return;
-          return arPost({ action: "update", id: p.id, fields: f2 }).then(function () { ARL[p.id] = Object.assign({}, x, f2); });
+          return arPost({ action: "update", id: p.id, fields: f2 }).then(function () { ARL[p.id] = Object.assign({}, x, f2); if (ARX && ARX[p.id] && f2.status) ARX[p.id].s = f2.status; });
         }).then(function () {
           setStatus("");
           render(); if (modal.className === "on") openPost(p.id);
@@ -1174,7 +1243,7 @@
           return apiPost({ action: "calendar_save", post: q }).then(function (x) { if (!x.ok) throw new Error(x.error || "Unknown error"); var i = posts.indexOf(k.p); if (i > -1) posts[i] = q; });
         });
       }, Promise.resolve()).then(function () {
-        lset("xpm_cc_posts", posts); render();
+        lset("xpm_cc_posts", posts); render(); arLoad();
         setStatus("Sent to Asset Requests: " + (r.added || 0) + " new, " + (r.updated || 0) + " updated" + (keep.length ? ", " + keep.length + (keep.length === 1 ? " calendar status" : " calendar statuses") + " updated from the sheet" : "") + (skipped ? ", " + skipped + " cancelled skipped" : "") + (arch ? ", " + arch + " archived skipped" : "") + ".");
       });
     }).catch(function (e) { setStatus("Couldn't send to Asset Requests (" + e.message + ").", true); alert("Couldn't send to Asset Requests: " + e.message); });
@@ -1371,7 +1440,8 @@
       if (!calOn[calOf(p)]) { calOn[calOf(p)] = 1; lset("xpm_cc_cals", calOn); } /* a post saved to a hidden calendar: show that calendar again */
       closeModal(); render();
       if (arPick) arPost({ action: "link", id: arPick, post: p.id }).then(function () { ARL[p.id] = undefined; delete ARL[p.id]; setStatus("Connected “" + (p.title || "Untitled post") + "” to its asset request."); }).catch(function (e) { setStatus("Saved, but couldn't connect the asset request (" + e.message + ").", true); });
-      if (moved && arUrl()) { openPost(p.id); statusPrompt(p, stName(p), true); } /* the status changed in the form: offer to move the request too */
+      if (moved && arUrl()) { openPost(p.id); statusPrompt(p, stName(p), true); } /* the status changed in the form: the request follows */
+      else if (!arPick) autoReq(p);
     }).catch(function (e) {
       err.textContent = "Couldn't save to the Google Sheet: " + e.message; btn.disabled = false; btn.textContent = "Save post";
     });
@@ -1792,5 +1862,5 @@
       arSt = r.statuses; lset("xpm_cc_arst", arSt); render();
     }).catch(function () {});
   }
-  XPM.ready(function () { posts = ls("xpm_cc_posts", []); events = ls("xpm_cc_events", []); render(); load(); loadStatuses(); });
+  XPM.ready(function () { posts = ls("xpm_cc_posts", []); events = ls("xpm_cc_events", []); render(); load(); loadStatuses(); arLoad(); });
 })();

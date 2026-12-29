@@ -141,7 +141,7 @@
     /* ---------- tags, due dates ---------- */
     ".ar-tgs{display:flex;flex-wrap:wrap;gap:4px}",
     ".ar-tg{font-size:10.5px;font-weight:700;letter-spacing:.01em;border-radius:5px;padding:2px 7px;background:var(--soft);color:var(--mut);white-space:nowrap}",
-    ".ar-tg.cal{background:color-mix(in srgb,var(--accent) 13%,var(--card));color:var(--accent)}.ar-tg.ad{background:color-mix(in srgb,#8e5bd8 15%,var(--card));color:#7a48c4}.ar-tg.orph{background:var(--badbg);color:var(--red)}",
+    ".ar-tg.cal{background:color-mix(in srgb,var(--accent) 13%,var(--card));color:var(--accent)}.ar-tg.plan{background:color-mix(in srgb,#8e5bd8 15%,var(--card));color:#7a48c4}.ar-tg.orph{background:var(--badbg);color:var(--red)}",
     ".ar-tg.pu{background:color-mix(in srgb,#f59f1b 17%,var(--card));color:#a8620a}.ar-tg.ty{background:color-mix(in srgb,#0aa5a5 15%,var(--card));color:#087f7f}",
     ".ar-due{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--mut);border-radius:6px;padding:2px 7px 2px 5px;width:max-content;background:var(--soft);white-space:nowrap}",
     ".ar-due.late{background:var(--red);color:#fff}.ar-due.now{background:color-mix(in srgb,#f0a020 22%,var(--card));color:#a26507}.ar-due.ok{background:color-mix(in srgb,#1e9e4a 15%,var(--card));color:#1a8a41}.ar-due.none{background:none;padding-left:0}",
@@ -183,7 +183,7 @@
     ".ar-ctt{display:flex;align-items:flex-start;gap:12px}.ar-ctt svg{flex:none;margin-top:3px;color:var(--mut)}.ar-ctt h2{margin:0;font-size:20px;line-height:1.3}",
     ".ar-cmeta{display:flex;flex-wrap:wrap;gap:14px 26px}.ar-cmeta>div{display:flex;flex-direction:column;gap:6px}.ar-cmeta>div>span.lb{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}",
     ".ar-cmeta>div:nth-child(2){flex-direction:row;flex-wrap:wrap;align-items:center}.ar-cmeta>div:nth-child(2)>span.lb{width:100%}",
-    ".ar-cmeta .ar-due{font-size:13px;padding:5px 10px}#ar-modal .ar-cmeta select.ar-as{width:auto;min-width:160px;padding:6px 10px}#ar-modal .ar-cmeta .ar-st{padding:6px 28px 6px 12px;font-size:13px}#ar-modal select.ar-st{width:auto;background-color:var(--sc);color:var(--so);border:0;border-radius:20px;font-weight:700}",
+    ".ar-cmeta .ar-pd{font-size:13px;font-weight:600;padding:5px 2px}.ar-cmeta .ar-due{font-size:13px;padding:5px 10px}#ar-modal .ar-cmeta select.ar-as{width:auto;min-width:160px;padding:6px 10px}#ar-modal .ar-cmeta .ar-st{padding:6px 28px 6px 12px;font-size:13px}#ar-modal select.ar-st{width:auto;background-color:var(--sc);color:var(--so);border:0;border-radius:20px;font-weight:700}",
     ".ar-who{display:inline-flex;align-items:center;gap:7px;font-weight:600}.ar-who.mu{color:var(--mut);font-weight:500}",
     ".ar-outr{display:flex;gap:8px;margin-top:8px}.ar-outr input{flex:1;min-width:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}",
     ".ar-cr{background:color-mix(in srgb,var(--soft) 80%,var(--card));border-left:1px solid var(--line);overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}",
@@ -354,16 +354,20 @@
   function av(n, sz) { return "<span class='ar-av' style='background:" + avCol(n) + (sz ? ";width:" + sz + "px;height:" + sz + "px;font-size:" + Math.round(sz * .4) + "px" : "") + "' aria-hidden='true'>" + esc(initials(n)) + "</span>"; }
   function srcTag(r) {
     if (isCal(r)) return "<span class='ar-tg cal' title='Sent from the Content Calendar'>" + esc(calLab(r)) + "</span>" + (orphan(r) ? "<span class='ar-tg orph' title='Its calendar post was deleted'>Post deleted</span>" : "");
-    if (/ad structure/i.test(r.source)) return "<span class='ar-tg ad' title='Sent from the Ad Structure Editor'>Ad plan</span>";
+    if (/ad structure/i.test(r.source)) return "<span class='ar-tg plan' title='Sent from the Ad Structure Editor'>Ad plan</span>";
     return "<span class='ar-tg man' title='Added on this page or in the sheet'>Request</span>";
   }
   function tags(r) { return "<div class='ar-tgs'>" + srcTag(r) + (r.purpose ? "<span class='ar-tg pu'>" + esc(r.purpose) + "</span>" : "") + (r.type ? "<span class='ar-tg ty'>" + esc(r.type) + "</span>" : "") + "</div>"; }
-  function dueCls(r) { var t = today(); if (!r.date) return "none"; if (delivered(r.status)) return "ok"; return r.date < t ? "late" : r.date === t ? "now" : ""; }
+  /* the asset is due the lead time (Settings > Calendar and Asset Requests, 2 days unless changed) before its posting date */
+  function leadDays() { var a = XPM.app ? XPM.app() : null, v = a && a.assetLead; return v == null || isNaN(+v) ? 2 : +v; }
+  function dueDay(r) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date || ""); if (!m) return ""; var d = new Date(+m[1], +m[2] - 1, +m[3] - leadDays()); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function dueCls(r) { var t = today(), d = dueDay(r); if (!d) return "none"; if (delivered(r.status)) return "ok"; return d < t ? "late" : d === t ? "now" : ""; }
   function due(r, long) {
-    var c = dueCls(r);
+    var c = dueCls(r), d = dueDay(r);
     if (!r.date) return "<span class='ar-due none'>" + IC.cal + "No date</span>";
-    var lab = long ? nice(r.date) : nice(r.date).replace(/^\w+, /, "").replace(/, \d{4}$/, r.date.slice(0, 4) === today().slice(0, 4) ? "" : ", " + r.date.slice(0, 4));
-    return "<span class='ar-due " + c + "' title='" + (c === "late" ? "Missed: the posting date has passed" : c === "now" ? "Due today" : c === "ok" ? "Delivered" : "Posting date") + "'>" + (c === "ok" ? IC.ok : c === "late" ? IC.warn : IC.cal) + esc(lab) + (c === "late" ? " (missed)" : c === "now" ? " (today)" : "") + "</span>";
+    var lab = long ? nice(d) : nice(d).replace(/^\w+, /, "").replace(/, \d{4}$/, d.slice(0, 4) === today().slice(0, 4) ? "" : ", " + d.slice(0, 4));
+    var post = "posting " + nice(r.date).replace(/^\w+, /, "") + (leadDays() ? ", asset due " + leadDays() + (leadDays() === 1 ? " day" : " days") + " before" : "");
+    return "<span class='ar-due " + c + "' title='" + (c === "late" ? "Missed: the asset was due " + nice(d) + " (" + post + ")" : c === "now" ? "Asset due today (" + post + ")" : c === "ok" ? "Delivered (" + post + ")" : "Asset due " + nice(d) + " (" + post + ")") + "'>" + (c === "ok" ? IC.ok : c === "late" ? IC.warn : IC.cal) + esc(lab) + (c === "late" ? " (missed)" : c === "now" ? " (today)" : "") + "</span>";
   }
   function cover(r) { var u = links(r.output).concat(links(r.refs)).filter(thumbOf)[0]; return u ? thumbOf(u) : ""; }
   function ccount(r) { return (D.comments && D.comments[r.id] || []).filter(function (c) { return c.kind === "comment"; }).length; }
@@ -746,7 +750,8 @@
         "<div class='ar-cmeta'>" +
           "<div><span class='lb'>Status</span><select id='cm-st' class='ar-st" + (onCol(col(r.status)) === "#fff" ? " dk" : "") + "' style='" + stStyle(r.status) + "' aria-label='Status'>" + opts(statuses(), r.status, r.status ? "" : "<option value='' selected>Not set</option>") + "</select></div>" +
           "<div><span class='lb'>Assigned</span>" + (ed ? "<select id='cm-as' class='ar-as' aria-label='Assigned'>" + opts(assignees(), r.assigned, "<option value=''" + (asn ? "" : " selected") + ">Unassigned</option>") + "</select>" : who) + (!asn ? " <button type='button' class='btn pri ar-take sm' id='cm-take'>" + IC.hand + "Take it</button>" : "") + "</div>" +
-          "<div><span class='lb'>Due</span><span class='ar-dw'" + E("date") + ">" + due(r, true) + "</span></div></div>" +
+          "<div><span class='lb'>Asset due</span>" + due(r, true) + "</div>" +
+          "<div><span class='lb'>Posting date</span><span class='ar-dw ar-pd'" + E("date") + ">" + esc(r.date ? nice(r.date) : "Not set") + "</span></div></div>" +
         sec("Instructions", txt(r.instructions, ed ? "Add instructions…" : "No instructions."), "instructions", ed) +
         "<div class='ar-dvs'><h3>References" + (ed ? "<button type='button' class='ar-up2' data-upl='refs'>" + IC.up + "Upload</button>" : "") + "</h3>" + (refs.length ? "<div class='ar-dvp'>" + refs.map(function (u) { return prev(u); }).join("") + "</div>" : "") +
           "<div class='ar-edw'" + (ed ? " data-ed='refs' tabindex='0' role='button' title='Click to change'" : "") + ">" + (refs.length ? "<div class='ar-links'>" + refs.map(function (u) { return "<span>" + esc(u) + "</span>"; }).join("") + "</div>" : "") + (refTxt ? txt(refTxt) : "") + (!refs.length && !refTxt ? txt("", ed ? "Add reference links, one per line…" : "No references.") : "") + "</div></div>" +

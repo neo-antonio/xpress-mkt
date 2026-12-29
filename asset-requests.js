@@ -688,10 +688,13 @@
   function update(r, fields, el) {
     var old = {}; Object.keys(fields).forEach(function (k) { old[k] = r[k]; r[k] = fields[k]; });
     if (el) el.classList.add("ar-busy");
-    if (CARD === r.id) cardDraw(r);
+    if (CARD === r.id) { try { cardDraw(r); } catch (e0) { setTimeout(function () { if (CARD === r.id) cardDraw(r); }, 0); } }
     return apiPost({ action: "update", id: r.id, fields: fields }).then(function (x) {
       if (!x.ok) throw new Error(x.error || "Unknown error");
-      addItems(r.id, x.items); lset("xpm_ar_rows", D); setMsg("Saved to the sheet"); SAVED = r.id; QUIET = true; render(); SAVED = ""; QUIET = false; if (CARD === r.id) cardDraw(r);
+      addItems(r.id, x.items); lset("xpm_ar_rows", D); setMsg("Saved to the sheet");
+      /* saved: a problem redrawing the page from here on is not a failed save */
+      try { SAVED = r.id; QUIET = true; render(); SAVED = ""; QUIET = false; if (CARD === r.id) cardDraw(r); } catch (e2) { SAVED = ""; QUIET = false; setTimeout(function () { try { render(); if (CARD === r.id) cardDraw(r); } catch (e3) {} }, 0); }
+      return x;
     }).catch(function (e) { Object.keys(old).forEach(function (k) { r[k] = old[k]; }); render(); if (CARD === r.id) cardDraw(r); alert("Couldn't save: " + e.message); });
   }
   function take(r, btn, then) {
@@ -861,7 +864,8 @@
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(false); }
       else if (e.key === "Enter" && (ctl.tagName !== "TEXTAREA" || e.ctrlKey || e.metaKey)) { e.preventDefault(); end(true); }
     });
-    ctl.addEventListener("blur", function () { end(true); });
+    /* the editor can lose focus because the card is being redrawn (another field saved): finish after that redraw, not in the middle of it */
+    ctl.addEventListener("blur", function () { setTimeout(function () { end(true); }, 0); });
     if (ctl.tagName === "SELECT") { ctl.addEventListener("change", function () { end(true); }); try { ctl.showPicker && ctl.showPicker(); } catch (x) {} }
   }
   function delReq(r, b) {

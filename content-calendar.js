@@ -103,7 +103,7 @@
     ".cc-dl .ddo.dng b{color:var(--red)}",
     ".cc-lgd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:14px 2px 4px}.cc-lgd .xs-l{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mut)}.cc-lgd .xs-l svg{color:var(--tc)}.cc-lgd .s-todo svg,.cc-lgd .s-ready svg,.cc-lgd .s-posted svg,.cc-lgd .s-cancelled svg{color:var(--sc)}",
     ".cc-lsw{width:14px;height:14px;border-radius:4px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);display:inline-block}",
-    ".cc-orph{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:10px;background:var(--badbg);color:var(--red);vertical-align:1px;margin-left:4px}",
+    ".cc-orph{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:10px;background:var(--badbg);color:var(--red);vertical-align:1px;margin-left:4px}.cc-orph.lk{background:var(--line);color:var(--mut)}",
     ".ar-pkh .btn{margin-left:auto}",
     ".cc-wks{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:2px 8px 4px;padding:3px;border-radius:9px;background:var(--soft)}",
     ".cc-wks button{border:0;background:none;border-radius:7px;padding:6px 4px;font:inherit;font-size:12.5px;font-weight:600;color:var(--mut);cursor:pointer}",
@@ -1277,19 +1277,31 @@
         : "<div class='cc-row'><span class='cc-hint' style='margin-right:auto'>Not linked to a request yet.</span><button type='button' class='btn' data-m='ar-pick1'>Link to existing request</button></div>";
     }).catch(function (e) { if (arHere(p)) v.innerHTML = "<div class='cc-hint' style='color:var(--red)'>Couldn't reach the Asset Requests sheet: " + esc(e.message) + "</div>"; });
   }
-  /* requests a post could be connected to: “social” in Purpose and not linked to any post. Those sent from a calendar whose
-     post was deleted (orphaned) come first. */
-  function arCands() {
+  /* requests a post could be connected to: “social” in Purpose. Orphaned ones (sent from a calendar whose post was deleted)
+     come first, then unlinked ones, then ones linked to another post (an old or posted one, say, or a request brought back
+     from the Archived tab, which keeps its old post's ID): picking one of those moves it to this post. */
+  function candsOf(rows, selfId) {
+    var by = {}; posts.forEach(function (q) { by[q.id] = q; });
+    function rank(x) { return x.orphan ? 0 : x.linked ? 2 : 1; }
+    return (rows || []).filter(function (x) { return /social/i.test(String(x.purpose || "")) && x.id !== selfId; })
+      .map(function (x) {
+        var q = by[x.id]; x.linked = q ? "“" + (q.title || "Untitled post") + "”" + (q.date ? ", " + longDate(q.date) : "") : "";
+        x.orphan = !q && /calendar/i.test(String(x.source || ""));
+        if (x.orphan) { var m = /\b(PAX|DAX|COM)\s+Calendar\b/i.exec(x.source); x.source = m ? m[1].toUpperCase() + " Calendar" : "PAX Calendar"; }
+        return x;
+      })
+      .sort(function (a, b) { return rank(a) - rank(b) || String(b.date || "").localeCompare(String(a.date || "")); });
+  }
+  function candTag(x) { return x.orphan ? " <span class='cc-orph'>Post deleted</span>" : x.linked ? " <span class='cc-orph lk' title='Linked to " + esc(x.linked) + "'>On another post</span>" : ""; }
+  function moveOk(x) { return !x.linked || confirm("“" + (x.deliverables || "Untitled request") + "” is linked to the post " + x.linked + ". Move it to this post?\n\nThat post will no longer have an asset request."); }
+  function arCands(selfId) {
     var u = arUrl(); if (!u) return Promise.resolve([]);
     return fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now() + "&token=" + encodeURIComponent(XPM.token())).then(function (r) { return r.json(); }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
-      var taken = {}; posts.forEach(function (q) { taken[q.id] = 1; });
-      return (r.rows || []).filter(function (x) { return /social/i.test(String(x.purpose || "")) && !taken[x.id] && !/^archived$/i.test(String(x.status || "")); })
-        .map(function (x) { x.orphan = /calendar/i.test(String(x.source || "")); if (x.orphan) { var m = /\b(PAX|DAX|COM)\s+Calendar\b/i.exec(x.source); x.source = m ? m[1].toUpperCase() + " Calendar" : "PAX Calendar"; } return x; })
-        .sort(function (a, b) { return (b.orphan ? 1 : 0) - (a.orphan ? 1 : 0) || String(b.date || "").localeCompare(String(a.date || "")); });
+      return candsOf(r.rows, selfId);
     });
   }
-  function candLabel(x) { return (x.deliverables || "Untitled") + (x.orphan ? " · post deleted" : "") + (x.date ? " · " + x.date : "") + (x.status ? " · " + x.status : ""); }
+  function candLabel(x) { return (x.deliverables || "Untitled") + (x.orphan ? " · post deleted" : "") + (x.date ? " · " + x.date : "") + (x.status ? " · " + x.status : "") + (x.linked ? " · moves from " + x.linked : ""); }
   /* the new-post form: fill the “Asset request” dropdown */
   function arCandsInto(sel, hint) {
     if (!sel) return;
@@ -1299,7 +1311,7 @@
       if (!sel.isConnected) return;
       sel.innerHTML = "<option value=''>Start a new request when it's requested</option>" + l.map(function (x) { return "<option value='" + esc(x.id) + "'>" + esc(candLabel(x)) + "</option>"; }).join("");
       sel.disabled = !l.length;
-      if (hint) hint.textContent = l.length ? "Or connect it to one of " + l.length + " unlinked request" + (l.length === 1 ? "" : "s") + " with “social” in Purpose" + (l.some(function (x) { return x.orphan; }) ? " (orphaned ones, whose post was deleted, are listed first)." : ".") : "No unlinked requests with “social” in Purpose to connect to.";
+      if (hint) hint.textContent = l.length ? "Or connect it to one of " + l.length + " request" + (l.length === 1 ? "" : "s") + " with “social” in Purpose" + (l.some(function (x) { return x.orphan; }) ? " (orphaned ones, whose post was deleted, are listed first)." : ".") : "No requests with “social” in Purpose to connect to.";
     }).catch(function (e) { if (hint) hint.textContent = "Couldn't load requests: " + e.message; });
   }
   /* Request asset on one post: if it has no request yet and unlinked social requests exist, offer to connect one first */
@@ -1308,16 +1320,16 @@
     setStatus("Checking the Asset Requests sheet…");
     arPost({ action: "lookup", ids: [p.id] }).then(function (r) {
       if ((r.rows || {})[p.id]) { requestPosts([p], p.title || "Untitled post"); return; }
-      return arCands().then(function (l) {
+      return arCands(p.id).then(function (l) {
         setStatus("");
         if (!l.length) { requestPosts([p], p.title || "Untitled post"); return; }
         AR1 = l;
         var box = $("#cc-arpk"); if (!box || !arHere(p)) { requestPosts([p], p.title || "Untitled post"); return; }
         box.hidden = false;
         box.innerHTML = "<div class='ar-pkh'><b>Connect to an existing request?</b><button type='button' class='btn pri' data-m='ar-new'>No, start a new request</button></div>" +
-          "<p class='cc-hint' style='margin:0 0 6px'>These requests have “social” in Purpose and aren't linked to a post." + (l.some(function (x) { return x.orphan; }) ? " Orphaned ones, whose calendar post was deleted, come first." : "") + " Picking one connects it and sends this post's details to it.</p>" +
+          "<p class='cc-hint' style='margin:0 0 6px'>These requests have “social” in Purpose. Unlinked ones come first; picking one linked to another post moves it here." + (l.some(function (x) { return x.orphan; }) ? " Orphaned ones, whose calendar post was deleted, come first." : "") + " Picking one connects it and sends this post's details to it.</p>" +
           "<div class='ar-cl'>" + l.map(function (x, i) {
-            return "<button type='button' class='ar-ci' data-m='ar-pkr' data-i='" + i + "'><span class='nm'><b>" + esc(x.deliverables || "Untitled") + (x.orphan ? " <span class='cc-orph'>Post deleted</span>" : "") + "</b><small>" + esc([x.source, x.type, x.date ? longDate(x.date) : "", x.assigned].filter(Boolean).join(" · ")) + "</small></span>" + sheetChip(x.status) + "</button>";
+            return "<button type='button' class='ar-ci' data-m='ar-pkr' data-i='" + i + "'><span class='nm'><b>" + esc(x.deliverables || "Untitled") + candTag(x) + "</b><small>" + esc([x.source, x.type, x.date ? longDate(x.date) : "", x.assigned].filter(Boolean).join(" · ")) + "</small></span>" + sheetChip(x.status) + "</button>";
           }).join("") + "</div>";
         box.scrollIntoView({ block: "nearest", behavior: "smooth" });
       });
@@ -1331,13 +1343,12 @@
     fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now() + "&token=" + encodeURIComponent(XPM.token())).then(function (r) { return r.json(); }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       if (!arHere(p)) return;
-      var taken = {}; posts.forEach(function (q) { taken[q.id] = 1; }); /* rows already linked to a post */
-      var list = (r.rows || []).filter(function (x) { return /social/i.test(String(x.purpose || "")) && !taken[x.id]; }).map(function (x) { x.orphan = /calendar/i.test(String(x.source || "")); return x; }).sort(function (a, b) { return (b.orphan ? 1 : 0) - (a.orphan ? 1 : 0); });
+      var list = candsOf(r.rows, p.id);
       AR1 = list;
       box.innerHTML = "<div class='ar-pkh'><b>Requests with “social” in Purpose</b><input type='search' id='cc-arq' placeholder='Search'></div>" +
         (list.length ? "<div class='ar-cl'>" + list.map(function (x, i) {
-          return "<button type='button' class='ar-ci' data-m='ar-pk' data-i='" + i + "' data-q='" + esc((x.deliverables + " " + x.instructions + " " + x.status + " " + x.assigned).toLowerCase()) + "'><span class='nm'><b>" + esc(x.deliverables || "Untitled") + (x.orphan ? " <span class='cc-orph'>Post deleted</span>" : "") + "</b><small>" + esc([x.purpose, x.type, x.date ? longDate(x.date) : "", x.assigned].filter(Boolean).join(" · ")) + "</small></span>" + sheetChip(x.status) + "</button>";
-        }).join("") + "</div>" : "<div class='cc-empty' style='padding:0'>No unlinked requests with “social” in Purpose. Add it to Purpose in the sheet or on the Asset Requests page.</div>");
+          return "<button type='button' class='ar-ci' data-m='ar-pk' data-i='" + i + "' data-q='" + esc((x.deliverables + " " + x.instructions + " " + x.status + " " + x.assigned).toLowerCase()) + "'><span class='nm'><b>" + esc(x.deliverables || "Untitled") + candTag(x) + "</b><small>" + esc([x.purpose, x.type, x.date ? longDate(x.date) : "", x.assigned].filter(Boolean).join(" · ")) + "</small></span>" + sheetChip(x.status) + "</button>";
+        }).join("") + "</div>" : "<div class='cc-empty' style='padding:0'>No other requests with “social” in Purpose. Add it to Purpose in the sheet or on the Asset Requests page.</div>");
       var q = $("#cc-arq"); if (q) { q.focus(); q.oninput = function () { var t = q.value.trim().toLowerCase(); [].forEach.call(box.querySelectorAll(".ar-ci"), function (b) { b.hidden = !!t && b.getAttribute("data-q").indexOf(t) < 0; }); }; }
     }).catch(function (e) { if (arHere(p)) box.innerHTML = "<div class='cc-hint' style='color:var(--red)'>Couldn't load requests: " + esc(e.message) + "</div>"; });
   }
@@ -1345,10 +1356,11 @@
   function arLink(x, btn) {
     var p = editing; if (!p || !x) return;
     var was = ARL[p.id];
+    if (!moveOk(x)) return;
     if (was && !confirm("This post is linked to “" + (was.deliverables || "Untitled request") + "”. Link it to “" + (x.deliverables || "Untitled request") + "” instead? The old request stays in the sheet, just no longer linked.")) return;
     if (btn) btn.disabled = true;
     arPost({ action: "link", id: x.id, post: p.id }).then(function (r) {
-      var g = r.row.status;
+      arLoad(); var g = r.row.status;
       if (g && g !== stName(p) && confirm("The request is “" + g + "” in the sheet, but this post is " + stName(p) + ". Change the post to " + g + "?\n\nChoose Cancel to keep " + stName(p) + "; you'll be asked again next time you request this asset.")) {
         var q = Object.assign({}, p, { status: g });
         return apiPost({ action: "calendar_save", post: q }).then(function (k) {
@@ -1449,7 +1461,7 @@
       if (fromEv) { var fe = fromEv; fromEv = null; apiPost({ action: "event_delete", id: fe.id }).then(function (r2) { if (!r2.ok) throw new Error(r2.error || "Unknown error"); events = events.filter(function (z) { return z.id !== fe.id; }); lset("xpm_cc_events", events); render(); setStatus("“" + (fe.title || "Untitled event") + "” is now a post."); }).catch(function (e2) { setStatus("The post was saved, but the event couldn't be removed (" + evFail(e2.message) + "). Delete it by hand.", true); }); }
       if (!calOn[calOf(p)]) { calOn[calOf(p)] = 1; lset("xpm_cc_cals", calOn); } /* a post saved to a hidden calendar: show that calendar again */
       closeModal(); render();
-      if (arPick) arPost({ action: "link", id: arPick, post: p.id }).then(function () { ARL[p.id] = undefined; delete ARL[p.id]; setStatus("Connected “" + (p.title || "Untitled post") + "” to its asset request."); }).catch(function (e) { setStatus("Saved, but couldn't connect the asset request (" + e.message + ").", true); });
+      if (arPick) arPost({ action: "link", id: arPick, post: p.id }).then(function () { ARL[p.id] = undefined; delete ARL[p.id]; arLoad(); setStatus("Connected “" + (p.title || "Untitled post") + "” to its asset request."); }).catch(function (e) { setStatus("Saved, but couldn't connect the asset request (" + e.message + ").", true); });
       if (moved && arUrl()) { openPost(p.id); statusPrompt(p, stName(p), true); } /* the status changed in the form: the request follows */
       else if (!arPick) autoReq(p);
       if (old && !arPick) postSync(old, p);
@@ -1483,7 +1495,7 @@
     else if (a === "ar-unlink") arUnlink(el);
     else if (a === "req") { if (editing) arReq(editing); }
     else if (a === "ar-new") { if (editing) requestPosts([editing], editing.title || "Untitled post"); }
-    else if (a === "ar-pkr") { var xr = AR1[+el.getAttribute("data-i")], pr = editing; if (xr && pr) { el.disabled = true; arPost({ action: "link", id: xr.id, post: pr.id }).then(function () { delete ARL[pr.id]; requestPosts([pr], pr.title || "Untitled post"); }).catch(function (e2) { el.disabled = false; alert("Couldn't connect the request: " + e2.message); }); } }
+    else if (a === "ar-pkr") { var xr = AR1[+el.getAttribute("data-i")], pr = editing; if (xr && pr && moveOk(xr)) { el.disabled = true; arPost({ action: "link", id: xr.id, post: pr.id }).then(function () { delete ARL[pr.id]; requestPosts([pr], pr.title || "Untitled post"); }).catch(function (e2) { el.disabled = false; alert("Couldn't connect the request: " + e2.message); }); } }
     else if (a === "ar-over") { var n = AR.conf.length; if (confirm("Are you sure? The status of " + n + (n === 1 ? " request" : " requests") + " in the Asset Requests sheet will be replaced with the calendar's status.")) arSend(arAll()); }
     else if (a === "ar-pick") arDialog(true);
     else if (a === "ar-back") arDialog(false);
@@ -1653,6 +1665,32 @@
       document.head.appendChild(s);
     }));
   }
+  /* html2canvas only reads rgb()/hex colours. The browser hands back newer forms (color(srgb …), oklch(), and what color-mix()
+     works out to), which make it stop with "unsupported color function". Each one is turned into rgba() first, by painting it
+     on a 1×1 canvas and reading the pixel back. */
+  var MODERN = /\b(?:color|color-mix|oklch|oklab|lab|lch|hwb)\((?:[^()]|\([^()]*\))*\)/g;
+  function plainColors(d, w, root) {
+    var cv = d.createElement("canvas"); cv.width = cv.height = 1; var cx = cv.getContext("2d", { willReadFrequently: true }), memo = {};
+    function rgba(c) {
+      if (memo[c]) return memo[c];
+      cx.clearRect(0, 0, 1, 1); cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
+      var px = cx.getImageData(0, 0, 1, 1).data;
+      return (memo[c] = "rgba(" + px[0] + "," + px[1] + "," + px[2] + "," + Math.round(px[3] / 255 * 1000) / 1000 + ")");
+    }
+    function fix(v) { return v && v.indexOf("(") > -1 && MODERN.test(v) ? v.replace(MODERN, rgba) : null; }
+    var P = ["color", "background-color", "background-image", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "outline-color", "text-decoration-color", "box-shadow", "text-shadow", "fill", "stroke", "caret-color", "column-rule-color"];
+    var extra = [], n = 0;
+    [root].concat([].slice.call(root.querySelectorAll("*"))).forEach(function (el) {
+      var cs = w.getComputedStyle(el);
+      P.forEach(function (k) { MODERN.lastIndex = 0; var v = fix(cs.getPropertyValue(k)); if (v != null) el.style.setProperty(k, v, "important"); });
+      ["::before", "::after"].forEach(function (ps) { /* pseudo-elements can't take inline styles: they get a rule of their own */
+        var pc = w.getComputedStyle(el, ps); if (!pc || pc.content === "none" || pc.content === "normal") return;
+        var rule = []; P.forEach(function (k) { MODERN.lastIndex = 0; var v = fix(pc.getPropertyValue(k)); if (v != null) rule.push(k + ":" + v + " !important"); });
+        if (rule.length) { var id = el.getAttribute("data-xc") || ("x" + (++n)); el.setAttribute("data-xc", id); extra.push("[data-xc='" + id + "']" + ps + "{" + rule.join(";") + "}"); }
+      });
+    });
+    if (extra.length) { var st = d.createElement("style"); st.textContent = extra.join("\n"); d.head.appendChild(st); }
+  }
   function raster(html) { /* the sheet is laid out in an off-screen frame exactly 1400px wide, so the picture never depends on the window size or theme */
     return lib("html2canvas").then(function () {
       return new Promise(function (res, rej) {
@@ -1664,6 +1702,7 @@
           (d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve()).then(function () { return new Promise(function (r) { setTimeout(r, 150); }); }).then(function () {
             var sheet = d.querySelector(".xsheet");
             [].forEach.call(d.querySelectorAll("svg"), function (s) { s.style.color = w.getComputedStyle(s).color; }); /* currentColor does not survive being drawn as an image */
+            plainColors(d, w, sheet);
             var H = Math.ceil(sheet.getBoundingClientRect().height); f.style.height = H + "px";
             var sr = sheet.getBoundingClientRect(); links = [].map.call(d.querySelectorAll("[data-href]"), function (el) { var r = el.getBoundingClientRect(); return { x: r.left - sr.left, y: r.top - sr.top, w: r.width, h: r.height, url: el.getAttribute("data-href") }; });
             return window.html2canvas(sheet, { scale: Math.min(2, Math.sqrt(16e6 / (SHEET_W * H))), backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: SHEET_W, windowHeight: H });

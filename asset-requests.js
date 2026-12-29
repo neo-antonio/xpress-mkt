@@ -358,16 +358,16 @@
     return "<span class='ar-tg man' title='Added on this page or in the sheet'>Request</span>";
   }
   function tags(r) { return "<div class='ar-tgs'>" + srcTag(r) + (r.purpose ? "<span class='ar-tg pu'>" + esc(r.purpose) + "</span>" : "") + (r.type ? "<span class='ar-tg ty'>" + esc(r.type) + "</span>" : "") + "</div>"; }
-  /* the asset is due the lead time (Settings > Calendar and Asset Requests, 2 days unless changed) before its posting date */
-  function leadDays() { var a = XPM.app ? XPM.app() : null, v = a && a.assetLead; return v == null || isNaN(+v) ? 2 : +v; }
+  /* the asset is due on its posting date */
+  function leadDays() { return 0; }
   function dueDay(r) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date || ""); if (!m) return ""; var d = new Date(+m[1], +m[2] - 1, +m[3] - leadDays()); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function dueCls(r) { var t = today(), d = dueDay(r); if (!d) return "none"; if (delivered(r.status)) return "ok"; return d < t ? "late" : d === t ? "now" : ""; }
   function due(r, long) {
     var c = dueCls(r), d = dueDay(r);
     if (!r.date) return "<span class='ar-due none'>" + IC.cal + "No date</span>";
     var lab = long ? nice(d) : nice(d).replace(/^\w+, /, "").replace(/, \d{4}$/, d.slice(0, 4) === today().slice(0, 4) ? "" : ", " + d.slice(0, 4));
-    var post = "posting " + nice(r.date).replace(/^\w+, /, "") + (leadDays() ? ", asset due " + leadDays() + (leadDays() === 1 ? " day" : " days") + " before" : "");
-    return "<span class='ar-due " + c + "' title='" + (c === "late" ? "Missed: the asset was due " + nice(d) + " (" + post + ")" : c === "now" ? "Asset due today (" + post + ")" : c === "ok" ? "Delivered (" + post + ")" : "Asset due " + nice(d) + " (" + post + ")") + "'>" + (c === "ok" ? IC.ok : c === "late" ? IC.warn : IC.cal) + esc(lab) + (c === "late" ? " (missed)" : c === "now" ? " (today)" : "") + "</span>";
+    var post = "Posting and asset due " + nice(d);
+    return "<span class='ar-due " + c + "' title='" + (c === "late" ? "Missed: " + post : c === "now" ? "Posting and asset due today" : c === "ok" ? "Delivered · posting " + nice(d) : post) + "'>" + (c === "ok" ? IC.ok : c === "late" ? IC.warn : IC.cal) + esc(lab) + (c === "late" ? " (missed)" : c === "now" ? " (today)" : "") + "</span>";
   }
   function cover(r) { var u = links(r.output).concat(links(r.refs)).filter(thumbOf)[0]; return u ? thumbOf(u) : ""; }
   function ccount(r) { return (D.comments && D.comments[r.id] || []).filter(function (c) { return c.kind === "comment"; }).length; }
@@ -750,8 +750,7 @@
         "<div class='ar-cmeta'>" +
           "<div><span class='lb'>Status</span><select id='cm-st' class='ar-st" + (onCol(col(r.status)) === "#fff" ? " dk" : "") + "' style='" + stStyle(r.status) + "' aria-label='Status'>" + opts(statuses(), r.status, r.status ? "" : "<option value='' selected>Not set</option>") + "</select></div>" +
           "<div><span class='lb'>Assigned</span>" + (ed ? "<select id='cm-as' class='ar-as' aria-label='Assigned'>" + opts(assignees(), r.assigned, "<option value=''" + (asn ? "" : " selected") + ">Unassigned</option>") + "</select>" : who) + (!asn ? " <button type='button' class='btn pri ar-take sm' id='cm-take'>" + IC.hand + "Take it</button>" : "") + "</div>" +
-          "<div><span class='lb'>Asset due</span>" + due(r, true) + "</div>" +
-          "<div><span class='lb'>Posting date</span><span class='ar-dw ar-pd'" + E("date") + ">" + esc(r.date ? nice(r.date) : "Not set") + "</span></div></div>" +
+          "<div><span class='lb'>Posting date</span><span class='ar-dw ar-pd'" + E("date") + ">" + due(r, true) + "</span></div></div>" +
         sec("Instructions", txt(r.instructions, ed ? "Add instructions…" : "No instructions."), "instructions", ed) +
         "<div class='ar-dvs'><h3>References" + (ed ? "<button type='button' class='ar-up2' data-upl='refs'>" + IC.up + "Upload</button>" : "") + "</h3>" + (refs.length ? "<div class='ar-dvp'>" + refs.map(function (u) { return prev(u); }).join("") + "</div>" : "") +
           "<div class='ar-edw'" + (ed ? " data-ed='refs' tabindex='0' role='button' title='Click to change'" : "") + ">" + (refs.length ? "<div class='ar-links'>" + refs.map(function (u) { return "<span>" + esc(u) + "</span>"; }).join("") + "</div>" : "") + (refTxt ? txt(refTxt) : "") + (!refs.length && !refTxt ? txt("", ed ? "Add reference links, one per line…" : "No references.") : "") + "</div></div>" +

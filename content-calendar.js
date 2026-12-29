@@ -582,9 +582,9 @@
       (p.time && show.time ? "<span class='tm'>" + hourOnly(p.time) + "</span>" : "") + "<span class='tt'>" + esc(p.title || "Untitled post") + "</span>" + dots(p) + asBadge(p, A) + "</button>";
   }
   /* ---------- the asset behind each post: its request's status, who has it, and whether it's on time ----------
-     Due = posting date minus the lead time (Settings). At risk: due within 2 days and not ready. Missed: past due, not ready. */
+     Due = the posting date. At risk: due within 2 days and not ready. Missed: past due, not ready. */
   var ARX = ls("xpm_cc_arx", null), AVC = ["#f59f1b", "#2f7de1", "#1e9e4a", "#8e5bd8", "#e2457a", "#0aa5a5", "#d4622b", "#5a6b7d"];
-  function lead() { var a = XPM.app ? XPM.app() : null, v = a && a.assetLead; return v == null || isNaN(+v) ? 2 : +v; }
+  function lead() { return 0; }
   function initials(n) { var q = String(n || "?").trim().split(/\s+/); return ((q[0] || "?")[0] + (q.length > 1 ? q[q.length - 1][0] : (q[0] || "")[1] || "")).toUpperCase(); }
   function avCol(n) { var h = 0; String(n || "").split("").forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return AVC[h % AVC.length]; }
   function asState(p) {

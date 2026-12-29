@@ -619,13 +619,23 @@
       if (r.sync && (r.sync.toCalendar || r.sync.created)) load(); else render(); /* the server's check moved some posts: read the calendar again */
     }).catch(function () {});
   }
+  /* a saved post's details go to its request at once: title, date, caption, notes, references and cover, type */
+  function detOf(p) { return { title: p.title || "", date: p.date || "", caption: p.caption || "", notes: p.notes || "", refs: refsOf(p.ref).join("\n") + "|" + (p.cover || ""), type: p.type || "" }; }
+  function postSync(old, p) {
+    if (!arUrl()) return;
+    var a = old ? detOf(old) : null, b = detOf(p), ch = Object.keys(b).filter(function (k) { return !a || a[k] !== b[k]; });
+    if (!ch.length) return;
+    arPost({ action: "post_sync", id: p.id, post: { title: p.title, date: p.date, caption: p.caption, notes: p.notes, ref: refsOf(p.ref).join("\n"), cover: p.cover || "", type: p.type }, changed: ch })
+      .then(function (r) { if (r.linked && r.changed && r.changed.length) { setStatus("Its asset request was updated too."); if (ARX && ARX[p.id] && r.changed.indexOf("date") > -1) ARX[p.id].d = p.date; } })
+      .catch(function (e) { if (!/Unknown action/.test(e.message)) setStatus("Saved, but its asset request wasn't updated (" + e.message + ").", true); });
+  }
   function arItem(p, status) {
     return { id: p.id, deliverables: p.title || "Untitled post", purpose: "Socials", type: TYPES[p.type] ? TYPES[p.type][0] : "", source: calSrc(p), date: p.date, instructions: p.notes || "", captions: p.caption || "",
       refs: refsOf(p.ref).concat(/^https?:\/\//i.test(p.cover || "") ? ["Cover: " + p.cover] : []).join("\n"), status: status };
   }
-  /* Settings > Calendar and Asset Requests, "when a post is saved": a new request for a saved post that has none */
+  /* every saved post that needs an asset and has no request gets one straight away */
   function autoReq(p) {
-    var a = XPM.app ? XPM.app() : null, q = a && a.autoReq; if (!arUrl() || !q || q.mode !== "save" || (q.cals || []).indexOf(calOf(p)) < 0) return;
+    if (!arUrl()) return;
     if (ARX && ARX[p.id]) return; var g = arGroup(stName(p)); if (g !== "todo" || p.date < ymd(new Date())) return;
     arPost({ action: "push", items: [arItem(p, stName(p) || "Requested")] }).then(function (r) { if (r.added) { setStatus("Asset requested for “" + (p.title || "Untitled post") + "”."); arLoad(); } }).catch(function () {});
   }
@@ -1442,6 +1452,7 @@
       if (arPick) arPost({ action: "link", id: arPick, post: p.id }).then(function () { ARL[p.id] = undefined; delete ARL[p.id]; setStatus("Connected “" + (p.title || "Untitled post") + "” to its asset request."); }).catch(function (e) { setStatus("Saved, but couldn't connect the asset request (" + e.message + ").", true); });
       if (moved && arUrl()) { openPost(p.id); statusPrompt(p, stName(p), true); } /* the status changed in the form: the request follows */
       else if (!arPick) autoReq(p);
+      if (old && !arPick) postSync(old, p);
     }).catch(function (e) {
       err.textContent = "Couldn't save to the Google Sheet: " + e.message; btn.disabled = false; btn.textContent = "Save post";
     });
@@ -1753,7 +1764,7 @@
     apiPost({ action: "calendar_save", post: q }).then(function (r) {
       if (!r.ok) throw new Error(r.error || "Unknown error");
       lset("xpm_cc_posts", posts); setStatus("");
-      if (arUrl() && ARL[id] !== null) arPost({ action: "update", id: id, fields: { date: day } }).then(function () { if (ARL[id]) ARL[id].date = day; }, function () {}); /* its asset request follows, when there is one */
+      if (arUrl() && ARL[id] !== null) { postSync(p, q); if (ARL[id]) ARL[id].date = day; } /* its asset request follows, when there is one */
     }).catch(function (e) { var j = posts.indexOf(q); if (j > -1) posts[j] = p; render(); setStatus("Couldn't move the post (" + e.message + ").", true); alert("Couldn't move the post: " + e.message); });
   }
 

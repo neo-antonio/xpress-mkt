@@ -930,25 +930,11 @@ function importCard() {
   return "<div class='card'><h2>Data imports</h2><div class='sel'><span>Let users import CSV files<span class='note' style='display:block'>Off locks Import CSV on Passenger Acquisition, Request Fulfilment, Demand Heatmap and the ad channels to the admin.</span></span>" + swBtn("data-ilock='1'", lockd ? "off" : "on") + "</div></div>";
 }
 
-/* Settings > Calendar and Asset Requests: when an asset is due, and when posts get a request automatically */
-function syncCard() {
-  var a = XPM.app() || {}, lead = a.assetLead == null ? 2 : a.assetLead, q = a.autoReq || { mode: "off", days: 7, cals: ["pax", "dax", "com"] }, cals = q.cals || [];
-  var mode = function (v, t, d) { return "<label class='sy-m'><input type='radio' name='sy-mode' value='" + v + "'" + (q.mode === v ? " checked" : "") + "><span><b>" + t + "</b><small>" + d + "</small></span></label>"; };
-  return "<div class='card'><h2>Calendar and Asset Requests<span class='mu'>both pages keep one status per post</span></h2>" +
-    "<div class='sel'><span>Asset due before posting<span class='note' style='display:block'>The asset request is due this many days before the post goes out. Calendar chips turn amber 2 days before it's due, and red once it's missed.</span></span>" +
-      "<span class='sy-n'><input type='number' id='sy-lead' min='0' max='30' step='1' value='" + lead + "' aria-label='Days before posting'> days</span></div>" +
-    "<div class='sy-blk'><b>Request assets automatically</b><div class='sy-ms'>" + mode("off", "Off", "Request assets yourself, from a post or a whole month.") +
-      mode("save", "When a post is saved", "Every new post that needs an asset gets a request straight away.") +
-      mode("before", "Some days before posting", "The request is created <input type='number' id='sy-days' min='1' max='90' step='1' value='" + (q.days || 7) + "' aria-label='Days before posting'> days before the posting date, so the design board only holds work that's coming up.") + "</div>" +
-      "<div class='sy-cals'><span class='note'>For these calendars:</span>" + [["pax", "PAX"], ["dax", "DAX"], ["com", "COM"]].map(function (c) { return "<label class='sy-c'><input type='checkbox' name='sy-cal' value='" + c[0] + "'" + (cals.indexOf(c[0]) > -1 ? " checked" : "") + "> " + c[1] + " Calendar</label>"; }).join("") + "</div></div>" +
-    "<p class='note'>The Asset Requests script checks the calendar every 15 minutes once installSyncTrigger has been run in it, and whenever either page opens.</p>" +
-    "<div class='btns'><button type='button' class='btn pri' id='sy-save'>Save</button><button type='button' class='btn' id='sy-now'>Sync now</button><span class='note' id='sy-msg' aria-live='polite'></span></div></div>";
-}
 /* Settings */
 function settings() {
   var adm = XPM.admin();
   var h = "<div class='top'><div><h1>Settings</h1><p class='sub'>" + (adm ? "Users and app-wide switches are saved in the Google Sheet; appearance is saved in this browser." : "Appearance is saved in this browser.") + "</p></div><div class='btns'><button class='btn pri' data-a='syncall'>Sync all</button></div></div>";
-  if (adm) h += "<div class='card'><h2>Users<span class='mu'>colleagues who sign in with their own password</span></h2><div id='usr'>" + usersHTML() + "</div><div class='btns' style='margin-top:12px'><button class='btn pri' type='button' id='uadd'>Add user</button></div></div>" + importCard() + syncCard();
+  if (adm) h += "<div class='card'><h2>Users<span class='mu'>colleagues who sign in with their own password</span></h2><div id='usr'>" + usersHTML() + "</div><div class='btns' style='margin-top:12px'><button class='btn pri' type='button' id='uadd'>Add user</button></div></div>" + importCard();
   else h += pwCard();
   h += "<div class='card'><h2>Appearance</h2><div class='tabs' style='margin:0'>" + [["system","System"],["light","Light"],["dark","Dark"]].map(function (t) { return "<button data-th='" + t[0] + "' class='" + (theme === t[0] ? "on" : "") + "'>" + t[1] + "</button>"; }).join("") + "</div><div class='sel' style='margin-top:14px'><span>Dark map in Demand Heatmap<span class='note' style='display:block'>Keeps the heatmap map dark in any theme. Off follows the theme above.</span></span>" + swBtn("data-dm='1'", S.darkMap === false ? "off" : "on") + "</div></div>";
   return h;
@@ -1201,25 +1187,6 @@ function wire() {
     var lockd = !XPM.app().importLock; b.disabled = true;
     acPost({ action: "settings_save", importLock: lockd }).then(function (j) { XPM.setApp(j.app); swSet(b, lockd ? "off" : "on"); }).catch(function (e) { alert("Couldn't save: " + e.message); }).then(function () { b.disabled = false; });
   }; });
-  var sys = $("#sy-save"); if (sys) sys.onclick = function () {
-    var m = $("#sy-msg"), md = (document.querySelector("input[name=sy-mode]:checked") || {}).value || "off", cals = [].map.call(document.querySelectorAll("input[name=sy-cal]:checked"), function (x) { return x.value; });
-    var lead = Math.round(+$("#sy-lead").value), days = Math.round(+$("#sy-days").value);
-    if (!(lead >= 0 && lead <= 30)) { m.textContent = "Asset due: 0 to 30 days."; m.style.color = "var(--red)"; return; }
-    if (md === "before" && !(days >= 1 && days <= 90)) { m.textContent = "Days before posting: 1 to 90."; m.style.color = "var(--red)"; return; }
-    if (md !== "off" && !cals.length) { m.textContent = "Tick at least one calendar."; m.style.color = "var(--red)"; return; }
-    sys.disabled = true; m.style.color = ""; m.textContent = "Saving…";
-    acPost({ action: "settings_save", assetLead: lead, autoReq: { mode: md, days: days || 7, cals: cals } }).then(function (j) { XPM.setApp(j.app); m.textContent = "Saved."; })
-      .catch(function (e) { m.textContent = "Couldn't save: " + e.message; m.style.color = "var(--red)"; }).then(function () { sys.disabled = false; });
-  };
-  var syn = $("#sy-now"); if (syn) syn.onclick = function () {
-    var m = $("#sy-msg"), u = XPM.assetUrl ? XPM.assetUrl() : "";
-    if (!u) { m.textContent = "Connect Asset Requests in Integrations first."; m.style.color = "var(--red)"; return; }
-    syn.disabled = true; m.style.color = ""; m.textContent = "Checking the calendar…";
-    fetch(u, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: XPM.token(), action: "sync" }) }).then(function (r) { return r.json(); }).then(function (r) {
-      if (!r.ok) throw new Error(r.error === "Unknown action" ? "Redeploy AssetRequests.gs as a new version first." : r.error || "Unknown error");
-      m.textContent = "Done: " + r.created + (r.created === 1 ? " new request" : " new requests") + ", " + r.toCalendar + (r.toCalendar === 1 ? " post" : " posts") + " and " + r.toRequests + (r.toRequests === 1 ? " request" : " requests") + " brought up to date.";
-    }).catch(function (e) { m.textContent = "Couldn't sync: " + e.message; m.style.color = "var(--red)"; }).then(function () { syn.disabled = false; });
-  };
   var dps = $("#dpr-sv"); if (dps) dps.onclick = function () { /* the Daily Performance Report sheet link (admin) */
     var v = $("#dpr-in").value.trim(), st = $("#dpr-st"); dps.disabled = true; st.textContent = "Checking the sheet…"; st.style.color = "";
     acPost({ action: "settings_save", reportSheet: v }).then(function (j) { XPM.setApp(j.app); st.textContent = v ? "Saved. Request Fulfilment and Supply now read this sheet." : "Removed."; })
